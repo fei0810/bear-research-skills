@@ -1,0 +1,20 @@
+{
+  "name": "bear-research",
+  "version": "1.0.0",
+  "description": "学术科研文献检索技能集。五个独立技能，底层均走真实学术检索（scimaster-cli），绝不编造引用。",
+  "author": {
+    "name": "熊言熊语"
+  },
+  "repository": "https://github.com/fei0810/bear-research-skills",
+  "license": "CC BY-NC-SA 4.0",
+  "keywords": [
+    "literature",
+    "citations",
+    "academic",
+    "writing",
+    "scimaster",
+    "research",
+    "bear"
+  ],
+  "skills": "./skills"
+}

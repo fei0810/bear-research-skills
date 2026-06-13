@@ -1,0 +1,17 @@
+# Claude Code local settings
+.claude/settings.local.json
+.claude/*.local.md
+
+# skill run outputs (created by bear-* skills during testing)
+*/report.md
+*/report.html
+*/map.html
+*/references.bib
+*-20[0-9][0-9][0-9][0-9][0-9][0-9]-*.json
+*-20[0-9][0-9][0-9][0-9][0-9][0-9]-*.bib
+
+# macOS
+.DS_Store
+
+# Node
+node_modules/

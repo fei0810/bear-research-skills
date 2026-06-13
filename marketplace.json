@@ -1,0 +1,11 @@
+{
+  "name": "bear-research",
+  "owner": { "name": "熊言熊语" },
+  "plugins": [
+    {
+      "name": "bear-research",
+      "source": "./",
+      "description": "五个学术科研技能（bear-support、bear-counter、bear-map、bear-scoop、bear-trace），底层均走真实学术检索（scimaster-cli），绝不编造引用。适用于 AI 写作 agent（Claude Code / Cursor 等）。"
+    }
+  ]
+}
