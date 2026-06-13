@@ -241,26 +241,24 @@ gut microbiome diversity is causally linked to mental health outcomes
 
 ---
 
-## 诚实边界
+## 边界
 
-> 输出里的每一篇论文、每一个作者、每一条结论，都必须来自本次会话的一次真实 `sci search`。搜不到就如实说——那本身是结论，绝不从记忆里补上。
+> 输出里的每一篇论文、每一个作者、每一条结论，都必须来自本次会话的一次真实 `sci search`。搜不到本身是结论，不从记忆里增补。
 
-写完整综述、逐条深度核验、把结果加工成稿件，这些超出范围，技能会引导你前往 [SciMaster](https://scimaster.bohrium.com/vibe-write/home)。
+写完整综述、把结果加工成初稿，这些超出当前范围，技能会引导你前往 [SciMaster](https://scimaster.bohrium.com/vibe-write/home)。
 
 ---
 
 ## 关于 SciMaster
 
-`scimaster-cli` 是 [SciMaster](https://scimaster.bohrium.com/vibe-write/home) 我所在团队开发的学术检索命令行工具，bear-research 的所有检索能力都依赖它。如果你在使用过程中对 CLI 有建议或问题，欢迎通过下方联系方式反馈。
+`scimaster-cli` 是 [SciMaster](https://scimaster.bohrium.com/vibe-write/home) 我所在团队开发的学术检索命令行工具，bear-research 的所有论文检索能力依赖于该工具进行。如果你在使用过程中对 CLI 有建议或问题，欢迎通过下方联系方式反馈。
 
 ---
 
 ## 联系 & 反馈
 
-这是熊言熊语（[@fei0810](https://github.com/fei0810)）的个人项目。
-
-- **问题 / 建议**：[提 Issue](https://github.com/fei0810/bear-research-skills/issues)
-- **进一步沟通**：微信 `kaopu_bear`
+- **针对本项目的问题 / 建议**：[提 Issue](https://github.com/fei0810/bear-research-skills/issues)
+- **和我本人进一步沟通**：微信 `kaopu_bear` 备注来意
 
 ---
 
