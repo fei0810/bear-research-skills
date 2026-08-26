@@ -1,3 +1,5 @@
+
+
 # bear-research 
 
 ![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-blue?style=flat-square)
@@ -234,7 +236,7 @@ gut microbiome diversity is causally linked to mental health outcomes
 |---|---|
 | 终端打印 | TUI 格式即时摘要 |
 | `report.md` | 结构化 Markdown，含 YAML front matter，Obsidian / GitHub 友好 |
-| `report.html` | 自包含 HTML，无外部依赖，支持 dark mode |
+| `report.html` | 自包含 HTML，无外部依赖，支持 dark mode（bear-map 为 `map.html`） |
 | `references.bib` | 本次报告所有引用文献的 BibTeX，合并去重 |
 
 各技能和工作流的 HTML 报告有专属可视化：bear-support / bear-counter 用文献卡片列表，bear-map / bear-onboard 用 SVG 概念星图，bear-trace 用竖向时间轴，bear-scoop / bear-propose 用同心圆雷达图，bear-review 用正反两侧对照面板。每张文献卡含 DOI 链接和可折叠摘要（中文学术译文）。
