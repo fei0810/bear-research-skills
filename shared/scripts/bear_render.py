@@ -841,20 +841,25 @@ def render_svg_radar(scoop_data: dict[str, Any], evidence: list[dict[str, Any]],
 
 def _render_evidence_card(ev: dict[str, Any], valid_eids: set[str] | None = None, show_response: bool = False) -> str:
     eids_set = valid_eids or set()
-    cls = "evidence-item evidence-item--primary" if ev.get("primary") else "evidence-item"
+    cls = "evidence-item"
     kind_attr = ev.get("scoop_layer") or ev.get("category") or ev.get("kind") or "direct"
     title_html = f'<a class="doi-link" href="{_esc(ev["url"])}" target="_blank" rel="noopener" data-doi="{_esc(ev["doi"])}">{_esc(ev["title"])}</a>' if ev.get("url") else _esc(ev["title"])
 
-    cat_label = ev.get("category") or ev.get("scoop_layer") or ev.get("kind")
-    cat_zh = {
-        "direct": "直接支撑", "partial": "部分支撑", "indirect": "间接相关",
-        "contradiction": "直接矛盾", "boundary": "边界条件", "alternative": "替代解释",
-        "method": "方法批评", "replication": "复制失败",
-        "method_twin": "方法孪生", "problem_twin": "问题孪生", "neighbor": "邻居",
-    }.get(cat_label, cat_label)
+    if ev.get("scoop_layer"):
+        cat_zh = dict(SCOOP_LAYERS).get(ev["scoop_layer"], ev["scoop_layer"])
+    else:
+        cat_label = ev.get("category") or ev.get("kind")
+        cat_zh = {
+            "direct": "直接支撑", "partial": "部分支撑", "indirect": "间接相关",
+            "contradiction": "直接矛盾", "boundary": "边界条件", "alternative": "替代解释",
+            "method": "方法批评", "replication": "复制失败",
+        }.get(cat_label, cat_label)
 
     meta_parts = [b for b in (ev.get("venue"), ev.get("source")) if b]
-    meta_parts.append(f'{cat_zh} ({ev["level_label"]})')
+    if ev.get("level_label") and ev["level_label"] != cat_zh:
+        meta_parts.append(f'{cat_zh} ({ev["level_label"]})')
+    else:
+        meta_parts.append(str(cat_zh))
     if ev.get("is_preprint"):
         meta_parts.append("预印本")
     if ev.get("citations") is not None:
@@ -1421,7 +1426,6 @@ h1 { margin: 16px 0 12px; font-size: clamp(1.75rem, 3vw, 2.35rem); line-height: 
 .figure-plate { background: var(--surface); border-radius: 8px; padding: 28px 32px; margin-bottom: 36px; }
 .evidence-item { padding: 32px 0; border-top: 1px solid var(--border); }
 .evidence-item:first-child { border-top: 0; padding-top: 10px; }
-.evidence-item--primary { border-left: 3px solid var(--accent); padding-left: 22px; }
 .item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .item-title { margin: 0; font-weight: 700; font-size: var(--text-body); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .eid-label { font: 700 var(--text-sm) var(--font-mono); color: var(--accent-ink); margin-right: 6px; }
