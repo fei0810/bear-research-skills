@@ -13,29 +13,30 @@ metadata:
 
 # bear-scoop — 研究撞车排查与四轴重叠判别
 
-判断拟开展的研究想法是否已有完全撞车、同题异法或同法异题工作，并给出拥挤区与安静区避让建议。
+通过多轮正交查重判断研究想法是否已有直接撞车、同题异法或同法异题工作，并定位拥挤区与安静区切入角。
 
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、`SKILL_DIR` 绝对路径调用、`./<slug>/.raw` 存储与**英文检索式**硬约束。
-- `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性渲染（`report.html` 内置防重叠极坐标碰撞雷达图）。
+- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（`ultra_low → low → mid`）与**英文检索式**硬约束。
+- `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性渲染（`report.html` 内置极坐标防碰撞雷达图）。
 
-> 参数提示：若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，在检索配置中开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库以捕捉最新生命科学、临床医学及计算领域未正式刊印预印本。
+> 参数提示：若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库以捕捉最新生命科学、临床医学及计算领域未正式刊印预印本。
 
-## 工作流
+## 工作流（广度六维 × 重点升档复跑）
 
-### 1. 六角度正交检索
-将用户研究想法拆成 6 个英文检索视角（对应极坐标 `angle_index: 0..5`）写入 `./<slug>/.raw/queries.json` 执行：
-- `0` 字面表述（完整想法核心术语）
-- `1` 方法中心（相同技术路线 / 模型 / 算法）
-- `2` 问题中心（相同科学问题 / 任务目标）
-- `3` 结论中心（相同现象或预期规律）
-- `4` 相邻领域（近亲问题或同族方法）
-- `5` 抢发标题与预印本专线（模拟最直接撞车的论文标题关键词；生命/医学方向联合 `biorxiv,medrxiv`，计算/交叉方向联合 `arxiv`；开 `-r` 时加 `--recent-years 2 --sort date`）
+### 1. Round 1：六角度正交宽扫（`queries_r1.json`）
+运行 `--check` 后，拆解 6 个英文视角（对应雷达 `angle_index: 0..5`）写入 `queries_r1.json` 并发探路（`bohr-cli` 下宽泛角度先用 `--mode ultra_low`）：
+- `0` 字面表述、`1` 方法中心、`2` 问题中心、`3` 结论中心、`4` 相邻领域（同义术语）
+- `5` 抢发标题与预印本专线（生医加 `biorxiv,medrxiv`，计算/工程加 `arxiv`，开 `-r` 时加 `recent_years: 2`）
 
-### 2. 四轴重叠打分与分层判定
-对每条精选论文按四轴打分（`0`=不同、`1`=部分重叠、`2`=相同），写入 `axes: { "problem": 0..2, "method": 0..2, "conclusion": 0..2, "setting": 0..2 }`：
+### 2. Round 2–3：锁定高危象限升档精查（`queries_r2.json`）
+审阅 Round 1 撞车信号，聚焦疑似撞车最密的 2–3 个高危象限与近两年预印本：
+- 提取竞品论文真实使用的领域黑话与核心方法名，升级 **`--mode low`**（最关键模糊边界可升 `mid`）深度复跑；生医/临床方向建议追加一轮 `biorxiv,medrxiv,arxiv` 预印本专线（`--recent-years 2`）防止漏掉刚挂出的预印本。
+- 对高危撞车候选调用 `--show <item_id>` 读完整摘要后完成四轴打分。
+
+### 3. 四轴打分与分层判定
+按四轴打分（`0`=不同、`1`=部分重叠、`2`=相同），写入 `axes: { "problem": 0..2, "method": 0..2, "conclusion": 0..2, "setting": 0..2 }`：
 
 | `problem` | `method` | `conclusion` | `setting` | 自动归类 (`scoop_layer`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -46,10 +47,7 @@ metadata:
 | 2 | 2 | 0 | 0..2 | `problem_twin`（同题同法但结论相反） |
 | 其余组合 | — | — | — | `neighbor`（邻近相关） |
 
-同时总结 `scoop.crowded_zone`（已扎堆方向）与 `scoop.quiet_zone`（空白可切入角度）。
-
-### 3. 校验与渲染
-写入 `./<slug>/.raw/report_spec.json`，执行：
+提炼 `scoop.crowded_zone` 与 `scoop.quiet_zone`，写入 `./<slug>/.raw/report_spec.json` 并执行：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
@@ -58,5 +56,5 @@ python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 
 ## 边界
 
-- **缺位说明**：未搜索专利库、在审闭源投稿、会议口头报告与非公开预印本，须在结论局限中明确写出。
-- 产出：终端 TUI 摘要（撞车风险信号、拥挤区与安静区建议）+ `./<slug>/report.md`、`report.html`、`references.bib`。
+- **缺位说明**：未覆盖专利库、在审闭源投稿、会议口头报告与非公开预印本，须在结论局限中如实写出。
+- 产出：终端 TUI 摘要 + `./<slug>/report.md`、`report.html`、`references.bib`。

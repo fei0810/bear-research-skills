@@ -13,28 +13,30 @@ metadata:
 
 # bear-propose — 研究想法三阶开题评估工作流
 
-对一个候选研究构想串联“新意查重 → 前提支撑 → 反面压力测试”三阶检索，明确指出想法哪里安全、前提是否成立、审稿人最可能卡在哪里，以及如何微调定位。
+严格遵循**因果分轮检索**：先执行撞车排查找出“安静区（Quiet Zone）”，再携带安静区的精准切入点去深挖前提支撑与致命反证，确保后两步围绕真正可差异化的定位展开，而非在拥挤原题里打转。
 
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、`SKILL_DIR` 绝对路径调用、`./<slug>/.raw` 存储与**英文检索式**硬约束。
-- `references/output-system.md`：`report_spec.json` 契约（三阶段 `phase` 标识 + `verdict.tri` + `scoop` + 反证五维）及 `bear_render.py` 渲染。
+- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（`ultra_low → low → mid`、`./<slug>/.raw` 分轮落盘）与**英文检索式**硬约束。
+- `references/output-system.md`：`report_spec.json` 契约（三阶段 `phase` + `verdict.tri` + `scoop` + 反证五维）及 `bear_render.py` 渲染。
 
-## 工作流（三阶一体化执行）
+## 工作流（严格因果分轮，禁止单轮盲跑全三阶）
 
-### 1. 三阶英文检索规划
-先执行 `bear_search.py --check`，将三阶检索合并写入 `./<slug>/.raw/queries.json` 一次调度执行：
-1. **查重阶（`phase: "scoop"`）**：6 角度英文查重（重点捕捉直接撞车与近两年抢发；携带 `recent_years: 2` 时自动结合 `biorxiv`、`medrxiv`、`arxiv` 预印本扫库）。
-2. **支撑阶（`phase: "support"`）**：针对构想最依赖的 1–2 个隐含核心假设找正面文献基石。
-3. **反证阶（`phase: "counter"`）**：覆盖失败边界、混淆因子与替代解释（至少保留强威胁与边界失效风险）。
+### 1. Round 1（阶段 1 · 六角度查重探路，`queries_r1.json`）
+先运行 `bear_search.py --check`，将想法的 6 个正交查重视角写入 `./<slug>/.raw/queries_r1.json` 并发执行（`bohr-cli` 宽泛角度用 `--mode ultra_low`，抢发视角加 `recent_years: 2` 自动融合 `biorxiv,medrxiv,arxiv`）：
+- 阅读 Round 1 `--digest`，明确界定哪些象限已被占据（**拥挤区**）、哪些切入角度尚具差异化空间（**安静区** `quiet_angle_indices`）。
 
-### 2. 三阶编号与联合定位
-- 为避免跨阶段编号冲突，建议 `evidence[].id` 采用分阶段前缀：`sc-1, sc-2…`（查重，附 `axes` 与 `angle_index`）、`sp-1, sp-2…`（支撑）、`ct-1, ct-2…`（反证，附 `category` 与 `response`）。
-- 在 `scoop.quiet_angle_indices` 标出尚未拥挤的切入方向；在 `verdict.tri` 分别总结撞车安全区、核心前提强度与最致命审稿质疑，并在 `actions[]` 给出具体可落地的想法修正路线。
+### 2. Round 2（阶段 2 & 3 · 聚焦安静区攻防，`queries_r2.json`）
+**基于 Round 1 锁定的安静区切入点**，提取首轮文献的精准领域专名，升级 **`--mode low`** 写入 `queries_r2.json` 并发执行：
+1. **安静区前提支撑（2–3 条，`phase: "support"`）**：专门检索能支撑该安静区切入角度成立的核心机制、临床关联或工具链基石。
+2. **安静区潜在挑战（3–4 条，`phase: "counter"`）**：专门针对安静区核心假设检索直接矛盾、混杂因子、方法批评与临床样本外推风险。
 
-### 3. 校验与渲染
-写入 `./<slug>/.raw/report_spec.json`，执行：
+### 3. Round 3（按需攻坚与全文核验，`queries_r3.json`）
+若安静区某条关键前提支撑偏弱或遭遇高威胁审稿质疑（且 `--check` 显示 `mid` 余量充足），追加 1–2 条 `queries_r3.json` 升级 **`--mode mid`**（或定向补查细分开源库）确认最终边界与破解思路。对关键卡片调用 `--show <item_id>` 读完整英文摘要。
+
+### 4. 三阶编码与渲染
+`evidence[].id` 建议使用分阶段前缀 `sc-1…`、`sp-1…`、`ct-1…`，在 `verdict.tri` 分别总结撞车安全区、核心前提强度与最致命质疑，在 `actions[]` 给出定位微调方案。写入 `./<slug>/.raw/report_spec.json` 执行：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
@@ -43,5 +45,5 @@ python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 
 ## 边界
 
-- 哪怕查重发现存在直接撞车（`direct`），也继续跑完支撑与反证两阶，才能回答“能否通过微调问题域或方法组合完成差异化绕开”。
-- 产出：终端 TUI 三阶评估摘要 + `./<slug>/report.md`、`report.html`（含三阶段步进器与 Tab 切换视图）、`references.bib`。
+- 哪怕 Round 1 发现存在直接撞车（`direct`），也必须基于调整后的安静区切入角跑完 Round 2 支撑与反证，才能给出可落地的绕避建议。
+- 产出：终端 TUI 三阶评估摘要 + `./<slug>/report.md`、`report.html`、`references.bib`。

@@ -843,8 +843,9 @@ def search_bohr(
     limit: int = 20,
     preference: str = "English",
     strip_proxy: bool = False,
-    timeout: int = 90,
+    timeout: int | None = None,
 ) -> list[dict[str, Any]]:
+    effective_timeout = timeout if timeout is not None else (240 if mode in ("mid", "high") else 120)
     cmd = [
         "agents",
         "scimaster",
@@ -862,10 +863,10 @@ def search_bohr(
         "-o",
         "json",
     ]
-    res = _run_bohr_cmd(bohr_bin, cmd, timeout=timeout, strip_proxy=strip_proxy)
+    res = _run_bohr_cmd(bohr_bin, cmd, timeout=effective_timeout, strip_proxy=strip_proxy)
     payload = _extract_bohr_json(res["stdout"])
     if res["timeout"]:
-        raise RuntimeError(f"bohr search-paper timed out after {timeout}s")
+        raise RuntimeError(f"bohr search-paper timed out after {effective_timeout}s")
     if res["returncode"] != 0 or not payload or not payload.get("ok"):
         err_msg = ((payload or {}).get("error") or {}).get("message") or _clean_text(res["stderr"] or res["stdout"])
         raise RuntimeError(f"bohr search-paper failed: {_redact_secrets(err_msg)}")
@@ -2195,10 +2196,14 @@ def _show_items(raw_dir: Path, item_ids: list[str]) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for jf in sorted(raw_dir.glob("*.json")):
         try:
-            doc = json.loads(jf.read_text(encoding="utf-8"))
+            doc = json.loads(jf.read_text(encoding="utf-8-sig"))
         except Exception:  # noqa: BLE001
             continue
+        if not isinstance(doc, dict):
+            continue
         for it in doc.get("items") or []:
+            if not isinstance(it, dict):
+                continue
             iid = it.get("item_id")
             if iid in item_ids:
                 found[iid] = it

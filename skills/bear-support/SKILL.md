@@ -14,28 +14,32 @@ metadata:
 
 # bear-support — 正面文献支撑检索与强度分级
 
-检索并分级评估支撑研究主张的已发表文献证据，所有题录由脚本严格绑定真实检索数据后确定性渲染。
+通过渐进式多轮检索寻找支撑研究主张的已发表英文文献，并完成三级强度评定与真实题录绑定渲染。
 
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、`SKILL_DIR` 绝对路径调用、`./<slug>/.raw` 存储与**英文检索式**硬约束。
+- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（2–3 轮、`bohr-cli` 阶梯升档 `ultra_low → low → mid`、`./<slug>/.raw` 分轮落盘）与**英文检索式**硬约束。
 - `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性生成 `report.md` / `report.html` / `references.bib`。
 
-> 跨语言强制：无论用户用中文还是英文提问，传给 `bear_search.py` 的检索式必须为 **3–6 个标准英文学术关键词**（不支持中文库）。若检索过程中任一步返回 `status == "all_failed"`（退出码 `3`），立即停止报告生成。
+> 跨语言强制：无论用户用中文还是英文提问，传给 `bear_search.py` 的检索式必须为 **3–6 个标准英文学术关键词**（不支持中文库）。遇 `status == "all_failed"`（退出码 `3`）立即停止。
 
-## 工作流
+## 工作流（渐进式多轮深挖）
 
 ### 1. 拆解主张（最多 4 个原子主张）
-将输入拆分为 1–4 个可独立验证的原子主张（`C1`, `C2`, …）。若含关键方法或材料，追加 1 条方法支撑检索。
+将输入拆分为 1–4 个可独立验证的原子主张（`C1`, `C2`, …）。先运行 `python3 "$SKILL_DIR/scripts/bear_search.py" --check`。
 
-### 2. 多角度英文检索
-先运行 `python3 "$SKILL_DIR/scripts/bear_search.py" --check`，再将多条英文检索式写入 `./<slug>/.raw/queries.json` 批量执行：
-- 对每个原子主张优先覆盖核心机制与代表性结论；按需用 `bear_search.py --show <item_id>` 调取全文摘要。
-- 每条精选证据写入 2–3 句**中文学术要点提炼（`abstract_zh`）**，保留原始英文摘要对照。
+### 2. Round 1：多角度广度探路（`queries_r1.json`）
+针对各原子主张铺开 4–6 条正交英文查询（兼顾“直接结论验证 + 关键机制/方法基石”；`bohr-cli` 可先用 `--mode ultra_low` 或 `low`），写入 `./<slug>/.raw/queries_r1.json` 并发执行。
 
-### 3. 强度分级与报告生成
-按三档评估每篇文献：`strong`（`level: 3`，研究问题/模型/结论直接一致）、`medium`（`level: 2`，方向一致但场景或样本有迁移）、`weak`（`level: 1`，仅原理或相关性提示）；并在 `kind` 中标注 `direct` / `partial` / `indirect`。将完整分析写入 `./<slug>/.raw/report_spec.json`，依次执行：
+### 3. Round 2–3：术语雪球校准与升档精搜（`queries_r2.json`）
+审阅 Round 1 `--digest` 后，从中提取精准分子/机制/队列/算法专名，构造 `queries_r2.json` 二次深挖（所有轮次写入同一个 `--out "./<slug>/.raw"`）：
+- 对核心高价值主张升档至 `--mode low`（若核心主张仍仅获弱支撑且 `--check` 显示 `mid` 余量充足，可追加 `queries_r3.json` 升级 `--mode mid`）。
+- 对首轮命中薄弱或零命中的子主张换同义专名/上位词补搜；拟作 `primary: true` / `level: 3` 的重点文献务必用 `--show <item_id>` 读完整英文摘要并提炼 2–3 句 `abstract_zh`。
+*(轻量例外：极窄单一事实在 Round 1 已获多篇高置信直接证据时可提前收尾。)*
+
+### 4. 强度分级与报告生成
+按 `strong`（`level: 3`，研究对象/变量/结论直接一致）、`medium`（`level: 2`，方向一致但场景迁移）、`weak`（`level: 1`，原理或背景提示）三档分级，并在 `kind` 标 `direct` / `partial` / `indirect`。写入 `./<slug>/.raw/report_spec.json` 后执行：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
@@ -44,5 +48,5 @@ python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 
 ## 边界
 
-- 只收录经真实检索返回且可核验的英文文献，严禁编造 DOI、作者或引用；若证据强弱分歧，如实标注而不强行归为 `strong`。
-- 产出：终端 TUI 摘要（含未采纳原因与证据边界说明）+ `./<slug>/report.md`、`report.html`、`references.bib`。
+- 只收录真实检索返回且可核验的英文文献，严禁编造 DOI、作者或引用；若证据仅达部分支撑，首屏结论明确说明不可拔高。
+- 产出：终端 TUI 摘要 + `./<slug>/report.md`、`report.html`、`references.bib`。

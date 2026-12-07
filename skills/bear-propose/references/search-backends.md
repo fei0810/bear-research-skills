@@ -59,27 +59,46 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check
 
 ---
 
+## 渐进式多轮深挖协议（广度覆盖 × 跨轮迭代）
+
+> **核心理念：同轮靠 `queries_rN.json` 批量并发提速，跨轮靠看懂首轮结果后的「术语雪球校准＋`bohr-cli` 阶梯升档」提质。**  
+> 除非用户只是随口核对一个极窄的单一事实且首轮已获多篇强直接证据，否则**严禁只靠 1–2 条粗粒度查询一轮收尾**（常规任务建议 **2–3 轮、累计 6–15+ 条英文查询，封顶 4 轮**）。
+
+1. **分轮落盘、自动跨轮聚合**
+   - 第 1 轮写入 `./<slug>/.raw/queries_r1.json`（查询 ID 标 `r1_q1`, `r1_q2`…），第 2 轮写入 `queries_r2.json`（`r2_q1`…），第 3 轮写入 `queries_r3.json`（`r3_q1`…），**所有轮次均传入同一个 `--out "./<slug>/.raw"`**。
+   - `bear_render.py` 会自动扫描 `.raw/*.json` 进行跨轮关联、全球 DOI/PMID/标题去重并在检索透明度账本保留每轮真实查询与 `mode` 记录。
+2. **三轮递进标准动作**
+   - **Round 1（正交广度探路）**：拆解 4–6 个正交英文角度宽扫（`bohr-cli` 下优先用免费快速的 `--mode ultra_low` 或常规 `low`，`--limit 15–20`；开源引擎下多源并发）。
+   - **Round 2（术语雪球校准 ＋ 升档深挖）**：细读 Round 1 返回的 `--digest`，从中提炼真实高相关文献使用的**精准学术术语、核心分子/通路/算法专名、代表性队列名或综述线索**，针对“最核心高价值方向”与“首轮薄弱/零命中缺口”构造 3–5 条精炼查询：
+     - `bohr-cli` 下升档至 **`--mode low`**（带语义重排，`--limit 20`）；若涉及近两年抢发排查，携带 `--recent-years 2`（自动融合 `biorxiv + medrxiv + arxiv` 预印本扫库）。
+     - 开源引擎下换用校准后的 MeSH / 专有术语或定向细分引擎（如 `--sources biorxiv,medrxiv,arxiv` / `pubmed,s2`）二次深挖。
+   - **Round 3（疑难攻坚与靶向补漏，按需触发）**：当核心主张仍缺强证据、正反存在关键未决争议焦点或时间轴仍有大片断层时：先看 `--check` 返回的 `mode_calls` 余量，有余量时对最关键 1–2 个问题升级 **`--mode mid`**（深度评估重排；用户要求极致深度且额度充足时可用 `high`），或改用上位词做最终缺口确认。多轮补搜仍无命中，方才诚实标为“检索缺口 / 未见文献”。
+3. **重点文献全文摘要核验**
+   - 对拟标为 `primary: true` 或 `level: 3` 的支柱文献、最危险反证与直接撞车候选，优先运行 `bear_search.py --show <item_id>` 读完整英文摘要后再做分级与中文提炼，避免仅凭短 `snippet` 误判。
+
+---
+
 ## 标准调用方式
 
 ### 单条检索（配合 `--digest` 节省上下文）
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_search.py" "<english_query>" \
-  --query-id q1 \
+  --query-id r1_q1 \
   --mode low \
   --limit 15 \
   --digest \
   --out "./<slug>/.raw" \
-  --prefix q1
+  --prefix r1_q1
 ```
 
-### 多角度批量检索（工作流与多轴技能强烈推荐 `--queries-file`）
+### 同轮多角度批量并发（推荐每轮拆为 `queries_r1.json`、`queries_r2.json`…）
 
-将多条查询写入 `./<slug>/.raw/queries.json` 后单次执行，脚本会在单进程内按主机速率令牌桶统一调度并发（避免多进程并发击穿 PubMed/arXiv 限流），并仅向终端返回精简摘要：
+将本轮多条查询写入 `./<slug>/.raw/queries_r1.json` 后单次调度执行，脚本会在单进程内按主机速率令牌桶统一调度并发（避免击穿 PubMed/arXiv 限流），并仅返回精简摘要供模型审阅决策下一轮：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_search.py" \
-  --queries-file "./<slug>/.raw/queries.json" \
+  --queries-file "./<slug>/.raw/queries_r1.json" \
   --out "./<slug>/.raw"
 ```
 

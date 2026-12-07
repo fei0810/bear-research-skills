@@ -14,27 +14,26 @@ metadata:
 
 # bear-onboard — 新领域快速入门工作流（版图＋脉络双维导图）
 
-为跨领域或冷启动研究者在单次运行中同时建立“周围有哪些核心概念（版图）”与“问题如何一步步走到今天（脉络）”，并提炼横跨双维度的枢纽概念与推荐精读起点。
+通过「Round 1 版图锁定枢纽 → Round 2 沿枢纽脉络溯源」两轮因果串联，帮冷启动研究者一次性掌握领域周边结构、历史演化与精读起点。
 
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、`SKILL_DIR` 绝对路径调用、`./<slug>/.raw` 存储与**英文检索式**硬约束。
-- `references/output-system.md`：`report_spec.json` 契约（同时填写 `map`、`trace`、`hubs`）及 `bear_render.py` 确定性生成。
+- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（`ultra_low → low → mid`）与**英文检索式**硬约束。
+- `references/output-system.md`：`report_spec.json` 契约（同时填写 `map`、`trace`、`hubs`）及 `bear_render.py` 渲染。
 
-## 工作流（双维串联，不重复检索）
+## 工作流（先版图锁枢纽，后脉络深挖）
 
-### 1. 联合英文检索设计
-先运行 `--check`，设计合并覆盖空间邻域（核心定义 / 上游方法 / 竞争路线 / 下游应用）与时间脉络（高被引奠基 `--sort citations` + 近三年进展 `--recent-years 3 --sort date`）的 `queries.json` 并一次执行。
+### 1. Round 1：空间邻域与综述探路（`queries_r1.json`）
+先运行 `--check`，针对核心主题的“高被引综述（`--sort citations`）/ 上游方法 / 平行竞争路线 / 下游应用”铺开 4–5 条英文查询写入 `queries_r1.json` 并发检索，初步锁定 **2–4 个反复出现的核心枢纽概念（Hubs）**。
 
-### 2. 双维建模与枢纽提取
-在 `report_spec.json` 中同时填写：
-- **`map`**（邻域星图，标注 `phase: "map"` 证据）：5–7 个核心邻域概念及实质性 `what` / `link` 解释。
-- **`trace`**（演进时间轴，标注 `phase: "trace"` 证据）：按年份升序排列的关键转折与断层。
-- **`hubs`**（枢纽概念）：识别同时出现在邻域版图与历史脉络交汇处的 2–4 个关键枢纽概念（分别在 `neighbors` 与 `nodes` 标 `"is_hub": true`），说明 `why_hub`，并在 `actions[]` 给出新手精读顺序（第 1 篇读什么综述，第 2 篇看哪条方法线）。
+### 2. Round 2：围绕枢纽的历史脉络与前沿深挖（`queries_r2.json`）
+带着 Round 1 识别出的枢纽概念精准英文术语，以 **`--mode low`**（关键转折可选 `mid`）写入 `queries_r2.json` 执行：
+- 定向追索这几个枢纽概念的早期奠基来源（`--sort citations`）、中间范式拐点，以及近 2–3 年前沿转折（`--recent-years 3 --sort date`）。
+- 对核心枢纽文献用 `--show <item_id>` 读完整摘要后写入双维模型。
 
-### 3. 统一校验渲染
-写入 `./<slug>/.raw/report_spec.json`，执行：
+### 3. 双维建模、枢纽咬合与渲染
+在 `report_spec.json` 同时填写 `map`（`phase: "map"`）、`trace`（`phase: "trace"`）与 `hubs`（将共现枢纽在两侧标 `"is_hub": true`），并在 `actions[]` 给出新手精读顺序。执行：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
@@ -43,5 +42,5 @@ python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 
 ## 边界
 
-- 版图节点与历史节点共享同一个精选文献池去重计数，不得对同一篇高被引综述做相互割裂的重复计数；缺少过渡文献的年份如实标成断层节点。
-- 产出：终端 TUI 导览（关键枢纽 + 推荐入门路径）+ `./<slug>/report.md`、`report.html`（内置版图星图与演进时间线切换视图）、`references.bib`。
+- 版图节点与历史节点共享同一文献池去重计数，不得割裂重复计数；缺少过渡文献的年代如实标成断层节点。
+- 产出：终端 TUI 导览 + `./<slug>/report.md`、`report.html`、`references.bib`。

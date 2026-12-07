@@ -100,7 +100,13 @@ CROSSREF_MAILTO=you@university.edu
 python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 ```
 
-### 4. 检索语种与适用范围说明
+### 4. 检索深度与多轮迭代机制（默认 2–3 轮深挖）
+
+- **同轮批量并发，跨轮术语校准**：所有技能默认采用 **2–3 轮渐进式深挖**（同一轮多角度写入 `queries_r1.json`、`queries_r2.json` 并发调度，累计 6–15+ 条查询），而非单一查询一把过。Agent 会阅读首轮摘要中的精准学术专名与靶点线索后再发起第 2 轮校正检索与缺口追索。
+- **`bohr-cli` 阶梯升档（`ultra_low → low → mid`）**：第 1 轮广度探路优先使用免费快速的 `ultra_low`；聚焦高价值方向后第 2 轮升级 `low`（语义重排）；遇到疑难关键论点且余量充足时，第 3 轮可按需升级 `mid` 深度评估。
+- **工作流因果分轮**：例如 `bear-propose` 严格先跑第 1 轮撞车排查定位“安静区”，再携带安静区精准切入点启动第 2 轮支撑与反证检索；`bear-onboard` 先扫版图锁定“枢纽概念”，再沿着枢纽做历史溯源。
+
+### 5. 检索语种与适用范围说明
 
 - 本技能集专注于**国际英文学术文献检索**（暂不支持中文论文库检索）。
 - 无论你用中文还是英文描述研究主题或科学假设，Agent 均会在执行检索前将其自动提炼为 3–6 个标准英文学术检索词 / MeSH 术语，并在报告的检索透明度账本中同时记录你的原始中文输入与实际英文检索式。
@@ -151,6 +157,7 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 ## 版本更新说明
 
 ### v1.1.0 (2026-12-07)
+- **渐进式多轮深挖与阶梯升档**：在 [search-backends.md](shared/references/search-backends.md) 与 8 份 `SKILL.md` 中重建多轮渐进检索协议（`queries_r1.json → queries_r2.json → queries_r3.json`），支持术语雪球校准、`bohr-cli` `ultra_low → low → mid` 阶梯升档、重点文献 `--show` 全文摘要核验，以及 `bear-propose`/`bear-onboard`/`bear-review` 因果分轮执行。
 - **核心检索迁移**：将默认推荐检索命令从旧版 `scimaster-cli` 正式迁移升级至新版玻尔 CLI（`bohr-cli`，<https://www.bohrium.com/bohr-cli/intro>），并在 `bear_search.py` 逻辑中保留对旧版 `sci` CLI（`scimaster-cli`）登录态的第二顺位向后兼容。
 - **八大开源与预印本分级引擎**：新增 PubMed、Europe PMC、OpenAlex、Crossref、arXiv、**bioRxiv**、**medRxiv**、Semantic Scholar 并发检索与自动兜底；全部支持个人 API Key / Polite Email 配置读取（`~/.bear-research/.env` 与环境变量），有 Key 提速、无 Key 免费直用，且携带 `--recent-years` 时自动融汇三大预印本源提升近两年抢发排查覆盖度。
 - **确定性可视化与排版引擎（`bear_render.py`）**：将 8 个技能的 HTML 交付统一收口为 `report.html`，通过 Python 纯标准库确定性生成极坐标碰撞雷达图、椭圆胶囊避让星图、贯通时间脊线、5×3 威胁矩阵与双栏/三栏审阅布局，并保留英文原始摘要与中文学术提炼对照。

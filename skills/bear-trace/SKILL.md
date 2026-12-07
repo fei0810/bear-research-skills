@@ -13,31 +13,30 @@ metadata:
 
 # bear-trace — 研究问题演进脉络与范式跃迁溯源
 
-沿着时间轴还原某核心问题从早期奠基、关键方法转向到当前开放前沿的完整演进链条，并在缺失年份如实标注检索断层。
+沿着时间轴通过多轮回溯还原研究问题从早期奠基、范式转折到当前开放前沿的完整演进链条。
 
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、`SKILL_DIR` 绝对路径调用、`./<slug>/.raw` 存储与**英文检索式**硬约束。
-- `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性生成贯通时间脊线 HTML 报告。
+- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（`ultra_low → low → mid`）与**英文检索式**硬约束。
+- `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性生成贯通时间脊线报告。
 
-> 跨语言强制：传给脚本的检索词必须为英文；为兼顾奠基论文与近期突破，在 `queries.json` 中显式拆分高被引里程碑检索（`--sort citations`）与近 2–3 年前沿检索（`--recent-years 3 --sort date`）。
+> 跨语言强制：始终传入英文学术检索词；同时拆分高被引奠基检索（`--sort citations`）与近 2–3 年前沿检索（`--recent-years 3 --sort date`）。
 
-## 工作流
+## 工作流（首尾锚定 × 中段断层追索）
 
-### 1. 分时段里程碑检索
-先运行 `--check`，再执行涵盖“早期奠基 / 核心转折 / 近三年进展”的多条英文 `queries.json`：
-- 重点关注被后续综述高频引用的奠基工作，以及引入新范式（如从手工特征到端到端大模型）的转折点论文。
-- 对时间轴上的空白跨度，尝试补搜 1 轮关键词确认是“真实发展空白”还是“需标注的检索缺口”。
+### 1. Round 1：首尾双端与综述锚定（`queries_r1.json`）
+先运行 `--check`，在 `queries_r1.json` 并发执行：
+- 早期高被引奠基与演进综述检索（`--sort citations`）
+- 近 2–3 年前沿进展与预印本检索（`--recent-years 3 --sort date`）
 
-### 2. 编排时间轴与断层节点（`trace` 对象）
-在 `report_spec.json` 中构建按年份升序的 `trace.nodes[]`：
-- **核心问题锚点**：`trace.core_question`（一以贯之的核心问题）、`trace.open_edge`（当前尚未解决的前沿）、`trace.gap_summary`。
-- **论文节点**：`{ "eid": "E1", "year": "2018", "turning": "方法转向/奠基/验证拓展", "changed": "具体改写了哪项前提或瓶颈", "edge": "承自哪条前序方法", "candidate": false }`（重要但未成定论的新近进展标 `"candidate": true`）。
-- **断层节点**：若某段时间未检出明确过渡工作，插入 `{ "is_gap": true, "year": "2019–2021", "note": "当前检索未检出过渡工作" }`。
+### 2. Round 2–3：关键转折与中间断层补查（`queries_r2.json`）
+审阅首尾结果后，从综述与奠基论文中提取**历史专名、代际方法跃迁词与分支流派名**，发起第 2–3 轮定向深挖（`--mode low` / `mid`）：
+- 专项补查早期到前沿之间的过渡代表作与核心范式拐点；
+- 若某时间段初次出现大片空白，必须换 1 轮过渡术语补查后再决定是否标为 `is_gap: true` 检索断层。重点转折点调用 `--show` 精读摘要。
 
-### 3. 校验与渲染
-写入 `./<slug>/.raw/report_spec.json`，执行：
+### 3. 编排时间轴与渲染
+在 `report_spec.json` 按年份升序填好 `trace.core_question`、`open_edge`、`gap_summary` 与 `nodes[]`（重要未定论进展标 `"candidate": true`，真缺口标 `"is_gap": true`），执行：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
@@ -46,5 +45,5 @@ python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 
 ## 边界
 
-- 禁止将不确定的早期前驱强行连成单一线性因果；若多个方向并行演化，在 `changed` 与 `edge` 中如实交代分支来源。
-- 产出：终端 TUI 摘要（核心问题、关键拐点与前沿缺口）+ `./<slug>/report.md`、`report.html`、`references.bib`。
+- 禁止将不确定的早期前驱强行连成单一线性因果；平行分支须在 `changed` 与 `edge` 中如实写明分叉来源。
+- 产出：终端 TUI 摘要 + `./<slug>/report.md`、`report.html`、`references.bib`。
