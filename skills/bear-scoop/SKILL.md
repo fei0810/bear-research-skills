@@ -47,7 +47,10 @@ metadata:
 | 2 | 2 | 0 | 0..2 | `problem_twin`（同题同法但结论相反） |
 | 其余组合 | — | — | — | `neighbor`（邻近相关） |
 
-提炼 `scoop.crowded_zone` 与 `scoop.quiet_zone`，写入 `./<slug>/.raw/report_spec.json` 并执行：
+提炼 `scoop.crowded_zone` 与 `scoop.quiet_zone`，写入 `./<slug>/.raw/report_spec.json` 时必须补全：
+- **单篇精读**：每篇竞品填写 `study_design`、`key_findings`（拆解其具体数据集/方法设置）与 `implication`（清晰说明与你想法的差异及撞车风险点）。
+- **深度综述（`synthesis`）**：分析拥挤区为何扎堆、横向比较最危险直接撞车/孪生竞品的技术分水岭，论证安静区的差异化壁垒。
+- **行动方案（`actions`）与研究方向（`research_directions`）**：给出选题定位微调/标题改写方案，以及避开撞车的高潜力衍生切入课题。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint

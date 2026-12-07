@@ -38,8 +38,11 @@ metadata:
 - 对首轮命中薄弱或零命中的子主张换同义专名/上位词补搜；拟作 `primary: true` / `level: 3` 的重点文献务必用 `--show <item_id>` 读完整英文摘要并提炼 2–3 句 `abstract_zh`。
 *(轻量例外：极窄单一事实在 Round 1 已获多篇高置信直接证据时可提前收尾。)*
 
-### 4. 强度分级与报告生成
-按 `strong`（`level: 3`，研究对象/变量/结论直接一致）、`medium`（`level: 2`，方向一致但场景迁移）、`weak`（`level: 1`，原理或背景提示）三档分级，并在 `kind` 标 `direct` / `partial` / `indirect`。写入 `./<slug>/.raw/report_spec.json` 后执行：
+### 4. 深度综合、强度分级与报告生成
+按 `strong`（`level: 3`，研究对象/变量/结论直接一致）、`medium`（`level: 2`，方向一致但场景迁移）、`weak`（`level: 1`，原理或背景提示）三档分级，并在 `kind` 标 `direct` / `partial` / `indirect`。写入 `./<slug>/.raw/report_spec.json` 时必须补全：
+- **单篇精读**：每篇填写 `study_design`、`key_findings`（2–4 条）与 `implication`（2–4 句说明为何支撑主张及边界）。
+- **深度综述（`synthesis`）**：按各原子主张（`C1..C4`）分析证据链厚度、临床/机理证据落差与局限。
+- **行动方案（`actions`）与研究方向（`research_directions`）**：给出论文 Introduction / Methods / Discussion 的具体引证编排步骤，以及针对“仅获部分支撑”主张的补强实验方向。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint

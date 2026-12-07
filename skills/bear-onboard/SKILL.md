@@ -32,8 +32,11 @@ metadata:
 - 定向追索这几个枢纽概念的早期奠基来源（`--sort citations`）、中间范式拐点，以及近 2–3 年前沿转折（`--recent-years 3 --sort date`）。
 - 对核心枢纽文献用 `--show <item_id>` 读完整摘要后写入双维模型。
 
-### 3. 双维建模、枢纽咬合与渲染
-在 `report_spec.json` 同时填写 `map`（`phase: "map"`）、`trace`（`phase: "trace"`）与 `hubs`（将共现枢纽在两侧标 `"is_hub": true`），并在 `actions[]` 给出新手精读顺序。执行：
+### 3. 双维建模、学习课表与渲染
+在 `report_spec.json` 同时填写 `map`（`phase: "map"`）、`trace`（`phase: "trace"`）与 `hubs`（共现枢纽在两侧标 `"is_hub": true`），并必须补全：
+- **单篇精读**：每篇必填 `study_design`、`key_findings` 与 `implication`（明确告诉新手读这篇重点收获什么）。
+- **深度综述（`synthesis`）**：面向跨界研究者撰写全景导论，解释枢纽概念如何串联空间版图与时间演进，拆解初学者最易踩的概念误区。
+- **行动方案（`actions`）与研究方向（`research_directions`）**：制定“第 1 周建框架 → 第 2 周读方法 → 第 3 周追前沿”的分步精读课表（含具体步骤），以及适合新手切入的入门级研究方向。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint

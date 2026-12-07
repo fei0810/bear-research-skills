@@ -31,9 +31,9 @@ metadata:
 对比 Round 1 正反摘要，识别双方分歧最尖锐的 **2–3 个具体争议焦点**（如特定亚群失效、效应量不一致或方法学混杂因素）：
 - 提取首轮出现的精准领域术语，以 **`--mode low`**（关键争端且余量充足时升级 `mid`）写入 `queries_r2.json` 做正反双侧深度复核与补漏；重点论文用 `--show` 调阅完整英文摘要。
 
-### 3. 交叉审视、去重与渲染
-- 正方标 `"phase": "support"`（`kind`: `direct` / `partial` / `indirect`），反方标 `"phase": "counter"`（`category` 含五类 + `response`）。
-- 重点提炼 `cross_analysis`（`support_only` 与 `counter_only` 独有洞察）及 `verdict.tri` 三栏判断，写入 `./<slug>/.raw/report_spec.json` 后执行：
+### 3. 交叉审视、深度裁决与渲染
+- 正方标 `"phase": "support"`（`kind`: `direct` / `partial` / `indirect`），反方标 `"phase": "counter"`（`category` 含五类 + `response`）；每篇补充 `study_design`、`key_findings` 与 `implication`。
+- 重点提炼 `cross_analysis`、`verdict.tri` 三栏判断，并在 **`synthesis` 深度裁决两侧证据在样本规模、实验设计、指标定义上的权重差异与冲突根因**，在 **`actions` 给出审慎学术表述改写与决定性验证实验**，在 **`research_directions` 提出弥合正反分歧的开放课题**，执行：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint

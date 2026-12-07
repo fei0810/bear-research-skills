@@ -35,8 +35,11 @@ metadata:
 - 专项补查早期到前沿之间的过渡代表作与核心范式拐点；
 - 若某时间段初次出现大片空白，必须换 1 轮过渡术语补查后再决定是否标为 `is_gap: true` 检索断层。重点转折点调用 `--show` 精读摘要。
 
-### 3. 编排时间轴与渲染
-在 `report_spec.json` 按年份升序填好 `trace.core_question`、`open_edge`、`gap_summary` 与 `nodes[]`（重要未定论进展标 `"candidate": true`，真缺口标 `"is_gap": true`），执行：
+### 3. 编排时间轴、演进分析与渲染
+在 `report_spec.json` 按年份升序填好 `trace.core_question`、`open_edge`、`gap_summary` 与 `nodes[]`（重要未定论进展标 `"candidate": true`，真缺口标 `"is_gap": true`），并必须补全：
+- **单篇精读**：每篇里程碑填写 `study_design`、`key_findings` 与 `implication`（改写了哪项假设及被后续哪条路线接续）。
+- **深度综述（`synthesis`）**：剖析历次范式跃迁的瓶颈驱动力与并行演化分支分歧。
+- **行动方案（`actions`）与研究方向（`research_directions`）**：提供按演进阶段由浅入深的文献精读顺序，以及基于演进断层与开放前沿推导的下一代课题。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint

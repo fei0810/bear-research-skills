@@ -35,8 +35,10 @@ metadata:
 ### 3. Round 3（按需攻坚与全文核验，`queries_r3.json`）
 若安静区某条关键前提支撑偏弱或遭遇高威胁审稿质疑（且 `--check` 显示 `mid` 余量充足），追加 1–2 条 `queries_r3.json` 升级 **`--mode mid`**（或定向补查细分开源库）确认最终边界与破解思路。对关键卡片调用 `--show <item_id>` 读完整英文摘要。
 
-### 4. 三阶编码与渲染
-`evidence[].id` 建议使用分阶段前缀 `sc-1…`、`sp-1…`、`ct-1…`，在 `verdict.tri` 分别总结撞车安全区、核心前提强度与最致命质疑，在 `actions[]` 给出定位微调方案。写入 `./<slug>/.raw/report_spec.json` 执行：
+### 4. 三阶深度综合、编码与渲染
+`evidence[].id` 建议用 `sc-1…`、`sp-1…`、`ct-1…`（均必填 `study_design`、`key_findings`、`implication`），在 `verdict.tri` 总结三阶结论，并必须补全：
+- **深度综述（`synthesis`）**：串联“原构想撞车诊断 → 调整后的新命题定位 → 安静区机理与工具基石 → 审稿致命风险化解逻辑”。
+- **行动方案（`actions`）与研究方向（`research_directions`）**：按优先级列出立项实验设计、基线对照与预答辩方案，并给出 2–3 条差异化演进备选课题。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint

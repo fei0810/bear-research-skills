@@ -140,8 +140,8 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 ```text
 ./<ascii-slug>/
 ├── .raw/               # bear_search.py 原始 JSON / .bib 与 report_spec.json（唯一真源）
-├── report.md           # 结构化 Markdown 报告（含 YAML 头与 Mermaid 图）
-├── report.html         # 由 bear_render.py 确定性渲染的独立单文件 HTML + SVG 报告（支持深浅色与 A4 打印）
+├── report.md           # 8 段式深度结构化 Markdown 报告（总研判、主题脉络、行动方案、研究方向与逐篇精读）
+├── report.html         # 由 bear_render.py 确定性渲染的独立单文件 HTML + SVG 深度研究报告（含单篇精读卡、主题卡片、行动方案与 A4 打印）
 └── references.bib      # 全局去重并完成 LaTeX 特殊字符转义的标准 BibTeX
 ```
 
@@ -160,7 +160,7 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 - **渐进式多轮深挖与阶梯升档**：在 [search-backends.md](shared/references/search-backends.md) 与 8 份 `SKILL.md` 中重建多轮渐进检索协议（`queries_r1.json → queries_r2.json → queries_r3.json`），支持术语雪球校准、`bohr-cli` `ultra_low → low → mid` 阶梯升档、重点文献 `--show` 全文摘要核验，以及 `bear-propose`/`bear-onboard`/`bear-review` 因果分轮执行。
 - **核心检索迁移**：将默认推荐检索命令从旧版 `scimaster-cli` 正式迁移升级至新版玻尔 CLI（`bohr-cli`，<https://www.bohrium.com/bohr-cli/intro>），并在 `bear_search.py` 逻辑中保留对旧版 `sci` CLI（`scimaster-cli`）登录态的第二顺位向后兼容。
 - **八大开源与预印本分级引擎**：新增 PubMed、Europe PMC、OpenAlex、Crossref、arXiv、**bioRxiv**、**medRxiv**、Semantic Scholar 并发检索与自动兜底；全部支持个人 API Key / Polite Email 配置读取（`~/.bear-research/.env` 与环境变量），有 Key 提速、无 Key 免费直用，且携带 `--recent-years` 时自动融汇三大预印本源提升近两年抢发排查覆盖度。
-- **确定性可视化与排版引擎（`bear_render.py`）**：将 8 个技能的 HTML 交付统一收口为 `report.html`，通过 Python 纯标准库确定性生成极坐标碰撞雷达图、椭圆胶囊避让星图、贯通时间脊线、5×3 威胁矩阵与双栏/三栏审阅布局，并保留英文原始摘要与中文学术提炼对照。
+- **确定性可视化与深度研报引擎（`bear_render.py`）**：将 8 个技能的 HTML 与 Markdown 交付统一升级为教学级深度研究报告（Unified `report.html` + 8 段式 `report.md`）。在确定性生成极坐标碰撞雷达图、椭圆胶囊避让星图、贯通时间脊线、5×3 威胁矩阵的基础上，新增**综合主题研判（`synthesis`）**、默认展开的**单篇研究精读卡（研究设计与对象、2–4 条核心发现、对本主题启示与边界、预印本徽章与可折叠英文原文）**、分级**可执行行动方案（`actions` 含 P0/P1 与步骤）**以及**潜在研究方向与避坑指南（`research_directions`）**，并在 `--lint` 阶段执行强内容丰度门禁。
 - **工程与规范收敛（奥卡姆剃刀重构）**：提取 `shared/` 单一真源目录（`scripts/sync_shared.py` 自动同步与检查），统一 8 份 `SKILL.md` Frontmatter、边界声明与中译英学术检索词硬约束。
 
 ### v1.0.0

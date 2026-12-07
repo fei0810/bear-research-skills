@@ -36,8 +36,11 @@ metadata:
 阅读 Round 1 综述与摘要后，提炼出 6–8 个真实高频邻域专名：
 - 对代表性文献尚不足 2 篇的邻域分支或竞争路线，发起第 2 轮精准补充检索（`queries_r2.json`，升档 `--mode low`），确保核心邻居均有扎实文献锚定；重点综述调用 `--show` 查看完整摘要。
 
-### 3. 构建 `map` 对象并渲染
-在 `report_spec.json` 写清 `center.label` 与 `neighbors[]`（含 `label`、`relation`、**2–3 句实质性 `what` 原理**、`link` 与绑定真实 `eids`），执行：
+### 3. 构建 `map` 与深度综述后渲染
+在 `report_spec.json` 写清 `center.label` 与 `neighbors[]`（含 `label`、`relation`、**2–3 句实质性 `what` 原理**、`link` 与绑定 `eids`），并必须补全：
+- **单篇精读**：每篇支撑文献填 `study_design`、`key_findings` 与 `implication`（说明在领域版图中的坐标与作用）。
+- **深度综述（`synthesis`）**：串讲中心概念的上下游依赖链条，并横向对比不同邻域流派/技术路线的适用前提与优劣权衡。
+- **行动方案（`actions`）与研究方向（`research_directions`）**：提供面向不同科研目标的技术选型路径，以及跨邻域交叉融合的开放研究方向。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint

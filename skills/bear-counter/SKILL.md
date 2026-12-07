@@ -41,8 +41,11 @@ metadata:
 - 针对首轮命中信号最危险的 2–3 个攻击维，提取精确术语升级 `--mode low`（核心疑难在 `mid` 有余量时升 `mid`）深入复跑。
 - 对 Round 1 零命中的攻击维换方法学批评词或上位词至少补搜 1 轮；依然零命中才标为“未检出相关反证”。
 
-### 3. 威胁评级、核验与渲染
-用 `--show <item_id>` 核对高威胁反证完整摘要，标定 `level`（`3` 高 / `2` 中 / `1` 低）与 `category`，将最危险反证标 `"primary": true` 并填写 `response` 回应方向与 `abstract_zh`。写入 `./<slug>/.raw/report_spec.json` 执行：
+### 3. 威胁评级、深度解析与渲染
+用 `--show <item_id>` 核对高威胁反证完整摘要，标定 `level`（`3` 高 / `2` 中 / `1` 低）与 `category`，将最危险反证标 `"primary": true`。写入 `./<slug>/.raw/report_spec.json` 时必须补全：
+- **单篇精读**：每篇填写 `study_design`、`key_findings`、`implication` 及可执行 `response` 预案。
+- **深度综述（`synthesis`）**：深度剖析反证背后的混杂机制与边界坍塌根因，对比不同攻击维的威胁权重。
+- **行动方案（`actions`）与研究方向（`research_directions`）**：按优先级列出审稿人攻防话术与必做对照/消融步骤，并提炼“将当前研究限制转化为新课题”的衍生方向。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
