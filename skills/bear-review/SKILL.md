@@ -1,97 +1,49 @@
 ---
 name: bear-review
-user_invocable: true
 description: >
-  给一个观点，同时检索支持它的文献和反对它的文献，在一份综合报告里呈现正反两侧的证据格局——支持侧最强证据是什么、反对侧最危险的挑战是什么、哪些角度有支持但无反对、哪些角度有反对但无支持。底层走真实检索（scimaster-cli），绝不编造引用。
-
-  **以下情况请主动触发本技能**：用户想同时看到"支持和反对"、"这个观点稳不稳"、"帮我做一个全面的论点评估"、"正反两面都找一找"——即使没有说"bear-review"，只要意图是**对一个观点做完整的证据格局分析**，就使用本技能。
-
-  不适用于：只找支持（用 bear-support）、只找反对（用 bear-counter）、选题查重（用 bear-scoop）、概念地图（用 bear-map）、溯源演化史（用 bear-trace）。
+  Conduct a balanced two-sided literature review by auditing both supporting evidence and
+  counter-evidence/limitations for a claim, hypothesis, or manuscript argument, then synthesize an
+  overall evidence posture. Use when the user asks to evaluate a hypothesis objectively, do a
+  two-sided audit, or says "正反双侧审视/客观评估主张/双面综述". Do not use when proposing a new
+  topic (bear-propose) or one-sided support/counter queries.
+license: CC-BY-NC-SA-4.0
+metadata:
+  author: 熊言熊语
+  version: "1.1.0"
 ---
 
-# bear-review · 论点攻防评估
+# bear-review — 正反双侧文献审视工作流
 
-一个工作流：把一个观点的正反两侧证据同时摆出来，让你看清这个观点在哪里站得住、在哪里最脆弱。这不是替你做判断，是让局面变得清楚。
+对同一研究主张独立运行“正面支撑检索”与“反面压力测试”，交叉对比两方证据后给出客观、审慎的综合判决。
 
-先读 `references/sci-cli.md`——CLI 检测步骤、用法和铁律。
-再读 `references/output-system.md`——HTML 外壳规范和设计 token。
+## 运行约定
 
-## 步骤（固定顺序）
+先读取并遵守本技能目录的两份共享规范：
+- `references/search-backends.md`：Step 0 `--check` 探测、`SKILL_DIR` 绝对路径调用、`./<slug>/.raw` 存储与**英文检索式**硬约束。
+- `references/output-system.md`：`report_spec.json` 契约（含三栏判决 `verdict.tri` 与跨侧独有洞察 `cross_analysis`）及 `bear_render.py` 确定性生成。
 
-**Step 0 — 确认 CLI 可用**
-运行 `sci --version`。未安装就给安装命令并停止；认证错误就提示 `sci init` 并停止。
+## 工作流（单次会话一体化流水线）
 
-**Step 1 — 锁定主张**
-把观点压缩成一个精确、可证伪的句子，挖出隐含的范围（人群、条件、测量方式）。给主张编号 `C1`；多主张时拆成 `C1`、`C2`、`C3`，默认优先处理最核心的一条。
+### 1. 正反独立双路检索
+先执行 `bear_search.py --check`，将正方多主张检索与反方五维攻击检索共同写入 `./<slug>/.raw/queries.json` 并统一执行：
+- 正方记录标 `"phase": "support"`（`kind`: `direct` / `partial` / `indirect`）。
+- 反方记录标 `"phase": "counter"`（`category`: `contradiction` / `boundary` / `alternative` / `method` / `replication` + `response` 回应方向）。
 
-告知用户本次将执行约 10–13 次检索，然后直接开始，不等待确认。
+### 2. 交叉审视与三栏判决
+避免简单罗列正反清单，重点提炼 `cross_analysis`：
+- `support_only`：只有综合正方全局才能识别的核心支撑支点。
+- `counter_only`：正方检索系统性忽略、但在反方检索中暴露的关键限制。
+- `verdict.tri`：左栏支持侧最强结论、中栏综合证据格局（自动配张力条）、右栏反对侧最高威胁。
 
-**Step 2 — 支持侧检索**
-对主张执行 `sci search`，`--mode low`，`--limit 15`，偏向直接支持的角度。按四级口径筛选（直接支撑 / 部分支撑 / 间接相关 / 排除），标出最强的那篇。
+### 3. 统一去重渲染
+写入 `./<slug>/.raw/report_spec.json`，依次执行：
 
-**Step 3 — 反对侧检索**
-构建五类对立查询并逐一检索（宽泛角度用 `ultra_low`，有收获的方向用 `low` 复跑）：
-1. 直接矛盾
-2. 边界 / 复杂化
-3. 替代解释
-4. 方法批评
-5. 复制失败 / 零结果
+```bash
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
+```
 
-每篇反对文献评定威胁等级（高 / 中 / 低），附一行回应方向。
+## 边界
 
-**Step 4 — 交叉分析**
-检索结束后，做两项交叉：
-- **有支持无反对的角度**：列出（不等于安全，可能只是研究不足）
-- **有反对无支持的角度**：列出（这是最脆弱的地方）
-
-**Step 5 — 综合判断**
-基于检索结果（不加入记忆推断）写 2–4 句证据格局描述：支持侧整体信号强度、反对侧最集中的挑战类型、整体证据平衡状态。不做"你的观点对不对"的最终判断。
-
-## 输出物
-
-检索结束后，在当前目录创建 `{topic-slug}/` 子文件夹，输出四个东西：
-
-1. **终端** — 直接 print 综合摘要：支持侧首选引用 + 反对侧最高威胁 + 交叉分析要点
-2. **`report.md`** — 稳定 YAML front matter + 综合判断 + 支持侧证据阶梯 + 反对侧威胁矩阵 + 交叉分析 + 检索透明度
-3. **`report.html`** — 综合报告，见下方 HTML 规范
-4. **`references.bib`** — 合并所有 query 的 `.bib`，去重后只保留报告引用的文献
-
-## HTML 报告规范
-
-强调色 `#7c3aed`（紫，区别于单独运行 bear-support 的绿和 bear-counter 的红）。
-
-**首屏：综合判断面板**
-
-`.verdict` 区块并排三栏：
-- 左：支持侧最强证据（作者年份 + 一句支撑关系，绿色 accent）
-- 中：证据格局 2–4 句描述（紫色 accent，核心位置）
-- 右：反对侧最高威胁（作者年份 + 威胁类型 + 一句回应方向，红色 accent）
-
-`.metric-strip`：有效支持文献数 / 高威胁反证数 / 仅有支持无反对角度数 / 仅有反对无支持角度数
-
-**交叉分析面板**（首屏下方，独立 section）
-
-两列并排：
-- 左列「有支持，未见反对」：列出角度名 + 说明"未见反对不等于无争议"
-- 右列「有反对，缺乏支持」：列出角度名 + 标注脆弱程度（高 / 中）
-
-**详细证据区（tabs）**
-
-两个 tab：「支持侧」「反对侧」，默认显示「支持侧」。
-
-支持侧 tab 内：证据阶梯（直接支撑 / 部分支撑 / 间接相关），文献卡片含 DOI 链接、中文学术摘要折叠。
-反对侧 tab 内：按「高威胁 / 中威胁 / 低威胁」三组展示，五类挑战方向作为 pill 标签标注在各卡片上，不要再嵌一层 tabs。每张卡片含威胁等级 + `回应：...` + DOI 链接 + 中文学术摘要折叠。
-
-最重要的卡片（支持侧首选引用、反对侧最高威胁）加 `.card-primary` class，摘要默认展开。
-
-**检索透明度**（底部）：列出所有查询词、mode、返回数、采用数，以及空结果方向。
-
-## 诚实边界
-
-所有文献来自本次检索。"有支持无反对"只说明本次检索没有找到，不等于该角度没有争议。交叉分析是检索覆盖的切片，不是完整的证据地图。
-
-## Gotchas
-
-- **两侧检索的查询词要基于同一主张**，不要在支持侧搜宽泛背景文献、在反对侧搜核心争议——两侧口径不一致会让交叉分析失去意义
-- **交叉分析不能省略**：这是 bear-review 比分别跑两个 skill 更有价值的核心，不要因为检索结果复杂就跳过
-- **证据格局描述要克制**：2–4 句，说"支持侧信号整体较强但集中在特定条件下"这类有据可查的判断，不要说"因此这个观点是正确的"
+- 正反两侧统一写入单一 `./<slug>/references.bib`，由 `bear_render.py` 自动完成全局 DOI 去重与 LaTeX 转义；结论必须显式标出哪侧占优及前提条件，禁用“既支持又反对”的模棱两可表述。
+- 产出：终端 TUI 双侧总结 + `./<slug>/report.md`、`report.html`、`references.bib`。

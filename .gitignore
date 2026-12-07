@@ -1,8 +1,11 @@
-# Claude Code local settings
+# Local settings
 .claude/settings.local.json
 .claude/*.local.md
 
-# skill run outputs (created by bear-* skills during testing)
+# Skill run outputs
+out/
+bear-research-output/
+**/.raw/
 */report.md
 */report.html
 */map.html
@@ -10,7 +13,9 @@
 *-20[0-9][0-9][0-9][0-9][0-9][0-9]-*.json
 *-20[0-9][0-9][0-9][0-9][0-9][0-9]-*.bib
 
-# macOS
+# Python & OS
+__pycache__/
+*.pyc
 .DS_Store
 
 # Node

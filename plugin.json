@@ -1,18 +1,24 @@
 {
   "name": "bear-research",
-  "version": "1.0.0",
-  "description": "学术科研文献检索技能集。五个独立技能，底层均走真实学术检索（scimaster-cli），绝不编造引用。",
+  "version": "1.1.0",
+  "description": "科研文献调研技能集（5 个基础技能 + 3 个组合工作流）：优先通过玻尔 CLI（bohr-cli）检索，并自动兼容旧版 CLI 与六大开源/免费额度英文学术引擎，结合确定性 SVG/HTML 渲染器生成可追溯报告。",
   "author": {
     "name": "熊言熊语"
   },
   "repository": "https://github.com/fei0810/bear-research-skills",
-  "license": "CC BY-NC-SA 4.0",
+  "license": "CC-BY-NC-SA-4.0",
   "keywords": [
     "literature",
     "citations",
     "academic",
     "writing",
-    "scimaster",
+    "bohr-cli",
+    "pubmed",
+    "europepmc",
+    "openalex",
+    "crossref",
+    "arxiv",
+    "semantic-scholar",
     "research",
     "bear"
   ],

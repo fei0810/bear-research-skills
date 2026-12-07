@@ -1,267 +1,165 @@
-# bear-research 
+# Bear Research Skills
 
-![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-blue?style=flat-square)
-![Claude Code](https://img.shields.io/badge/Claude%20Code-Supported-6B5B95?style=flat-square)
-![Codex](https://img.shields.io/badge/Codex-Supported-222222?style=flat-square)
-
-我在学术科研工作中的一些分析思路和方法，以 Agent Skill 的形式沉淀下来。覆盖选题评估、文献溯源、论点攻防、领域入门等场景，依托文献检索命令行工具 [SciMaster CLI](https://www.npmjs.com/package/scimaster-cli)，所有分析都基于真实文献进行。
+一套给科研与学术写作 AI Agent（Claude Code、Codex、Cursor 等）使用的开源英文文献调研技能集（**5 个基础技能 + 3 个组合工作流**）。  
+核心原则：**只引用真实检索返回的英文文献、作者、年份与 DOI，由确定性脚本统一生成结构化报告与可交互 SVG 可视化，绝不编造参考。**
 
 ---
 
-## 前置：安装 scimaster-cli
+## 快速安装
 
-所有技能依赖 `scimaster-cli`，需要 Node.js >= 20。
+### 方式 A：通用 Agent Skills CLI（Claude Code / Codex / Antigravity / Cursor 等）
 
 ```bash
-npm install -g scimaster-cli
-sci init # 粘贴 API Key 完成认证
-sci --version # 确认安装成功
+npx skills add fei0810/bear-research-skills
 ```
 
-获取 API Key：注册 [SciMaster](https://scimaster.bohrium.com/vibe-write/home) 账号后，点击左下角用户头像打开设置界面 → API Key 页面 → 创建新 Key，复制后粘贴到 `sci init` 提示中。CLI 用户每月有免费检索额度，`sci usage` 查看余额。
+### 方式 B：Claude Code 插件安装
 
----
-
-## 安装
-
-**方式一：skills CLI（推荐，支持 Claude Code / Codex / opencode 等）**
-
-```bash
-npx skills add fei0810/bear-research-skills --all # 安装全部
-npx skills add fei0810/bear-research-skills --skill bear-support # 安装单个
-npx skills add fei0810/bear-research-skills --list # 查看列表
-```
-
-**方式二：Claude Code 插件市场**
-
-```bash
+```text
 /plugin marketplace add fei0810/bear-research-skills
 /plugin install bear-research@bear-research
 ```
 
-**方式三：git clone**
+### 方式 C：本地克隆＋软链接（源码开发 / 本地验证推荐）
 
 ```bash
-git clone https://github.com/fei0810/bear-research-skills.git ~/.claude/plugins/bear-research
+git clone https://github.com/fei0810/bear-research-skills.git
+mkdir -p ~/.claude/skills ~/.agents/skills
+for d in bear-research-skills/skills/bear-*; do
+  ln -sfn "$(pwd)/$d" "$HOME/.claude/skills/$(basename "$d")"
+  ln -sfn "$(pwd)/$d" "$HOME/.agents/skills/$(basename "$d")"
+done
+```
+
+> 所有用户默认均为常规个人用户安装路径，无需企业 SSO 或额外跳转步骤。
+
+---
+
+## 检索通道与 API Key 配置指南
+
+每次执行技能时，前置脚本 `bear_search.py --check` 会自动扫描可用后端与已配置的个人密钥（只返回脱敏后的状态，绝不打印明文 Key），按以下 **三级渐进式通道** 无缝运行：
+
+### 1. 首选通道：玻尔 CLI（`bohr-cli`）
+
+**什么是玻尔 CLI？** 玻尔 CLI（`bohr-cli`）是面向科研工程与科学计算场景的官方命令行工具集，完整介绍与能力说明见：  
+<https://www.bohrium.com/bohr-cli/intro>
+
+安装与登录步骤（推荐课程启动前完成配置）：
+
+```bash
+# 1. 安装 Node.js (>= 18) 后全局安装 bohr-cli
+npm install -g @dptech-corp/bohr-cli
+
+# 2. 前往个人账户设置页面生成 AccessKey：
+#    https://www.bohrium.com/settings/account -> 点击 AccessKey 创建或复制密钥
+bohr auth login --ak "<AccessKey>"
+```
+
+若本机未安装或未登录 `bohr-cli`，技能会附带一句轻量提醒，同时**自动切换开源学术引擎继续完成当前调研，不会中断任务**。
+
+### 2. 兼容通道：老版本 `sci` CLI（向后兼容）
+
+若你的环境尚未迁移到 `bohr-cli`，但仍保留旧版且可正常认证的 `sci` CLI 本地配置，新版本会自动识别其作为第二顺位兼容通道；一旦旧版命令不可达或返回错误，也会立刻平滑回落至下方的开源学术引擎。
+
+### 3. 自动兜底与提速：六大开源与免费额度英文学术引擎
+
+当首选 CLI 不可用（或显式使用 `--backend open`）时，技能自动并发调度六个公开英文学术数据库。**所有公开引擎均支持零 Key 默认免费额度；若你申请并配置了个人免费 API Key / 邮箱，脚本会自动检测并切换高配额加速通道（不配置也完全不限制使用）：**
+
+| 引擎 | 环境变量 / 配置项 | 无 Key 默认额度 | 配置 Key 后增益 | 个人申请 / 设置入口 |
+| :--- | :--- | :--- | :--- | :--- |
+| **PubMed (NCBI)** | `NCBI_API_KEY` | 3 req/s | **10 req/s** | <https://www.ncbi.nlm.nih.gov/account/settings/> |
+| **OpenAlex** | `OPENALEX_API_KEY` | 共享 IP 10 req/s / $0.10/day | **30 req/s / 每日 $1 免费额度** | <https://openalex.org/settings/api> |
+| **Crossref** | `CROSSREF_MAILTO` | Public Pool（较低配额） | **Polite Pool（50 req/s）** | 填入你的常用科研邮箱（如 `name@uni.edu`） |
+| **Semantic Scholar (S2)** | `S2_API_KEY` | 共享 IP 公共配额（易遇 429） | **稳定专属 1 req/s** | <https://www.semanticscholar.org/product/api#api-key-form> |
+| **Europe PMC** | 无需配置 | 免费高可用开放接口 | 即开即用 | <https://europepmc.org/RestfulWebService> |
+| **arXiv** | 无需配置 | 礼貌节流（1 req / 3s） | 预印本实时直达 | <https://info.arxiv.org/help/api/index.html> |
+
+#### 一键生成个人配置模板（推荐写入 `~/.bear-research/.env`）
+
+安装任一技能后，可运行以下命令安全创建或追加 `~/.bear-research/.env`（已填写的 Key 不会被覆盖）：
+
+```bash
+python3 ~/.agents/skills/bear-support/scripts/bear_search.py --init-env
+# 或在 Claude Code 插件目录 / ~/.claude/skills/bear-support/scripts/bear_search.py 执行
+```
+
+随后按需填入申请到的 Key 即可（空行留白代表使用默认免费额度）：
+
+```dotenv
+OPENALEX_API_KEY=your_openalex_key
+NCBI_API_KEY=your_ncbi_key
+S2_API_KEY=your_s2_key
+CROSSREF_MAILTO=you@university.edu
+```
+
+完成后可通过以下命令核验检测结果与可用通道：
+
+```bash
+python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
+```
+
+### 4. 检索语种与适用范围说明
+
+- 本技能集专注于**国际英文学术文献检索**（暂不支持中文论文库检索）。
+- 无论你用中文还是英文描述研究主题或科学假设，Agent 均会在执行检索前将其自动提炼为 3–6 个标准英文学术检索词 / MeSH 术语，并在报告的检索透明度账本中同时记录你的原始中文输入与实际英文检索式。
+
+---
+
+## 8 个技能与统一交付结构
+
+### 5 个基础原子技能
+
+| 技能 | 定位 | 核心输出与可视化特色 |
+| :--- | :--- | :--- |
+| **`bear-support`** | 正面支撑证据检索与强度分级 | 三档证据强度阶梯图 + 主张映射表 |
+| **`bear-counter`** | 五维反面证据与审稿压力测试 | 5×3 威胁热力矩阵 + 最危险反证应对卡 |
+| **`bear-scoop`** | 撞车查重（支持 `-r` 近 2 年抢发） | 四轴撞车判别（direct/twin/neighbor）+ 极坐标防重叠雷达图 |
+| **`bear-map`** | 核心概念周边科研版图测绘 | 椭圆胶囊防重叠 SVG 星图 + 合规 Mermaid 版图 |
+| **`bear-trace`** | 研究问题历史脉络与范式演进 | 贯通时间脊线图 + 空白年代诚实断层标记 |
+
+### 3 个组合工作流
+
+| 工作流 | 串联阶段 | 典型使用场景 |
+| :--- | :--- | :--- |
+| **`bear-review`** | 正面支撑 ＋ 反面压力测试 | 投稿前自查或客观评估一条存在争议的科学假设（三栏判决 + 张力条） |
+| **`bear-onboard`** | 概念版图 ＋ 演进脉络 | 跨方向冷启动调研，自动提取共现枢纽概念（Hubs）与新手精读路线 |
+| **`bear-propose`** | 查重 → 前提支撑 → 反证压力测试 | 形成开题计划前评估想法可行性、安全切入角与定位微调策略 |
+
+### 每次运行的统一产出目录
+
+所有技能在当前研究目录下按主题生成 `./<ascii-slug>/`，结构完全一致：
+
+```text
+./<ascii-slug>/
+├── .raw/               # bear_search.py 原始 JSON / .bib 与 report_spec.json（唯一真源）
+├── report.md           # 结构化 Markdown 报告（含 YAML 头与 Mermaid 图）
+├── report.html         # 由 bear_render.py 确定性渲染的独立单文件 HTML + SVG 报告（支持深浅色与 A4 打印）
+└── references.bib      # 全局去重并完成 LaTeX 特殊字符转义的标准 BibTeX
 ```
 
 ---
 
-## 基础技能
+## 边界与真实性原则
 
-### bear-support · 找支持文献
-
-为一个观点找真实的学术支撑。每篇文献附一行支撑关系说明，按直接支撑 / 部分支撑 / 间接相关分级，标出最应优先引用的那篇。
-
-**输入示例**
-
-```
-# 生医
-cfDNA 甲基化可以用于非侵入性的癌症早期检测
-
-# 材料
-高熵合金的晶格畸变效应会增强其机械性能
-
-# 计算机
-Transformer 架构在自然语言处理任务上优于 RNN
-
-# 理工
-锂离子电池的容量衰减主要来源于 SEI 膜的生长
-```
+- **零编造铁律**：渲染脚本 `bear_render.py` 强制校验每条证据的 `ref`（`item_id` 或 DOI）均真实存在于 `.raw/*.json`，从源头阻断幻觉引用与年份/作者转录漂移。
+- **缺口与断网诚实降级**：某方向搜不到、部分引擎 429 或全部网络不可达（`status == "all_failed"`，退出码 `3`）时，绝不将“失败或未命中”伪装为“领域空白”，而是如实报错或标明检索缺口。
 
 ---
 
-### bear-counter · 找反对文献
+## 版本更新说明
 
-为一个观点找学术层面的挑战。从五个方向检索：直接矛盾、边界条件、替代解释、方法批评、复制失败，每篇附威胁等级和回应方向。适合写论文 Discussion、准备答辩、预判审稿人意见。
+### v1.1.0 (2026-12-07)
+- **核心检索迁移**：将默认推荐检索命令从旧版 `scimaster-cli` 正式迁移升级至新版玻尔 CLI（`bohr-cli`，<https://www.bohrium.com/bohr-cli/intro>），并在 `bear_search.py` 逻辑中保留对旧版 `sci` CLI（`scimaster-cli`）登录态的第二顺位向后兼容。
+- **六大开源与免 Key/带 Key 分级引擎**：新增 PubMed、Europe PMC、OpenAlex、Crossref、arXiv、Semantic Scholar 并发检索与自动兜底；全部支持个人 API Key / Polite Email 配置读取（`~/.bear-research/.env` 与环境变量），有 Key 提速、无 Key 免费直用。
+- **确定性可视化与排版引擎（`bear_render.py`）**：将 8 个技能的 HTML 交付统一收口为 `report.html`，通过 Python 纯标准库确定性生成极坐标碰撞雷达图、椭圆胶囊避让星图、贯通时间脊线、5×3 威胁矩阵与双栏/三栏审阅布局，并保留英文原始摘要与中文学术提炼对照。
+- **工程与规范收敛（奥卡姆剃刀重构）**：提取 `shared/` 单一真源目录（`scripts/sync_shared.py` 自动同步与检查），统一 8 份 `SKILL.md` Frontmatter、边界声明与中译英学术检索词硬约束。
 
-**输入示例**
-
-```
-# 生医
-gut microbiome diversity is causally linked to mental health outcomes
-
-# 计算机
-大语言模型在代码生成任务上已经超过了初级程序员的水平
-
-# 材料
-钙钛矿太阳能电池的光电转换效率已经可以媲美硅基电池
-
-# 理工
-深度学习模型的可解释性无法满足医疗诊断的临床需求
-```
+### v1.0.0
+- 初始公开发布 5 个基础调研技能与 3 个组合工作流。
 
 ---
 
-### bear-map · 概念知识地图
+## 许可证
 
-以一个概念为中心，从真实检索摘要里挖出 5–8 个邻近概念，生成知识地图。每个节点有实质性解释（是什么 + 与中心的关系），不从记忆里补节点。输出 Mermaid 概念图 + 可截图的 SVG HTML 地图。
-
-**输入示例**
-
-```
-# 生医
-液体活检
-
-# 材料
-拓扑绝缘体
-
-# 计算机
-强化学习
-
-# 理工
-量子纠缠
-```
-
----
-
-### bear-scoop · 选题撞车检测
-
-在投入研究之前，从 5–6 个不同角度检索，返回撞车程度地图（直接撞车 / 方法孪生 / 问题孪生 / 邻居）。用四轴评分（问题 / 方法 / 结论 / 场景）判断每篇文献的邻近层级。加 `-r` 只看近两年和预印本。
-
-**输入示例**
-
-```
-# 生医
-用 cfDNA 片段组学特征预测肺癌术后复发风险
-
-# 材料
-用机器学习预测钙钛矿太阳能电池的长期稳定性
-
-# 计算机
-基于图神经网络的代码漏洞检测方法
-
-# 理工
-利用声学超材料实现水下目标的宽频隐身 -r
-```
-
----
-
-### bear-trace · 文献溯源
-
-追溯一个研究问题从源头到今天的演化脉络。逐层向前追溯前驱工作（默认 3 层），再补充近 1–2 年的最新进展，每条传承边标注关系类型（方法来源 / 问题来源 / 证据来源 / 领域转折）。加 `-d N` 控制溯源层数。
-
-**输入示例**
-
-```
-# 生医
-单细胞测序
-
-# 材料
-金属有机框架 MOF 的气体吸附
-
-# 计算机
-注意力机制 Attention Mechanism
-
-# 理工
-拓扑量子计算 -d 4
-```
-
----
-
-## 工作流
-
-工作流是多个技能的串联，产出单一综合报告。首屏给出整体判断，下方分 tab 展开各阶段详细结果。
-
-### bear-review · 论点攻防评估
-
-`bear-support → bear-counter`，同时检索正反两侧证据，输出证据格局分析：支持侧最强证据、反对侧最高威胁、有支持无反对的角度、有反对无支持的角度（最脆弱的地方）。约 10–13 次检索。
-
-**输入示例**
-
-```
-# 生医
-肠道菌群失调是 II 型糖尿病发生的促进因素之一
-
-# 计算机
-基于 Transformer 的大模型在 few-shot 场景下的泛化能力优于传统监督学习
-
-# 材料
-二维材料的层数对其电学性质有决定性影响
-```
-
----
-
-### bear-onboard · 领域快速入门
-
-`bear-map → bear-trace`，同时建立概念版图（现在这个领域长什么样）和演化脉络（它是怎么走到今天的）。交叉识别**枢纽节点**——同时出现在概念地图和演化脉络里的概念，是进入陌生领域最高效的切入点。约 8–10 次检索。
-
-**输入示例**
-
-```
-# 生医
-空间转录组学
-
-# 材料
-固态电池
-
-# 计算机
-联邦学习
-
-# 理工
-量子误差纠正
-```
-
----
-
-### bear-propose · 研究立项前评估
-
-`bear-scoop → bear-support → bear-counter`，三步不是简单串联——撞车检测的结果决定了后两步的检索方向：支撑和挑战的检索只聚焦在**安静区**，而不是整个 idea 的全貌。这是 bear-propose 比分别跑三个技能更有价值的核心。约 15–20 次检索。
-
-**输入示例**
-
-```
-# 生医
-利用单细胞甲基化测序解析肿瘤微环境中免疫细胞的异质性
-
-# 材料
-基于拓扑缺陷工程提升二维磁性材料的居里温度
-
-# 计算机
-为低资源语言设计基于跨语言迁移的代码生成模型
-
-# 理工
-利用光学频率梳实现高精度的大气成分实时监测
-```
-
----
-
-## 每次运行的输出
-
-在当前目录自动创建 `{topic-slug}/` 子文件夹，产出四个文件：
-
-| 文件 | 说明 |
-|---|---|
-| 终端打印 | TUI 格式即时摘要 |
-| `report.md` | 结构化 Markdown，含 YAML front matter，Obsidian / GitHub 友好 |
-| `report.html` | 自包含 HTML，无外部依赖，支持 dark mode |
-| `references.bib` | 本次报告所有引用文献的 BibTeX，合并去重 |
-
-各技能和工作流的 HTML 报告有专属可视化：bear-support / bear-counter 用文献卡片列表，bear-map / bear-onboard 用 SVG 概念星图，bear-trace 用竖向时间轴，bear-scoop / bear-propose 用同心圆雷达图，bear-review 用正反两侧对照面板。每张文献卡含 DOI 链接和可折叠摘要（中文学术译文）。
-
----
-
-## 边界
-
-> 输出里的每一篇论文、每一个作者、每一条结论，都必须来自本次会话的一次真实 `sci search`。搜不到本身是结论，不从记忆里增补。
-
-写完整综述、把结果加工成初稿，这些超出当前范围，技能会引导你前往 [SciMaster](https://scimaster.bohrium.com/vibe-write/home)。
-
----
-
-## 关于 SciMaster
-
-`scimaster-cli` 是 [SciMaster](https://scimaster.bohrium.com/vibe-write/home) 我所在团队开发的学术检索命令行工具，bear-research 的所有论文检索能力依赖于该工具进行。如果你在使用过程中对 CLI 有建议或问题，欢迎通过下方联系方式反馈。
-
----
-
-## 联系 & 反馈
-
-- **针对本项目的问题 / 建议**：[提 Issue](https://github.com/fei0810/bear-research-skills/issues)
-- **和我本人进一步沟通**：微信 `kaopu_bear` 备注来意
-
----
-
-## License
-
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) · 可自由使用和改编，须署名原作者，不得商业使用，衍生作品须以相同许可证发布。
+- 代码脚本：MIT License
+- 技能文档与模板：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
