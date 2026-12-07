@@ -55,7 +55,9 @@ npm install -g @dptech-corp/bohr-cli
 bohr auth login --ak "<AccessKey>"
 ```
 
-若本机未安装或未登录 `bohr-cli`，技能会附带一句轻量提醒，同时**自动切换开源学术引擎继续完成当前调研，不会中断任务**。
+若本机尚未安装或未登录 `bohr-cli`，**无论你先运行 8 个中的哪一个技能，首次运行时都会自动检测到当前环境与密钥缺失状况**，在 `~/.bear-research/.env` 生成模板并清晰提示安装引导、`BOHR_ACCESS_KEY` / 各开源引擎 Key 配置路径，同时**自动切换公开免费英文学术引擎继续检索**（附带检索深度与重排质量折扣说明），不会阻塞任务。
+
+若你已在 `~/.bear-research/.env` 填入 `BOHR_ACCESS_KEY=<你的AccessKey>`，脚本也会在检测到未登录时自动桥接完成 `bohr auth login`。
 
 ### 2. 兼容通道：老版本 `sci` CLI（向后兼容）
 
@@ -88,6 +90,7 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --init-env
 随后按需填入申请到的 Key 即可（空行留白代表使用默认免费额度）：
 
 ```dotenv
+BOHR_ACCESS_KEY=your_bohrium_access_key
 OPENALEX_API_KEY=your_openalex_key
 NCBI_API_KEY=your_ncbi_key
 S2_API_KEY=your_s2_key

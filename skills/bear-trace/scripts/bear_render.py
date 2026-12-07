@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.9"
+# dependencies = []
+# ///
 """Deterministic report & SVG/HTML visualization renderer for bear-research-skills.
 
 Reads a structured report_spec.json produced by the agent plus raw search JSON
@@ -837,22 +841,32 @@ def render_svg_radar(scoop_data: dict[str, Any], evidence: list[dict[str, Any]],
 
 def _render_evidence_card(ev: dict[str, Any], valid_eids: set[str] | None = None, show_response: bool = False) -> str:
     eids_set = valid_eids or set()
-    cls = "card card-primary evidence-card" if ev.get("primary") else "card evidence-card"
+    cls = "evidence-item evidence-item--primary" if ev.get("primary") else "evidence-item"
     kind_attr = ev.get("scoop_layer") or ev.get("category") or ev.get("kind") or "direct"
     title_html = f'<a class="doi-link" href="{_esc(ev["url"])}" target="_blank" rel="noopener" data-doi="{_esc(ev["doi"])}">{_esc(ev["title"])}</a>' if ev.get("url") else _esc(ev["title"])
 
+    cat_label = ev.get("category") or ev.get("scoop_layer") or ev.get("kind")
+    cat_zh = {
+        "direct": "直接支撑", "partial": "部分支撑", "indirect": "间接相关",
+        "contradiction": "直接矛盾", "boundary": "边界条件", "alternative": "替代解释",
+        "method": "方法批评", "replication": "复制失败",
+        "method_twin": "方法孪生", "problem_twin": "问题孪生", "neighbor": "邻居",
+    }.get(cat_label, cat_label)
+
     meta_parts = [b for b in (ev.get("venue"), ev.get("source")) if b]
+    meta_parts.append(f'{cat_zh} ({ev["level_label"]})')
+    if ev.get("is_preprint"):
+        meta_parts.append("预印本")
     if ev.get("citations") is not None:
         meta_parts.append(f'被引 {ev["citations"]}')
+    if ev.get("claim_ids"):
+        meta_parts.append(" / ".join(ev["claim_ids"]))
+    if ev.get("query_id"):
+        meta_parts.append(f'检索 {ev["query_id"]}')
     if ev.get("doi"):
         meta_parts.append(f'DOI: {ev["doi"]}')
-    preprint_pill = ' <span class="pill pill-preprint">预印本</span>' if ev.get("is_preprint") else ""
-    sub_html = f'<div class="card-sub">{_esc(" · ".join(meta_parts))}{preprint_pill}</div>' if (meta_parts or preprint_pill) else ""
+    sub_html = f'<div class="item-meta">{_esc(" · ".join(meta_parts))}</div>' if meta_parts else ""
 
-    lv = ev.get("level", 2)
-    meter_segs = "".join(f'<i class="{"on" if i <= lv else ""}"></i>' for i in (1, 2, 3))
-
-    # Default-visible deep breakdown for students
     pb_rows = []
     if ev.get("study_design"):
         pb_rows.append(f'<div class="pb-row"><span class="pb-label">研究设计与对象</span><div class="pb-val">{_inline_md_to_html(ev["study_design"], eids_set)}</div></div>')
@@ -871,49 +885,30 @@ def _render_evidence_card(ev: dict[str, Any], valid_eids: set[str] | None = None
     if ev.get("key_findings") and ev.get("abstract_zh"):
         abs_parts.append(f'<div class="abs-zh"><strong>中文背景补充：</strong>{_esc(ev["abstract_zh"])}</div>')
     if ev.get("abstract_en"):
-        abs_parts.append(f'<div class="abs-en"><strong>Original Abstract：</strong>{_esc(ev["abstract_en"])}</div>')
+        abs_parts.append(f'<div class="abs-en"><strong>Original abstract：</strong>{_esc(ev["abstract_en"])}</div>')
     elif ev.get("tldr_en"):
-        abs_parts.append(f'<div class="abs-en"><strong>[AI TLDR]：</strong>{_esc(ev["tldr_en"])}</div>')
+        abs_parts.append(f'<div class="abs-en"><strong>AI TLDR：</strong>{_esc(ev["tldr_en"])}</div>')
 
     details_html = ""
     if abs_parts:
         details_html = (
             '<details class="abstract">'
-            '<summary>展开英文原文摘要（Original Abstract）</summary>'
+            '<summary>查看英文原文摘要（Original abstract）</summary>'
             f'<div class="abstract-text">{"".join(abs_parts)}</div>'
             '</details>'
         )
 
-    claim_pills = "".join(f'<span class="pill">{_esc(cid)}</span>' for cid in ev.get("claim_ids") or [])
-    cat_label = ev.get("category") or ev.get("scoop_layer") or ev.get("kind")
-    cat_zh = {
-        "direct": "直接支撑", "partial": "部分支撑", "indirect": "间接相关",
-        "contradiction": "直接矛盾", "boundary": "边界条件", "alternative": "替代解释",
-        "method": "方法批评", "replication": "复制失败",
-        "method_twin": "方法孪生", "problem_twin": "问题孪生", "neighbor": "邻居",
-    }.get(cat_label, cat_label)
-
     bib_id = f'bib-{ev["id"]}'
     return (
-        f'<article id="{_esc(ev["id"])}" class="{cls}" data-kind="{_esc(kind_attr)}">\n'
-        f'  <div class="card-top">\n'
-        f'    <div class="card-title"><span class="eid-badge">{_esc(ev["id"])}</span> {_esc(ev["authors_year"])} · {title_html}</div>\n'
-        f'    <button type="button" class="tool-button copy-one" data-copy="{bib_id}">复制 BibTeX</button>\n'
+        f'<article id="{_esc(ev["id"])}" class="{cls} evidence-card" data-kind="{_esc(kind_attr)}">\n'
+        f'  <div class="item-head">\n'
+        f'    <h3 class="item-title"><span class="eid-label">{_esc(ev["id"])}</span> {_esc(ev["authors_year"])} · {title_html}</h3>\n'
+        f'    <button type="button" class="text-action copy-one" data-copy="{bib_id}">复制 BibTeX</button>\n'
         f'  </div>\n'
         f'  {sub_html}\n'
-        f'  <div class="meter-row">\n'
-        f'    <span class="meter-label">等级</span>\n'
-        f'    <span class="meter" data-level="{lv}">{meter_segs}</span>\n'
-        f'    <span class="meter-text">{_esc(ev["level_label"])}</span>\n'
-        f'  </div>\n'
-        f'  <div class="insight">{_inline_md_to_html(ev["relation"], eids_set)}</div>\n'
+        f'  <p class="insight">{_inline_md_to_html(ev["relation"], eids_set)}</p>\n'
         f'  {breakdown_html}\n'
         f'  {resp_html}\n'
-        f'  <div class="pill-row">\n'
-        f'    <span class="pill pill-accent">{_esc(cat_zh)}</span>\n'
-        f'    {claim_pills}\n'
-        f'    <span class="query">{_esc(ev["query_id"])}</span>\n'
-        f'  </div>\n'
         f'  {details_html}\n'
         f'  <textarea hidden readonly id="{bib_id}">{_esc(ev["bib"])}</textarea>\n'
         f'</article>'
@@ -955,24 +950,26 @@ def _render_synthesis_section(spec: dict[str, Any], valid_eids: set[str]) -> str
         return ""
     ov_html = "".join(f'<p>{_inline_md_to_html(p, valid_eids)}</p>' for p in overview)
     theme_cards = []
-    for i, th in enumerate(themes, start=1):
-        tag_html = f'<span class="pill pill-accent">{_esc(th["tag"])}</span>' if th.get("tag") else ""
+    for th in themes:
+        tag_line = f'<div class="item-meta">{_esc(th["tag"])}</div>' if th.get("tag") else ""
         t_lis = "".join(f'<li>{_inline_md_to_html(t, valid_eids)}</li>' for t in (th.get("takeaways") or []))
         take_html = f'<ul class="theme-takeaways">{t_lis}</ul>' if t_lis else ""
-        eids_html = " ".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (th.get("eids") or []) if eid in valid_eids)
+        ref_links = "、".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (th.get("eids") or []) if eid in valid_eids)
+        refs_html = f'<div class="ref-line">关联文献：{ref_links}</div>' if ref_links else ""
         theme_cards.append(
-            f'<article class="theme-card">'
-            f'<div class="theme-head"><span class="eid-badge">T{i}</span><h3>{_esc(th.get("title"))}</h3>{tag_html}</div>'
+            f'<article class="editorial-item">'
+            f'<h3 class="theme-title">{_esc(th.get("title"))}</h3>'
+            f'{tag_line}'
             f'<p class="theme-analysis">{_inline_md_to_html(th.get("analysis") or "", valid_eids)}</p>'
             f'{take_html}'
-            f'<div class="pill-row">{eids_html}</div>'
+            f'{refs_html}'
             f'</article>'
         )
-    themes_grid = f'<div class="themes-grid">{"".join(theme_cards)}</div>' if theme_cards else ""
+    themes_grid = f'<div class="editorial-grid">{"".join(theme_cards)}</div>' if theme_cards else ""
     ov_box = f'<div class="synthesis-overview">{ov_html}</div>' if ov_html else ""
     return (
         f'<section class="section"><h2 class="section-title">{_esc(syn.get("title") or "深度综述与专题脉络分析")}</h2>'
-        f'<div class="panel">{ov_box}{themes_grid}</div></section>'
+        f'{ov_box}{themes_grid}</section>'
     )
 
 
@@ -995,27 +992,26 @@ def _render_actions_section(spec: dict[str, Any], valid_eids: set[str]) -> str:
         )
         return (
             '<section class="section"><h2 class="section-title">研究动作建议</h2>'
-            f'<div class="panel table-wrap"><table class="data-table"><thead><tr><th>场景</th><th>建议动作</th><th>依据</th></tr></thead>'
+            f'<div class="table-wrap"><table class="data-table"><thead><tr><th>场景</th><th>建议动作</th><th>依据</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></div></section>'
         )
     cards = []
-    for i, a in enumerate(actions, start=1):
-        prio = f'<span class="pill priority-pill">{_esc(a["priority"])}</span>' if a.get("priority") else ""
-        scene = f'<span class="pill pill-accent">{_esc(a["scene"])}</span>' if a.get("scene") else ""
+    for a in actions:
+        meta_parts = [p for p in (a.get("priority"), a.get("scene")) if p]
+        meta_html = f'<div class="item-meta">{_esc(" · ".join(meta_parts))}</div>' if meta_parts else ""
         detail_html = f'<p class="playbook-detail">{_inline_md_to_html(a["detail"], valid_eids)}</p>' if a.get("detail") else ""
         steps_html = ""
         if a.get("steps"):
             lis = "".join(f'<li>{_inline_md_to_html(_strip_step_prefix(s), valid_eids)}</li>' for s in a["steps"])
             steps_html = f'<ol class="steps-list">{lis}</ol>'
-        basis_html = f'<div class="playbook-basis"><strong>文献依据：</strong>{_inline_md_to_html(a["basis"], valid_eids)}</div>' if a.get("basis") else ""
+        basis_html = f'<div class="ref-line"><strong>文献依据：</strong>{_inline_md_to_html(a["basis"], valid_eids)}</div>' if a.get("basis") else ""
         cards.append(
-            f'<article class="playbook-card">'
-            f'<div class="pb-step-head"><span class="eid-badge">A{i}</span>{prio}{scene}</div>'
+            f'<article class="editorial-item">'
             f'<h3 class="playbook-title">{_inline_md_to_html(a.get("action") or "", valid_eids)}</h3>'
-            f'{detail_html}{steps_html}{basis_html}'
+            f'{meta_html}{detail_html}{steps_html}{basis_html}'
             f'</article>'
         )
-    return f'<section class="section"><h2 class="section-title">可执行研究行动方案</h2><div class="playbook-grid">{"".join(cards)}</div></section>'
+    return f'<section class="section"><h2 class="section-title">可执行研究行动方案</h2><div class="editorial-grid">{"".join(cards)}</div></section>'
 
 
 def _render_directions_section(spec: dict[str, Any], valid_eids: set[str]) -> str:
@@ -1023,21 +1019,22 @@ def _render_directions_section(spec: dict[str, Any], valid_eids: set[str]) -> st
     if not dirs:
         return ""
     cards = []
-    for i, d_item in enumerate(dirs, start=1):
-        t_pill = f'<span class="pill pill-accent">{_esc(d_item["type"])}</span>' if d_item.get("type") else ""
-        eids_html = " ".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (d_item.get("eids") or []) if eid in valid_eids)
+    for d_item in dirs:
+        meta_html = f'<div class="item-meta">{_esc(d_item["type"])}</div>' if d_item.get("type") else ""
+        ref_links = "、".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (d_item.get("eids") or []) if eid in valid_eids)
+        refs_html = f'<div class="ref-line">参考锚点：{ref_links}</div>' if ref_links else ""
         pitfall_html = f'<div class="dir-row"><strong>潜在难点与避坑：</strong>{_inline_md_to_html(d_item["pitfall"], valid_eids)}</div>' if d_item.get("pitfall") else ""
         cards.append(
-            f'<article class="direction-card">'
-            f'<div class="pb-step-head"><span class="eid-badge">D{i}</span>{t_pill}</div>'
+            f'<article class="editorial-item">'
             f'<h3 class="direction-title">{_esc(d_item.get("title"))}</h3>'
+            f'{meta_html}'
             f'<div class="dir-row"><strong>立题依据与缺口：</strong>{_inline_md_to_html(d_item.get("rationale") or "", valid_eids)}</div>'
             f'<div class="dir-row"><strong>建议切入与验证：</strong>{_inline_md_to_html(d_item.get("approach") or "", valid_eids)}</div>'
             f'{pitfall_html}'
-            f'<div class="pill-row">{eids_html}</div>'
+            f'{refs_html}'
             f'</article>'
         )
-    return f'<section class="section"><h2 class="section-title">潜在研究方向与开放课题</h2><div class="directions-grid">{"".join(cards)}</div></section>'
+    return f'<section class="section"><h2 class="section-title">潜在研究方向与开放课题</h2><div class="editorial-grid">{"".join(cards)}</div></section>'
 
 
 def _render_timeline(trace_data: dict[str, Any], ev_map: dict[str, dict[str, Any]], is_onboard: bool = False) -> str:
@@ -1051,7 +1048,7 @@ def _render_timeline(trace_data: dict[str, Any], ev_map: dict[str, dict[str, Any
                 f'<div class="tl-item tl-gap">'
                 f'<div class="tl-year">{_esc(nd.get("year") or "缺口")}</div>'
                 f'<div class="tl-dot"></div>'
-                f'<div class="tl-card"><strong>检索缺口：</strong>{_esc(nd.get("note") or nd.get("changed"))}</div>'
+                f'<div class="tl-content"><div class="tl-changed"><strong>检索缺口：</strong>{_esc(nd.get("note") or nd.get("changed"))}</div></div>'
                 f'</div>'
             )
             continue
@@ -1061,44 +1058,45 @@ def _render_timeline(trace_data: dict[str, Any], ev_map: dict[str, dict[str, Any
         is_frontier = bool(nd.get("frontier")) or (idx == len(nodes) - 1)
         is_hub = is_onboard and bool(nd.get("is_hub"))
         cls = "tl-item frontier" if is_frontier else "tl-item"
-        badge_html = ""
+        tags = []
         if is_frontier:
-            badge_html += '<span class="pill pill-accent">当前前沿</span> '
+            tags.append("当前前沿")
         if is_hub:
-            badge_html += '<span class="pill pill-hub">★ 枢纽节点</span> '
+            tags.append("★ 共现枢纽")
         if nd.get("candidate"):
-            badge_html += '<span class="pill">候选前驱</span> '
+            tags.append("候选前驱")
+        meta_parts = [_esc(t) for t in tags]
+        edge_lbl = _clean(nd.get("edge"))
+        if edge_lbl and idx < len(nodes) - 1:
+            meta_parts.append(f'演化过渡：{_esc(edge_lbl)}')
         title_str = ev.get("title") or _clean(nd.get("title"))
         au_str = ev.get("authors_year") or _clean(nd.get("authors_year"))
-        link_el = f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' if eid in ev_map else ""
+        link_el = f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a> · ' if eid in ev_map else ""
+        meta_line = f'<div class="item-meta">{" · ".join(meta_parts)}</div>' if meta_parts else ""
         rows.append(
             f'<div class="{cls}">'
             f'<div class="tl-year">{_esc(year)}</div>'
             f'<div class="tl-dot"></div>'
-            f'<div class="tl-card">'
-            f'<div class="turning-point">{badge_html}{_esc(nd.get("turning") or "演进节点")}</div>'
-            f'<div class="tl-title">{link_el} <strong>{_esc(au_str)}</strong> · {_esc(title_str)}</div>'
+            f'<div class="tl-content">'
+            f'<h3 class="tl-title">{_esc(nd.get("turning") or "演进节点")}</h3>'
+            f'{meta_line}'
+            f'<div class="tl-paper">{link_el}<strong>{_esc(au_str)}</strong> · {_esc(title_str)}</div>'
             f'<div class="tl-changed">{_esc(nd.get("changed"))}</div>'
             f'</div>'
             f'</div>'
         )
-        edge_lbl = _clean(nd.get("edge"))
-        if edge_lbl and idx < len(nodes) - 1:
-            edge_cls = "tl-edge candidate" if nd.get("candidate") else "tl-edge"
-            rows.append(f'<div class="{edge_cls}"><span class="rel">↓ {_esc(edge_lbl)}</span></div>')
     rows.append("</div>")
 
-    # Summary cards
     cards_meta = [
         ("贯穿问题", trace_data.get("core_question")),
         ("开放边缘", trace_data.get("open_edge")),
         ("检索缺口", trace_data.get("gap_summary") or "无已知缺口"),
     ]
     sum_html = "".join(
-        f'<div class="summary-card"><div class="eyebrow">{_esc(k)}</div><p>{_esc(v or "未见明确记录")}</p></div>'
+        f'<div class="tri-cell"><h3>{_esc(k)}</h3><p>{_esc(v or "未见明确记录")}</p></div>'
         for k, v in cards_meta
     )
-    return "\n".join(rows) + f'\n<div class="grid-3 summary-cards">{sum_html}</div>'
+    return "\n".join(rows) + f'\n<div class="tri-band">{sum_html}</div>'
 
 
 def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -> str:
@@ -1111,16 +1109,16 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
         rungs = []
         for kind_val, kind_lbl in (("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")):
             matched = [e for e in evidence if e["kind"] == kind_val]
-            chips = " ".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">此层级未检出文献</span>'
+            chips = "、".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">此层级未检出文献</span>'
             rungs.append(f'<div class="ladder-row"><div class="ladder-label">{kind_lbl} ({len(matched)})</div><div class="ladder-items">{chips}</div></div>')
         unsup = spec.get("unsupported_claims") or []
         unsup_html = ""
         if unsup:
-            items = "".join(f'<li><strong>{_esc(u.get("claim_id") or "")}</strong> {_esc(u.get("text"))} — {_esc(u.get("advice"))}</li>' for u in unsup)
+            items = "".join(f'<li><strong>{_esc(u.get("claim_id") or "")}</strong> {_esc(u.get("text"))} ({_esc(u.get("advice"))})</li>' for u in unsup)
             unsup_html = f'<div class="callout-warn"><strong>未获直接支持的主张：</strong><ul>{items}</ul></div>'
         sec = (
             f'<section class="section"><h2 class="section-title">证据阶梯</h2>'
-            f'<div class="panel"><div class="evidence-ladder">{"".join(rungs)}</div>{unsup_html}</div></section>'
+            f'<div class="figure-plate"><div class="evidence-ladder">{"".join(rungs)}</div>{unsup_html}</div></section>'
         )
         cards_sec = (
             f'<section class="section"><h2 class="section-title">支持文献深度精读</h2>'
@@ -1136,13 +1134,13 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
             cells = []
             for lv in (3, 2, 1):
                 matched = [e for e in row_evs if e["level"] == lv]
-                chips = " ".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">—</span>'
+                chips = "、".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">无</span>'
                 cells.append(f"<td>{chips}</td>")
             status_txt = f"{len(row_evs)} 篇" if row_evs else '<span class="muted">未检索到反对文献</span>'
             matrix_rows.append(f"<tr><th>{cat_lbl}</th>{''.join(cells)}<td>{status_txt}</td></tr>")
         sec = (
             f'<section class="section"><h2 class="section-title">五维挑战威胁矩阵</h2>'
-            f'<div class="panel table-wrap"><table class="data-table"><thead><tr><th>挑战方向</th><th>高威胁</th><th>中威胁</th><th>低威胁</th><th>检索状态</th></tr></thead>'
+            f'<div class="table-wrap"><table class="data-table"><thead><tr><th>挑战方向</th><th>高威胁</th><th>中威胁</th><th>低威胁</th><th>检索状态</th></tr></thead>'
             f'<tbody>{"".join(matrix_rows)}</tbody></table></div></section>'
         )
         cards_sec = (
@@ -1158,13 +1156,13 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
         layer_rows = []
         for lkey, llbl in SCOOP_LAYERS:
             matched = [e for e in evidence if e["scoop_layer"] == lkey]
-            chips = " ".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">此层未检索到</span>'
+            chips = "、".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">此层未检索到</span>'
             layer_rows.append(f'<div class="scoop-layer-row"><span class="layer-name">{llbl} ({len(matched)})</span><div>{chips}</div></div>')
         crowd = _esc(scoop.get("crowded_zone") or "未见明显拥挤区")
         quiet = _esc(scoop.get("quiet_zone") or "未见明确安静区")
         sec = (
             f'<section class="section"><h2 class="section-title">撞车极坐标雷达与空间分布</h2>'
-            f'<div class="panel radar-grid"><div class="radar-box">{radar_svg}</div>'
+            f'<div class="figure-plate radar-grid"><div class="radar-box">{radar_svg}</div>'
             f'<div class="radar-side">{"".join(layer_rows)}'
             f'<div class="zone-box"><div><strong>拥挤区：</strong>{crowd}</div><div><strong>安静区：</strong>{quiet}</div></div>'
             f'</div></div></section>'
@@ -1181,18 +1179,20 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
         svg = render_svg_constellation(map_data, evidence, is_onboard=False)
         nb_cards = []
         for i, nb in enumerate(map_data.get("neighbors") or [], start=1):
-            eids = " ".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (nb.get("eids") or []) if eid in valid_eids)
+            ref_links = "、".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (nb.get("eids") or []) if eid in valid_eids)
+            refs_html = f'<div class="ref-line">关联文献：{ref_links}</div>' if ref_links else ""
             nb_cards.append(
-                f'<article id="N{i}" class="card">'
-                f'<div class="card-title"><span class="eid-badge">{i}</span> {_esc(nb.get("label"))} <span class="pill pill-accent">{_esc(nb.get("relation"))}</span></div>'
+                f'<article id="N{i}" class="editorial-item">'
+                f'<h3>{_esc(nb.get("label"))}</h3>'
+                f'<div class="item-meta">{_esc(nb.get("relation"))}</div>'
                 f'<p><strong>是什么：</strong>{_inline_md_to_html(nb.get("what") or "", valid_eids)}</p>'
                 f'<p><strong>与中心连接：</strong>{_inline_md_to_html(nb.get("link") or "", valid_eids)}</p>'
-                f'<div class="pill-row">{eids}</div></article>'
+                f'{refs_html}</article>'
             )
         sec = (
             f'<section class="section"><h2 class="section-title">概念知识星图</h2>'
-            f'<div class="panel svg-wrap">{svg}</div>'
-            f'<div class="grid-2" style="margin-top:14px">{"".join(nb_cards)}</div></section>'
+            f'<div class="figure-plate svg-wrap">{svg}</div>'
+            f'<div class="editorial-grid">{"".join(nb_cards)}</div></section>'
         )
         cards_sec = (
             f'<section class="section"><h2 class="section-title">邻域支撑文献深度精读</h2>'
@@ -1204,7 +1204,7 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
     if skill == "bear-trace":
         trace_data = spec.get("trace") or {}
         tl_html = _render_timeline(trace_data, ev_map, is_onboard=False)
-        sec = f'<section class="section"><h2 class="section-title">研究演进传承时间轴</h2><div class="panel">{tl_html}</div></section>'
+        sec = f'<section class="section"><h2 class="section-title">研究演进传承时间轴</h2><div class="figure-plate">{tl_html}</div></section>'
         cards_sec = (
             f'<section class="section"><h2 class="section-title">节点文献深度精读</h2>'
             + _render_cards_with_filter(evidence, "cards-trace", [("direct", "里程碑/前沿"), ("partial", "候选前驱")], valid_eids=valid_eids)
@@ -1230,16 +1230,16 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
             f'<i class="h3" style="width:{c_cnt[0]*100/tot:.1f}%"></i>'
             f'<i class="h2" style="width:{c_cnt[1]*100/tot:.1f}%"></i>'
             f'<i class="h1" style="width:{c_cnt[2]*100/tot:.1f}%"></i>'
-            f'</div></div><div class="muted" style="font-size:13px;margin-top:6px">注：条长编码本次检索收录篇数，不代表统计效应量或正确概率。</div></div>'
+            f'</div></div><div class="item-meta">注：条长编码本次检索收录篇数，不代表统计效应量或正确概率。</div></div>'
         )
         cross = spec.get("cross_analysis") or {}
         sup_only = "".join(f'<li>{_inline_md_to_html(x, valid_eids)}</li>' for x in (cross.get("support_only") or ["未见仅支持无反对角度"]))
         ctr_only = "".join(f'<li>{_inline_md_to_html(x, valid_eids)}</li>' for x in (cross.get("counter_only") or ["未见仅有反对无支持角度"]))
         cross_html = (
             f'<section class="section"><h2 class="section-title">正反证据张力与交叉分析</h2>'
-            f'<div class="panel">{tension_html}<div class="grid-2" style="margin-top:16px">'
-            f'<div class="cross-box cross-sup"><h3>有支持 · 未见反对</h3><p class="muted">未见反对不等于无争议</p><ul>{sup_only}</ul></div>'
-            f'<div class="cross-box cross-ctr"><h3>有反对 · 缺乏支持（最脆弱处）</h3><ul>{ctr_only}</ul></div>'
+            f'<div class="figure-plate">{tension_html}<div class="editorial-grid" style="margin-top:24px">'
+            f'<div class="cross-col cross-sup"><h3>有支持 · 未见反对</h3><div class="item-meta">未见反对不等于无争议</div><ul>{sup_only}</ul></div>'
+            f'<div class="cross-col cross-ctr"><h3>有反对 · 缺乏支持（最脆弱处）</h3><ul>{ctr_only}</ul></div>'
             f'</div></div></section>'
         )
         tabs_html = (
@@ -1260,13 +1260,16 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
     if skill == "bear-onboard":
         hubs = spec.get("hubs") or []
         hub_cards = "".join(
-            f'<article class="card card-primary"><div class="card-title"><span class="pill pill-hub">★ 枢纽</span> {_esc(h.get("name"))}</div>'
+            f'<article class="editorial-item">'
+            f'<h3>{_esc(h.get("name"))}</h3>'
+            f'<div class="item-meta">★ 共现枢纽节点</div>'
             f'<p><strong>是什么：</strong>{_inline_md_to_html(h.get("what") or "", valid_eids)}</p>'
             f'<p><strong>为什么是枢纽：</strong>{_inline_md_to_html(h.get("why_hub") or "", valid_eids)}</p>'
-            f'<div class="pill-row">{" ".join(f"<a class=eref href=#{_esc(eid)}>{_esc(eid)}</a>" for eid in (h.get("eids") or []) if eid in valid_eids)}</div></article>'
+            + (f'<div class="ref-line">支撑文献：{"、".join(f"<a class=eref href=#{_esc(eid)}>{_esc(eid)}</a>" for eid in (h.get("eids") or []) if eid in valid_eids)}</div>' if any(eid in valid_eids for eid in (h.get("eids") or [])) else "")
+            + '</article>'
             for h in hubs
         ) or '<div class="empty">本次检索未发现同时贯穿版图与脉络的明确枢纽节点，请分别从下两页签核心节点入门。</div>'
-        hub_sec = f'<section class="section"><h2 class="section-title">核心枢纽节点</h2><div class="grid-2">{hub_cards}</div></section>'
+        hub_sec = f'<section class="section"><h2 class="section-title">核心枢纽节点</h2><div class="editorial-grid">{hub_cards}</div></section>'
 
         map_data = spec.get("map") or {}
         trace_data = spec.get("trace") or {}
@@ -1283,10 +1286,10 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
             f'<button type="button" role="tab" aria-controls="tab-ob-trace">演化脉络</button>'
             f'</div>'
             f'<div id="tab-ob-map" class="tab-panel" role="tabpanel"><h3 class="panel-heading">概念版图</h3>'
-            f'<div class="panel svg-wrap">{map_svg}</div>'
+            f'<div class="figure-plate svg-wrap">{map_svg}</div>'
             + _render_cards_with_filter(map_evs, "cards-ob-map", [("direct", "核心"), ("partial", "邻居")], valid_eids=valid_eids)
             + f'</div><div id="tab-ob-trace" class="tab-panel" role="tabpanel"><h3 class="panel-heading">演化脉络</h3>'
-            f'<div class="panel">{tl_html}</div>'
+            f'<div class="figure-plate">{tl_html}</div>'
             + _render_cards_with_filter(trace_evs, "cards-ob-trace", [("direct", "里程碑"), ("partial", "前驱")], valid_eids=valid_eids)
             + '</div></section>'
         )
@@ -1300,14 +1303,6 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
         ctr_evs = [e for e in evidence if e.get("phase") == "counter"]
         radar_svg = render_svg_radar(scoop, scoop_evs, quiet_angles=quiet_angles)
 
-        stepper = (
-            f'<section class="section"><h2 class="section-title">立项评估三阶段联动路径</h2>'
-            f'<div class="panel stepper-3">'
-            f'<div class="step-box" data-phase="scoop"><div class="eyebrow">Step 1 · 撞车扫描</div><strong>{len(scoop_evs)} 篇候选</strong><p>{_esc(scoop.get("crowded_zone") or "多角度扫描")}</p></div>'
-            f'<div class="step-box" data-phase="support"><div class="eyebrow">Step 2 · 聚焦安静区支撑</div><strong>{len(sup_evs)} 篇支撑</strong><p>{_esc(scoop.get("quiet_zone") or "安静区文献基础")}</p></div>'
-            f'<div class="step-box" data-phase="counter"><div class="eyebrow">Step 3 · 安静区潜在挑战</div><strong>{len(ctr_evs)} 篇挑战</strong><p>聚焦直接矛盾、边界与方法批评</p></div>'
-            f'</div></section>'
-        )
         tabs_html = (
             f'<section class="section" data-tabs>'
             f'<h2 class="section-title">三阶文献证据深度精读</h2>'
@@ -1317,7 +1312,11 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
             f'<button type="button" role="tab" aria-selected="false" aria-controls="tab-pr-ctr">潜在挑战 ({len(ctr_evs)})</button>'
             f'</div>'
             f'<div id="tab-pr-scoop" class="tab-panel" role="tabpanel" data-phase="scoop"><h3 class="panel-heading">第一阶段：撞车检测</h3>'
-            f'<div class="panel svg-wrap">{radar_svg}</div>'
+            f'<div class="figure-plate radar-grid"><div class="radar-box">{radar_svg}</div>'
+            f'<div class="radar-side">'
+            f'<div class="zone-box"><div><strong>拥挤红区：</strong>{_esc(scoop.get("crowded_zone") or "多角度扫描")}</div>'
+            f'<div><strong>安静切口：</strong>{_esc(scoop.get("quiet_zone") or "安静区差异化位置")}</div></div>'
+            f'</div></div>'
             + _render_cards_with_filter(scoop_evs, "cards-pr-scoop", SCOOP_LAYERS, valid_eids=valid_eids)
             + f'</div><div id="tab-pr-sup" class="tab-panel" role="tabpanel" data-phase="support"><h3 class="panel-heading">第二阶段：安静区支撑</h3>'
             + _render_cards_with_filter(sup_evs, "cards-pr-sup", [("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")], valid_eids=valid_eids)
@@ -1325,7 +1324,7 @@ def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -
             + _render_cards_with_filter(ctr_evs, "cards-pr-ctr", COUNTER_AXES, valid_eids=valid_eids, show_response=True)
             + '</div></section>'
         )
-        return stepper + synthesis_html + tabs_html
+        return synthesis_html + tabs_html
 
     return synthesis_html
 
@@ -1339,23 +1338,29 @@ BASE_CSS = r"""
 :root {
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --bg: #f8fafc; --paper: #ffffff; --surface: #f1f5f9;
-  --border: #cbd5e1; --text: #0f172a; --muted: #475569;
+  --text-heading: 1.25rem;
+  --text-body: 1rem;
+  --text-sm: 0.875rem;
+  --bg: #f3f5f8; --paper: #ffffff; --surface: #f4f6f9;
+  --surface-accent: color-mix(in srgb, var(--accent) 5%, var(--paper));
+  --border: #e2e8f0; --text: #111827; --muted: #4b5563;
   --support: #16a34a; --support-ink: #15803d;
   --threat: #dc2626; --threat-ink: #b91c1c; --danger: #dc2626;
-  --radius: 10px; --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --radius: 10px; --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 html[data-theme="dark"] {
-  --bg: #0f172a; --paper: #1e293b; --surface: #283548;
-  --border: #334155; --text: #f8fafc; --muted: #cbd5e1;
+  --bg: #0b1120; --paper: #111827; --surface: #1a2333;
+  --surface-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  --border: #293548; --text: #f3f4f6; --muted: #9ca3af;
   --accent-ink: var(--accent-ink-dark);
   --support-ink: #4ade80; --threat-ink: #f87171;
   --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 @media (prefers-color-scheme: dark) {
   html[data-theme="auto"] {
-    --bg: #0f172a; --paper: #1e293b; --surface: #283548;
-    --border: #334155; --text: #f8fafc; --muted: #cbd5e1;
+    --bg: #0b1120; --paper: #111827; --surface: #1a2333;
+    --surface-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
+    --border: #293548; --text: #f3f4f6; --muted: #9ca3af;
     --accent-ink: var(--accent-ink-dark);
     --support-ink: #4ade80; --threat-ink: #f87171;
     --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
@@ -1368,138 +1373,138 @@ html[data-theme="dark"] {
 html { background: var(--bg); }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 400 16px/1.7 var(--font-sans); padding: 28px 18px 56px;
+  font: 400 var(--text-body)/1.75 var(--font-sans); padding: 32px 20px 64px;
   font-variant-numeric: tabular-nums; overflow-x: hidden;
 }
 .container { max-width: 1040px; margin: 0 auto; min-width: 0; }
-.verdict > *, .radar-grid > *, .grid-2 > *, .grid-3 > *, .stepper-3 > * { min-width: 0; }
-.report-header {
+.doc-sheet {
   background: var(--paper); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 24px 28px; box-shadow: var(--shadow);
+  border-radius: 12px; padding: 38px 48px 56px; box-shadow: var(--shadow); min-width: 0; max-width: 100%;
 }
-.header-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-.tagline { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.skill-tag {
-  display: inline-flex; align-items: center; padding: 3px 12px; border-radius: 999px;
-  background: var(--accent-ink); color: #fff; font-size: 13px; font-weight: 700;
+.section, .tab-panel, details.query-log { min-width: 0; max-width: 100%; }
+.radar-grid > *, .editorial-grid > *, .tri-band > * { min-width: 0; }
+.report-header { padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+.header-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tagline { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.brand-mark { color: var(--accent-ink); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.meta { color: var(--muted); font-size: var(--text-sm); }
+.theme-switch {
+  display: inline-flex; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--surface); padding: 2px; gap: 2px;
 }
-html[data-theme="dark"] .skill-tag { background: var(--accent); color: #fff; }
-.meta { color: var(--muted); font-size: 14px; }
-.theme-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--surface); }
 .theme-switch button {
-  border: 0; background: transparent; color: var(--muted); padding: 4px 10px;
-  font: 600 12px var(--font-sans); cursor: pointer;
+  border: 0; border-radius: 5px; background: transparent; color: var(--muted); padding: 4px 10px;
+  font: 600 var(--text-sm) var(--font-sans); cursor: pointer;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.theme-switch button[aria-pressed="true"] { background: var(--paper); color: var(--accent-ink); }
-h1 { margin: 0; font-size: clamp(24px, 3vw, 34px); line-height: 1.24; font-weight: 700; overflow-wrap: anywhere; }
-.boundary { margin: 12px 0 0; color: var(--muted); font-size: 14px; max-width: 78ch; overflow-wrap: anywhere; }
-.verdict { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr); gap: 16px; align-items: stretch; }
-.verdict--tri { margin-top: 20px; display: grid; gap: 16px; }
-.tri-cards { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 14px; }
-.verdict-main, .metric-strip, .panel, .card, .summary-card, .step-box {
-  background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+.theme-switch button[aria-pressed="true"] { background: var(--paper); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+h1 { margin: 16px 0 10px; font-size: clamp(1.75rem, 3vw, 2.35rem); line-height: 1.24; letter-spacing: -0.025em; font-weight: 750; overflow-wrap: anywhere; }
+.doc-meta { margin: 0; color: var(--muted); font-size: var(--text-sm); max-width: 72ch; overflow-wrap: anywhere; }
+.verdict-callout {
+  margin-top: 24px; padding: 20px 24px;
+  background: var(--surface-accent); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
 }
-.verdict-main { padding: 20px 24px; border-left: 4px solid var(--accent); }
-.eyebrow { color: var(--accent-ink); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.verdict-title { margin-top: 6px; font-size: 20px; line-height: 1.38; font-weight: 700; overflow-wrap: anywhere; }
-.verdict-note { margin-top: 8px; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
-.metric-strip {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-  gap: 1px; background: var(--border); overflow: hidden; padding: 0;
+.verdict-title { margin: 0; font-size: var(--text-heading); line-height: 1.42; font-weight: 700; letter-spacing: -0.015em; color: var(--text); overflow-wrap: anywhere; }
+.verdict-note { margin: 8px 0 0; color: var(--muted); font-size: var(--text-body); line-height: 1.72; max-width: 68ch; overflow-wrap: anywhere; }
+.tri-band {
+  margin-top: 24px; padding: 22px 24px; background: var(--surface); border-radius: 8px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px;
 }
-.metric { background: var(--paper); padding: 16px; display: flex; flex-direction: column; justify-content: center; }
-.metric-value { font-size: 24px; font-weight: 700; color: var(--accent-ink); line-height: 1.15; }
-.metric-label { margin-top: 4px; color: var(--muted); font-size: 13px; }
-.section { margin-top: 26px; }
-.section-title { margin: 0 0 12px; font-size: 18px; font-weight: 700; color: var(--text); border-left: 3px solid var(--accent); padding-left: 10px; }
-.panel { padding: 20px 24px; }
-.card { padding: 18px 20px; margin-bottom: 12px; }
-.card-primary { border: 2px solid var(--accent); background: #f0fdf4; background: color-mix(in srgb, var(--accent) 4%, var(--paper)); }
-.card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.card-title { font-weight: 600; font-size: 17px; line-height: 1.42; overflow-wrap: anywhere; }
-.eid-badge {
-  display: inline-block; padding: 1px 7px; border-radius: 6px;
-  background: var(--surface); border: 1px solid var(--border);
-  font: 700 12px var(--font-mono); color: var(--accent-ink); margin-right: 4px;
+.tri-cell + .tri-cell { border-left: 1px solid var(--border); padding-left: 24px; }
+.tri-cell h3 { margin: 0; font-size: var(--text-body); line-height: 1.48; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.tri-cell[data-phase="support"] h3 { color: var(--support-ink); }
+.tri-cell[data-phase="counter"] h3 { color: var(--threat-ink); }
+.tri-cell[data-phase="scoop"] h3 { color: var(--accent-ink); }
+.tri-cell p { margin: 8px 0 0; font-size: var(--text-body); line-height: 1.68; color: var(--muted); overflow-wrap: anywhere; }
+.section { margin-top: 44px; padding-top: 36px; border-top: 1px solid var(--border); }
+.section-title { margin: 0 0 20px; font-size: var(--text-heading); line-height: 1.35; font-weight: 700; letter-spacing: -0.015em; color: var(--text); }
+.figure-plate { background: var(--surface); border-radius: 8px; padding: 24px 28px; margin-bottom: 28px; }
+.evidence-item { padding: 24px 0; border-top: 1px solid var(--border); }
+.evidence-item:first-child { border-top: 0; padding-top: 8px; }
+.evidence-item--primary { border-left: 3px solid var(--accent); padding-left: 20px; }
+.item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.item-title { margin: 0; font-weight: 700; font-size: var(--text-body); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.eid-label { font: 700 var(--text-sm) var(--font-mono); color: var(--accent-ink); margin-right: 6px; }
+.item-meta { color: var(--muted); font-size: var(--text-sm); line-height: 1.55; margin-top: 4px; overflow-wrap: anywhere; }
+.doi-link { color: var(--text); text-decoration: none; font-weight: 600; border-bottom: 1px solid var(--border); transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.doi-link:hover { color: var(--accent-ink); border-bottom-color: var(--accent); }
+.insight { margin: 12px 0 0; font-size: var(--text-body); font-weight: 600; line-height: 1.72; color: var(--text); max-width: 68ch; overflow-wrap: anywhere; }
+.response-box {
+  margin-top: 12px; padding: 10px 14px; border-radius: 6px;
+  background: var(--surface); border-left: 2px solid var(--accent); font-size: var(--text-body); line-height: 1.7;
 }
-.card-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
-.doi-link { color: var(--accent-ink); text-decoration: none; font-weight: 600; }
-.doi-link:hover { text-decoration: underline; }
-.meter-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
-.meter-label { color: var(--muted); }
-.meter { display: inline-flex; gap: 4px; }
-.meter i { display: inline-block; width: 22px; height: 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
-.meter i.on { background: var(--accent); border-color: var(--accent); }
-.meter-text { font-weight: 700; color: var(--accent-ink); }
-.insight { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--accent); font-size: 15px; overflow-wrap: anywhere; }
-.response-box { margin-top: 8px; padding: 8px 12px; border-radius: 6px; background: var(--surface); font-size: 14px; }
-.pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.pill, .query, .eref {
-  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--muted); text-decoration: none; white-space: nowrap;
-}
-.pill-accent { color: var(--accent-ink); border-color: var(--accent); }
-.pill-hub { color: #b45309; border-color: #d97706; background: #fef3c7; }
-.pill-preprint { color: #7c3aed; border-color: #c4b5fd; background: #f5f3ff; margin-left: 6px; }
-html[data-theme="dark"] .pill-preprint { background: #2e1065; color: #ddd6fe; border-color: #7c3aed; }
-.paper-breakdown {
-  margin-top: 12px; padding: 12px 14px; border-radius: 8px;
-  background: var(--surface); border: 1px solid var(--border); display: grid; gap: 10px;
-}
-.pb-row { display: grid; grid-template-columns: 126px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 14px; }
-.pb-label { font-weight: 700; color: var(--muted); font-size: 13px; padding-top: 1px; }
+.paper-breakdown { margin-top: 12px; display: grid; gap: 10px; }
+.pb-row { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: start; font-size: var(--text-body); line-height: 1.72; }
+.pb-label { font-weight: 600; color: var(--muted); font-size: var(--text-sm); padding-top: 2px; }
 .pb-val { color: var(--text); overflow-wrap: anywhere; }
-.pb-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.synthesis-overview { display: grid; gap: 12px; font-size: 15.5px; line-height: 1.78; margin-bottom: 18px; }
+.pb-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.synthesis-overview { display: grid; gap: 14px; font-size: var(--text-body); line-height: 1.78; margin-bottom: 28px; max-width: 68ch; }
 .synthesis-overview p { margin: 0; overflow-wrap: anywhere; }
-.themes-grid, .playbook-grid, .directions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.themes-grid > *:last-child:nth-child(odd),
-.playbook-grid > *:last-child:nth-child(odd),
-.directions-grid > *:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.theme-card, .playbook-card, .direction-card {
-  background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px;
+.editorial-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 36px; }
+.editorial-grid > *:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.editorial-item { border-top: 1px solid var(--border); padding-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+.editorial-item h3 { margin: 0; font-size: var(--text-body); line-height: 1.48; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.editorial-item p { margin: 0; font-size: var(--text-body); line-height: 1.75; color: var(--text); overflow-wrap: anywhere; }
+.theme-takeaways, .steps-list { margin: 4px 0 0; padding-left: 19px; font-size: var(--text-body); line-height: 1.72; color: var(--muted); display: grid; gap: 6px; }
+.dir-row { font-size: var(--text-body); line-height: 1.72; color: var(--muted); overflow-wrap: anywhere; }
+.dir-row strong, .ref-line strong { color: var(--text); }
+.ref-line { margin-top: 4px; font-size: var(--text-sm); line-height: 1.55; color: var(--muted); }
+.eref {
+  font: 600 var(--text-sm) var(--font-mono); color: var(--accent-ink);
+  text-decoration: none; border-bottom: 1px dotted currentColor; padding: 0 1px;
 }
-.theme-card { background: var(--surface); box-shadow: none; }
-.theme-head, .pb-step-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.theme-head h3, .playbook-title, .direction-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
-.theme-analysis, .playbook-detail { margin: 0; font-size: 14.5px; line-height: 1.68; color: var(--text); overflow-wrap: anywhere; }
-.theme-takeaways, .steps-list { margin: 0; padding-left: 18px; font-size: 14px; color: var(--muted); display: grid; gap: 4px; }
-.priority-pill { color: #b45309; border-color: #f59e0b; background: #fffbeb; }
-html[data-theme="dark"] .priority-pill { background: #292011; color: #fde68a; }
-.playbook-basis, .dir-row { font-size: 14px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
-.dir-row strong, .playbook-basis strong { color: var(--text); }
-.eref { font-family: var(--font-mono); color: var(--accent-ink); }
-.eref:hover { border-color: var(--accent); background: var(--paper); }
-.query { font-family: var(--font-mono); }
-details.abstract, details.query-log { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; font-size: 14px; color: var(--muted); }
-details summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; }
-.abs-zh { margin-top: 8px; color: var(--text); overflow-wrap: anywhere; }
-.abs-en { margin-top: 6px; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
-.toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-.filter-bar, .tab-controls, .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.filter-btn, .tab-controls button, .tool-button {
-  border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px;
-  background: var(--paper); color: var(--text); font: 600 13px var(--font-sans); cursor: pointer; white-space: nowrap;
+.eref:hover { border-bottom-style: solid; }
+details.abstract, details.query-log { margin-top: 14px; font-size: var(--text-sm); color: var(--muted); }
+details summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; font-size: var(--text-sm); }
+.abs-zh { margin-top: 8px; color: var(--text); font-size: var(--text-body); line-height: 1.72; overflow-wrap: anywhere; }
+.abs-en { margin-top: 6px; color: var(--muted); font-size: var(--text-sm); line-height: 1.65; overflow-wrap: anywhere; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.filter-bar { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; background: var(--surface); padding: 3px; border-radius: 8px; }
+.filter-btn {
+  border: 0; border-radius: 6px; padding: 5px 12px;
+  background: transparent; color: var(--muted); font: 500 var(--text-sm) var(--font-sans); cursor: pointer; white-space: nowrap;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.filter-btn[aria-pressed="true"], .tab-controls button[aria-selected="true"], .tool-button:hover {
-  border-color: var(--accent); color: var(--accent-ink); background: var(--surface);
+.filter-btn[aria-pressed="true"] {
+  background: var(--paper); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
+.tab-controls {
+  display: flex; flex-wrap: wrap; gap: 24px; align-items: center;
+  border-bottom: 1px solid var(--border); margin-bottom: 26px;
+}
+.tab-controls button {
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  padding: 8px 2px 12px; margin-bottom: -1px;
+  background: transparent; color: var(--muted); font: 600 var(--text-body) var(--font-sans); cursor: pointer; white-space: nowrap;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tab-controls button[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
+.toolbar-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tool-button, .text-action {
+  border: 1px solid var(--border); border-radius: 7px; padding: 5px 12px;
+  background: var(--paper); color: var(--muted); font: 600 var(--text-sm) var(--font-sans); cursor: pointer; white-space: nowrap;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.text-action { border: 0; background: transparent; padding: 2px 4px; color: var(--muted); }
+.tool-button:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--surface); }
+.text-action:hover { color: var(--accent-ink); text-decoration: underline; }
 .search-input {
-  border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px;
-  background: var(--paper); color: var(--text); font: 13px var(--font-sans); min-width: 190px;
+  border: 1px solid var(--border); border-radius: 7px; padding: 5px 12px;
+  background: var(--paper); color: var(--text); font: var(--text-sm) var(--font-sans); min-width: 190px;
 }
 .evidence-ladder { display: grid; gap: 10px; }
-.ladder-row { display: grid; grid-template-columns: 150px 1fr; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.ladder-label { display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--accent-ink); font-weight: 700; font-size: 13px; padding: 10px; }
-.ladder-items { padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.callout-warn { margin-top: 12px; padding: 12px 14px; border-radius: 8px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 14px; }
+.ladder-row { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--border); padding: 10px 0; align-items: baseline; }
+.ladder-row:last-child { border-bottom: 0; }
+.ladder-label { color: var(--text); font-weight: 700; font-size: var(--text-sm); }
+.ladder-items { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--text-body); }
+.callout-warn { margin-top: 14px; padding: 12px 16px; border-left: 3px solid #d97706; background: #fffbeb; color: #92400e; font-size: var(--text-body); }
 html[data-theme="dark"] .callout-warn { background: #292011; color: #fde68a; }
-.table-wrap { overflow-x: auto; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.data-table th, .data-table td { border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.data-table th, .data-table td { border-bottom: 1px solid var(--border); padding: 11px 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.data-table td:first-child { white-space: nowrap; }
 .data-table th { color: var(--muted); font-weight: 700; background: var(--surface); }
-.radar-grid { display: grid; grid-template-columns: minmax(300px, 1.1fr) minmax(240px, 0.9fr); gap: 20px; align-items: center; }
+.radar-grid { display: grid; grid-template-columns: minmax(300px, 1.15fr) minmax(240px, 0.85fr); gap: 24px; align-items: center; }
 .radar-svg, .constellation-svg { width: 100%; height: auto; display: block; }
 .rband { stroke: var(--border); stroke-width: 1; }
 .rband-direct { fill: rgba(220, 38, 38, 0.14); }
@@ -1508,27 +1513,28 @@ html[data-theme="dark"] .callout-warn { background: #292011; color: #fde68a; }
 .rband-neighbor { fill: rgba(148, 163, 184, 0.05); }
 .r-quiet-wedge { fill: rgba(22, 163, 74, 0.12); stroke: #16a34a; stroke-width: 1; stroke-dasharray: 4 3; }
 .r-spoke { stroke: var(--border); stroke-dasharray: 3 4; stroke-width: 1; }
-.r-angle-lbl { font: 600 12px var(--font-sans); fill: var(--muted); }
+.r-angle-lbl { font: 600 13px var(--font-sans); fill: var(--muted); }
 .r-angle-lbl.quiet { fill: #15803d; font-weight: 700; }
-.r-ring-bg { fill: var(--paper); fill-opacity: 0.88; }
-.r-ring-tag { font: 600 11px var(--font-sans); fill: var(--muted); }
+.r-ring-bg { fill: var(--paper); fill-opacity: 0.9; }
+.r-ring-tag { font: 600 12px var(--font-sans); fill: var(--muted); }
 .r-core { fill: var(--accent); }
-.r-core-txt { fill: #fff; font: 700 12px var(--font-sans); }
+.r-core-txt { fill: #fff; font: 700 13px var(--font-sans); }
 .rdot { cursor: pointer; }
 .rdot circle, .rdot rect { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
 .rdot.lvl-direct circle, .rdot.lvl-direct rect { fill: #dc2626; }
 .rdot.lvl-method_twin circle, .rdot.lvl-method_twin rect { fill: #2563eb; }
 .rdot.lvl-problem_twin circle, .rdot.lvl-problem_twin rect { fill: #0891b2; }
 .rdot.lvl-neighbor circle, .rdot.lvl-neighbor rect { fill: #64748b; }
-.rdot text { fill: #fff; font: 700 10px var(--font-mono); pointer-events: none; }
-.scoop-layer-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
-.layer-name { font-weight: 700; font-size: 14px; white-space: nowrap; }
-.zone-box { margin-top: 12px; padding: 12px; border-radius: 8px; background: var(--surface); font-size: 14px; display: grid; gap: 6px; }
+.rdot text { fill: #fff; font: 700 11px var(--font-mono); pointer-events: none; }
+.scoop-layer-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+.layer-name { font-weight: 700; font-size: var(--text-sm); white-space: nowrap; }
+.zone-box { margin-top: 14px; font-size: var(--text-sm); line-height: 1.65; color: var(--muted); display: grid; gap: 8px; }
+.zone-box strong { color: var(--text); }
 .orbit-guide { fill: none; stroke: var(--border); stroke-dasharray: 4 4; }
 .cmap-edge { fill: none; stroke: #64748b; stroke-opacity: 0.55; }
 .cmap-edge.single { stroke-dasharray: 5 4; }
 .cmap-edge-pill rect { fill: var(--paper); stroke: var(--border); stroke-width: 1; }
-.cmap-edge-pill text { font: 600 11px var(--font-sans); fill: var(--muted); }
+.cmap-edge-pill text { font: 600 12px var(--font-sans); fill: var(--muted); }
 .cmap-center rect { fill: var(--accent); }
 .cmap-center text { fill: #fff; font: 700 15px var(--font-sans); }
 .cmap-node { cursor: pointer; }
@@ -1537,83 +1543,81 @@ html[data-theme="dark"] .callout-warn { background: #292011; color: #fde68a; }
 html[data-theme="dark"] .cmap-node.cmap-hub rect { fill: #164e63; }
 .cmap-node-lbl { fill: var(--text); font: 600 13px var(--font-sans); }
 .cmap-idx-bg { fill: var(--accent-ink); }
-.cmap-idx-txt { fill: #fff; font: 700 10px var(--font-mono); }
+.cmap-idx-txt { fill: #fff; font: 700 11px var(--font-mono); }
 .cmap-hub-star-bg { fill: #f59e0b; }
-.cmap-hub-star-txt { fill: #fff; font: 700 10px var(--font-sans); }
-.trace-timeline { position: relative; display: grid; gap: 10px; }
+.cmap-hub-star-txt { fill: #fff; font: 700 11px var(--font-sans); }
+.trace-timeline { position: relative; display: grid; gap: 22px; margin-bottom: 24px; }
 .trace-timeline::before {
   content: ""; position: absolute; top: 18px; bottom: 18px; left: 91px; width: 2px;
   background: var(--border);
 }
 .tl-item { display: grid; grid-template-columns: 72px 40px 1fr; align-items: start; }
-.tl-year { font: 700 17px/1.2 var(--font-sans); text-align: right; color: var(--accent-ink); padding-top: 12px; }
+.tl-year { font: 700 var(--text-body)/1.3 var(--font-sans); text-align: right; color: var(--accent-ink); padding-top: 2px; }
 .tl-dot {
-  justify-self: center; margin-top: 16px; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--accent); box-shadow: 0 0 0 4px var(--paper); position: relative; z-index: 1;
+  justify-self: center; margin-top: 6px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 4px var(--surface); position: relative; z-index: 1;
 }
-.tl-item.frontier .tl-dot { width: 18px; height: 18px; margin-top: 14px; }
+.tl-item.frontier .tl-dot { width: 16px; height: 16px; margin-top: 4px; }
 .tl-item.tl-gap .tl-dot { background: var(--paper); border: 2px dashed #d97706; }
-.tl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; }
-.tl-item.tl-gap .tl-card { border-style: dashed; color: var(--muted); }
-.turning-point { font-size: 12px; font-weight: 700; color: var(--accent-ink); margin-bottom: 4px; }
-.tl-title { font-size: 15px; }
-.tl-changed { font-size: 14px; color: var(--muted); margin-top: 4px; }
-.tl-edge { margin-left: 112px; }
-.tl-edge .rel { display: inline-block; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--paper); font-size: 12px; color: var(--muted); }
-.tl-edge.candidate .rel { border-style: dashed; }
-.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
-.summary-card, .step-box { padding: 14px 16px; }
-.summary-card p, .step-box p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
-.stepper-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.step-box { border-top: 3px solid var(--accent); }
-.tension-labels { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-.tension { display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; height: 22px; background: var(--surface); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+.tl-content { padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.tl-item:last-child .tl-content { border-bottom: 0; padding-bottom: 0; }
+.tl-item.tl-gap .tl-content { color: var(--muted); }
+.tl-title { margin: 0; font-size: var(--text-body); font-weight: 700; color: var(--text); }
+.tl-paper { font-size: var(--text-sm); margin-top: 6px; color: var(--text); }
+.tl-changed { font-size: var(--text-body); color: var(--muted); margin-top: 4px; line-height: 1.7; }
+.tension-labels { display: flex; justify-content: space-between; font-size: var(--text-sm); font-weight: 700; margin-bottom: 8px; }
+.tension { display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; height: 20px; background: var(--paper); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
 .t-side { display: flex; height: 100%; }
 .t-support { justify-content: flex-end; }
 .t-axis { height: 100%; background: var(--text); }
 .s3 { background: #16a34a; } .s2 { background: #4ade80; } .s1 { background: #bbf7d0; }
 .h3 { background: #dc2626; } .h2 { background: #f87171; } .h1 { background: #fecaca; }
-.cross-box { padding: 14px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
-.cross-box h3 { margin: 0 0 6px; font-size: 15px; }
-.cross-box ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
-.cross-sup { border-left: 4px solid #16a34a; }
-.cross-ctr { border-left: 4px solid #dc2626; }
+.cross-col { padding-left: 16px; }
+.cross-col h3 { margin: 0 0 6px; font-size: var(--text-body); font-weight: 700; }
+.cross-col ul { margin: 8px 0 0; padding-left: 18px; font-size: var(--text-body); line-height: 1.72; display: grid; gap: 6px; }
+.cross-sup { border-left: 3px solid #16a34a; }
+.cross-ctr { border-left: 3px solid #dc2626; }
 .js .tab-panel > .panel-heading { display: none; }
 .tooltip {
-  position: fixed; z-index: 60; max-width: 340px; padding: 8px 10px; border-radius: 6px;
-  background: #0f172a; color: #f8fafc; font-size: 13px; line-height: 1.45; pointer-events: none;
+  position: fixed; z-index: 60; max-width: 340px; padding: 8px 12px; border-radius: 6px;
+  background: #111827; color: #f9fafb; font-size: var(--text-sm); line-height: 1.5; pointer-events: none;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
 }
-:target { outline: 2px solid var(--accent); outline-offset: 3px; scroll-margin-top: 16px; }
+:target { outline: 2px solid var(--accent); outline-offset: 6px; scroll-margin-top: 20px; }
 .muted { color: var(--muted); }
-.empty { color: var(--muted); background: var(--surface); border: 1px dashed var(--border); border-radius: 8px; padding: 14px 16px; font-size: 14px; }
-.footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.empty { color: var(--muted); background: var(--surface); border-radius: 8px; padding: 16px 20px; font-size: var(--text-body); }
+.footer { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-sm); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 820px) {
-  .verdict, .tri-cards, .radar-grid, .grid-2, .grid-3, .stepper-3, .ladder-row,
-  .themes-grid, .playbook-grid, .directions-grid, .pb-row { grid-template-columns: minmax(0, 1fr); }
+  .doc-sheet { padding: 28px 26px 40px; }
+  .tri-band, .radar-grid, .editorial-grid, .pb-row { grid-template-columns: minmax(0, 1fr); }
+  .tri-cell + .tri-cell { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 18px; }
+  .ladder-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .trace-timeline::before { left: 19px; }
   .tl-item { grid-template-columns: 40px 1fr; }
   .tl-year { grid-column: 2; text-align: left; padding-top: 0; }
-  .tl-edge { margin-left: 40px; }
 }
 @media (max-width: 600px) {
-  body { padding: 14px 10px 36px; }
-  .report-header, .verdict-main, .panel, .card { padding: 16px; }
-  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body { padding: 0; background: var(--paper); }
+  .doc-sheet { padding: 22px 18px 36px; border: 0; border-radius: 0; box-shadow: none; }
+  .figure-plate { padding: 18px 16px; }
+  .search-input { min-width: 0; flex: 1 1 150px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 @media print {
   :root, html[data-theme="dark"], html[data-theme="auto"] {
-    --bg: #ffffff; --paper: #ffffff; --surface: #f8fafc; --border: #cbd5e1; --text: #0f172a; --muted: #475569;
+    --bg: #ffffff; --paper: #ffffff; --surface: #f8fafc; --border: #cbd5e1; --text: #111827; --muted: #4b5563;
   }
   @page { size: A4; margin: 14mm; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { padding: 0; }
+  body { padding: 0; background: #fff; }
+  .doc-sheet { border: 0; padding: 0; box-shadow: none; }
   .tab-panel[hidden], .evidence-card[hidden] { display: block !important; }
-  .js .tab-panel > .panel-heading { display: block !important; margin: 18px 0 10px; }
-  .tab-controls, .toolbar, .theme-switch, .tool-button, .tooltip { display: none !important; }
-  .card, .tl-item { break-inside: avoid; }
-  a.doi-link[data-doi]:not([data-doi=""])::after { content: " (DOI:" attr(data-doi) ")"; font: 11px var(--font-mono); color: #475569; }
+  .js .tab-panel > .panel-heading { display: block !important; margin: 20px 0 12px; }
+  .tab-controls, .toolbar, .theme-switch, .tool-button, .text-action, .tooltip { display: none !important; }
+  .evidence-item, .tl-item { break-inside: avoid; }
+  a.doi-link[data-doi]:not([data-doi=""])::after { content: " (DOI:" attr(data-doi) ")"; font: 12px var(--font-mono); color: #4b5563; }
 }
 """
 
@@ -1795,28 +1799,19 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str) -> str:
     verdict = spec.get("verdict") or {}
     if spec["skill"] in ("bear-review", "bear-propose") and isinstance(verdict.get("tri"), list) and len(verdict["tri"]) == 3:
         tri_html = "".join(
-            f'<div class="verdict-main" data-phase="{_esc(card.get("phase") or "")}">'
-            f'<div class="eyebrow">{_esc(card.get("eyebrow"))}</div>'
-            f'<div class="verdict-title">{_inline_md_to_html(card.get("title") or "", valid_eids)}</div>'
-            f'<div class="verdict-note">{_inline_md_to_html(card.get("note") or "", valid_eids)}</div>'
+            f'<div class="tri-cell" data-phase="{_esc(card.get("phase") or "")}">'
+            f'<h3>{_inline_md_to_html(card.get("title") or "", valid_eids)}</h3>'
+            + (f'<div class="item-meta">{_esc(card["eyebrow"])}</div>' if card.get("eyebrow") else "")
+            + f'<p>{_inline_md_to_html(card.get("note") or "", valid_eids)}</p>'
             f'</div>'
             for card in verdict["tri"]
         )
-        verdict_html = (
-            f'<section class="verdict--tri">'
-            f'<div class="tri-cards">{tri_html}</div>'
-            f'<div class="metric-strip">{metric_cells}</div>'
-            f'</section>'
-        )
+        verdict_html = f'<section class="tri-band">{tri_html}</section>'
     else:
         verdict_html = (
-            f'<section class="verdict">'
-            f'<div class="verdict-main">'
-            f'<div class="eyebrow">{_esc(verdict.get("eyebrow") or theme["label"])}</div>'
-            f'<div class="verdict-title">{_inline_md_to_html(verdict.get("title") or "", valid_eids)}</div>'
-            f'<div class="verdict-note">{_inline_md_to_html(verdict.get("note") or "", valid_eids)}</div>'
-            f'</div>'
-            f'<div class="metric-strip">{metric_cells}</div>'
+            f'<section class="verdict-callout">'
+            f'<h2 class="verdict-title">{_inline_md_to_html(verdict.get("title") or "", valid_eids)}</h2>'
+            f'<p class="verdict-note">{_inline_md_to_html(verdict.get("note") or "", valid_eids)}</p>'
             f'</section>'
         )
 
@@ -1827,10 +1822,10 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str) -> str:
 
     # Search transparency & coverage
     q_rows = "".join(
-        f'<tr><td><span class="eid-badge">{_esc(q["id"])}</span></td>'
+        f'<tr><td><span class="eid-label">{_esc(q["id"])}</span></td>'
         f'<td>{_esc(q["label"])}</td>'
         f'<td><code>{_esc(q["query"])}</code>'
-        + (f'<div class="muted" style="font-size:12px">原输入：{_esc(q["query_original"])}</div>' if q.get("query_original") else "")
+        + (f'<div class="muted" style="font-size:var(--text-sm)">原输入：{_esc(q["query_original"])}</div>' if q.get("query_original") else "")
         + f'</td><td>{_esc(q["backend"])} ({_esc(q["mode"])})</td>'
         f'<td>{q["result_count"]} / {q["useful_count"]}</td>'
         f'<td>{_esc(q["status"])}{(" · " + _esc(q["note"])) if q.get("note") else ""}</td></tr>'
@@ -1838,18 +1833,23 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str) -> str:
     )
     transparency_html = (
         f'<section class="section"><h2 class="section-title">检索透明度与覆盖面</h2>'
-        f'<div class="panel">'
-        f'<div class="header-bar" style="margin-bottom:10px">'
-        f'<span class="muted" style="font-size:14px">本次实际检索 {len(queries)} 个方向，底层通道：<strong>{_esc(backends_str)}</strong></span>'
+        f'<div class="toolbar" style="margin-bottom:14px">'
+        f'<span class="muted" style="font-size:var(--text-sm)">本次实际检索 {len(queries)} 个方向 · 底层通道 <strong>{_esc(backends_str)}</strong></span>'
         f'<button type="button" class="tool-button" data-copy="bib-all">复制全部 BibTeX ({len(evidence)})</button>'
         f'</div>'
-        f'<details class="query-log" open><summary>查看检索查询账本与空结果记录</summary>'
-        f'<div class="table-wrap" style="margin-top:10px"><table class="data-table">'
-        f'<thead><tr><th>ID</th><th>方向</th><th>实际检索式</th><th>通道与模式</th><th>返回/采用</th><th>状态</th></tr></thead>'
+        f'<details class="query-log" open><summary>检索查询账本与空结果记录</summary>'
+        f'<div class="table-wrap" style="margin-top:12px"><table class="data-table">'
+        f'<thead><tr><th>ID</th><th>方向</th><th>实际检索式</th><th>通道与模式</th><th>返回 / 采用</th><th>状态</th></tr></thead>'
         f'<tbody>{q_rows}</tbody></table></div></details>'
         f'<textarea hidden readonly id="bib-all">{_esc(bib_all_text)}</textarea>'
-        f'</div></section>'
+        f'</section>'
     )
+
+    metrics = spec.get("metrics") or []
+    summary_bits = [f'{m.get("label")}：{m.get("value")}' for m in metrics[:3] if m.get("value") is not None]
+    if not summary_bits:
+        summary_bits = [f'采纳文献 {len(evidence)} 篇', f'检索方向 {len(queries)} 个']
+    doc_meta_line = " · ".join(summary_bits) + f' · 底层通道 {backends_str} · 未检索到的内容绝不补写'
 
     css_vars = (
         f":root {{ --accent: {theme['fill']}; --accent-ink: {theme['ink_light']}; --accent-ink-dark: {theme['ink_dark']}; }}\n"
@@ -1866,12 +1866,12 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str) -> str:
         f'<style>{css_vars}</style>\n'
         f'</head>\n'
         f'<body>\n'
-        f'<div class="container">\n'
+        f'<main class="container doc-sheet">\n'
         f'  <header class="report-header">\n'
         f'    <div class="header-bar">\n'
         f'      <div class="tagline">\n'
-        f'        <span class="skill-tag">{_esc(spec["skill"])} · {_esc(theme["label"])}</span>\n'
-        f'        <span class="meta">{_esc(spec["date"])} · {len(queries)} 次真实检索</span>\n'
+        f'        <span class="brand-mark">{_esc(spec["skill"])} · {_esc(theme["label"])}</span>\n'
+        f'        <span class="meta">{_esc(spec["date"])}</span>\n'
         f'      </div>\n'
         f'      <div class="theme-switch" role="group" aria-label="配色模式">\n'
         f'        <button type="button" data-set-theme="light" aria-pressed="true">浅色</button>\n'
@@ -1880,15 +1880,15 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str) -> str:
         f'      </div>\n'
         f'    </div>\n'
         f'    <h1>{_esc(spec["topic"])}</h1>\n'
-        f'    <p class="boundary">可信边界：所有论文、作者、年份、DOI 与结论均严格绑定本次真实文献检索（{_esc(backends_str)}）；未检索到的内容绝不补写。</p>\n'
+        f'    <p class="doc-meta">{_esc(doc_meta_line)}</p>\n'
         f'  </header>\n'
         f'  {verdict_html}\n'
         f'  {body_html}\n'
         f'  {actions_html}\n'
         f'  {directions_html}\n'
         f'  {transparency_html}\n'
-        f'  <footer class="footer"><span>由 {_esc(spec["skill"])} (bear-research-skills v{BEAR_VERSION}) 生成</span><span>底层检索：{_esc(backends_str)}</span></footer>\n'
-        f'</div>\n'
+        f'  <footer class="footer"><span>由 {_esc(spec["skill"])} · bear-research-skills v{BEAR_VERSION} 生成</span><span>底层检索：{_esc(backends_str)}</span></footer>\n'
+        f'</main>\n'
         f'<div id="tip" class="tooltip" role="tooltip" hidden></div>\n'
         f'<script>{INTERACTIVE_JS}</script>\n'
         f'</body>\n'

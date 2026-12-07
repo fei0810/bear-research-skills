@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -94,17 +95,43 @@ def check_all() -> int:
 
     for skill in SKILL_NAMES:
         sdir = SKILLS_DIR / skill
-        if not (sdir / "SKILL.md").is_file():
+        skill_md = sdir / "SKILL.md"
+        if not skill_md.is_file():
             errors.append(f"Missing SKILL.md in {sdir}")
             continue
-        skill_text = (sdir / "SKILL.md").read_text(encoding="utf-8")
+        skill_text = skill_md.read_text(encoding="utf-8")
         if "scimaster" in skill_text.lower():
-            errors.append(f"Forbidden 'scimaster' mention in {sdir / 'SKILL.md'}")
+            errors.append(f"Forbidden 'scimaster' mention in {skill_md}")
+
+        # Agent Skills specification checks (frontmatter, line cap, relative links, executable PEP 723 scripts)
+        skill_lines = skill_text.splitlines()
+        if len(skill_lines) >= 500:
+            errors.append(f"SKILL.md exceeds 500-line soft cap ({len(skill_lines)} lines): {skill_md}")
+        fm_match = re.match(r"^---\n(.*?)\n---\n", skill_text, flags=re.DOTALL)
+        if not fm_match:
+            errors.append(f"Missing YAML frontmatter block in {skill_md}")
+        else:
+            fm = fm_match.group(1)
+            for req_key in ("name:", "description:", "license:", "compatibility:", "metadata:"):
+                if req_key not in fm:
+                    errors.append(f"Missing '{req_key.rstrip(':')}' frontmatter field in {skill_md}")
+            name_m = re.search(r"(?m)^name:\s*(\S+)\s*$", fm)
+            if not name_m or name_m.group(1) != skill:
+                errors.append(f"Frontmatter name mismatch in {skill_md} (expected '{skill}')")
+            elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?", name_m.group(1)):
+                errors.append(f"Invalid Agent Skills name format in {skill_md}: {name_m.group(1)}")
+        for req_link in ("(references/search-backends.md)", "(references/output-system.md)"):
+            if req_link not in skill_text:
+                errors.append(f"Missing clickable relative link {req_link} in {skill_md}")
 
         for src in src_scripts:
             dst = sdir / "scripts" / src.name
             if not dst.is_file() or _sha256(dst) != _sha256(src):
                 errors.append(f"Script drift: {dst} differs from {src}")
+            elif not os.access(dst, os.X_OK):
+                errors.append(f"Script is not executable (+x): {dst}")
+            elif "# /// script" not in dst.read_text(encoding="utf-8")[:200]:
+                errors.append(f"Missing PEP 723 inline metadata block in {dst}")
         for src in src_refs:
             dst = sdir / "references" / src.name
             if not dst.is_file() or _sha256(dst) != _sha256(src):

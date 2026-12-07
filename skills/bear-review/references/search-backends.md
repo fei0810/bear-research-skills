@@ -1,5 +1,15 @@
 # 学术检索后端与运行协议（所有 bear-* 技能共用）
 
+## 目录
+
+1. [执行原则（跨宿主通用）](#执行原则跨宿主通用)
+2. [运行路径与目录铁律](#运行路径与目录铁律严禁相对当前工作目录寻址)
+3. [三级渐进式检索架构与 Step 0 首次引导](#三级渐进式检索架构与-step-0-探测及首次运行引导)
+4. [检索词构造协议（英文学术检索硬约束）](#检索词构造协议英文学术检索硬约束)
+5. [渐进式多轮深挖协议](#渐进式多轮深挖协议广度覆盖--跨轮迭代)
+6. [标准调用方式](#标准调用方式)
+7. [错误处理与零编造铁律](#错误处理与状态语义铁律)
+
 所有 bear-* 技能均基于真实学术检索结果生成报告。**没有检索到的论文、作者、DOI、年份与结论，一律不出现在输出里。**
 
 ---
@@ -24,15 +34,20 @@
 
 ---
 
-## 三级渐进式检索架构与 Step 0 探测
+## 三级渐进式检索架构与 Step 0 探测及首次运行引导
 
-### Step 0：前置探测（每次运行必做）
+### Step 0：前置探测与首次引导（每次运行必做）
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_search.py" --check
 ```
 
-该命令会自动无覆写读取 `~/.bear-research/.env`、`~/.env` 与进程环境变量（**绝不打印任何明文密钥**），检查三级通道可用性：
+该命令会自动检测环境并安全读取（或首次创建空模板）`~/.bear-research/.env`、`~/.env` 与进程环境变量（**绝不打印任何明文密钥**）：
+
+- **首次运行环境引导（`first_run == true` 或返回 `onboarding_notice`）**：不管用户安装了 8 个中的哪一个技能，首次运行时脚本会自动生成 `~/.bear-research/.env` 空配置模板（不覆盖已有内容）并检测本地 `bohr-cli` 与各公开引擎 Key 状态。
+  - 若 `onboarding_notice` 非空（尤其是未检测到 `bohr-cli` 或未登录时），Agent **应在汇报进展时一次性完整透出该提示**（含 `bohr-cli` 介绍 <https://www.bohrium.com/bohr-cli/intro>、安装命令 `npm install -g @dptech-corp/bohr-cli`、AccessKey 获取 <https://www.bohrium.com/settings/account>、设置路径 `~/.bear-research/.env` 中的 `BOHR_ACCESS_KEY` 或 `bohr auth login --ak`、公开引擎可选提速 Key 清单，以及**“若暂不配置将自动采用公开免费引擎检索，但深度与重排质量会有折扣”**的说明）。
+  - **零阻塞继续**：给出该提示后**立即继续执行 Round 1 检索，严禁停步等待用户安装完才开工**。
+  - 非首次运行可通过 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --onboarding` 手动重看完整配置指引。
 
 1. **首选通道：`bohr-cli`（玻尔命令行工具）**
    - 详细介绍见 <https://www.bohrium.com/bohr-cli/intro>。当 `bohr.ready == true` 时优先使用，支持 `ultra_low` / `low` / `mid` / `high` 模式；若未配置可从 <https://www.bohrium.com/settings/account> 获取 AccessKey 后执行 `bohr auth login --ak "<AccessKey>"`。

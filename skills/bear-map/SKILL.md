@@ -6,6 +6,7 @@ description: >
   has, wants a conceptual landscape, or says "画研究版图/周边概念关系/相关方向". Do not use for
   historical lineage (bear-trace) or combined onboarding (bear-onboard).
 license: CC-BY-NC-SA-4.0
+compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
   version: "1.1.0"
@@ -18,10 +19,10 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（`ultra_low → low → mid`）与**英文检索式**硬约束。
-- `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性渲染（`report.html` 自动生成防碰撞胶囊星图）。
+- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性渲染防碰撞胶囊星图）。
 
-> 跨语言强制：将核心主题及其邻域术语转译为标准英文检索词；最多精选 6–8 个高相关邻域概念，避免星图过密失焦。
+> 首次引导与跨语言强制：若 Step 0 `--check` 返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接开始检索。将核心主题及其邻域术语转译为标准英文检索词；最多精选 6–8 个高相关邻域概念，避免星图过密失焦。
 
 ## 工作流（初版图扫描 × 邻域分支锚定）
 

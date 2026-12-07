@@ -6,6 +6,7 @@ description: >
   asks whether an idea has been done, requests a novelty/scoop check, or says "查重/防撞车/创新性评估"
   (optionally pass -r for recent 2-year preprints). Do not use for concept landscaping (bear-map).
 license: CC-BY-NC-SA-4.0
+compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
   version: "1.1.0"
@@ -18,10 +19,10 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（`ultra_low → low → mid`）与**英文检索式**硬约束。
-- `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性渲染（`report.html` 内置极坐标防碰撞雷达图）。
+- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性渲染 `report.html` 极坐标防碰撞雷达图）。
 
-> 参数提示：若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库以捕捉最新生命科学、临床医学及计算领域未正式刊印预印本。
+> 首次引导与参数提示：若 Step 0 `--check` 返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接开始检索。若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库。
 
 ## 工作流（广度六维 × 重点升档复跑）
 

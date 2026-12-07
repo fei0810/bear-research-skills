@@ -7,6 +7,7 @@ description: >
   two-sided audit, or says "正反双侧审视/客观评估主张/双面综述". Do not use when proposing a new
   topic (bear-propose) or one-sided support/counter queries.
 license: CC-BY-NC-SA-4.0
+compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
   version: "1.1.0"
@@ -19,8 +20,10 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- `references/search-backends.md`：Step 0 `--check` 探测、渐进式多轮深挖协议（强制 ≥2 轮，`ultra_low → low → mid`）与**英文检索式**硬约束。
-- `references/output-system.md`：`report_spec.json` 契约（`verdict.tri` 三栏判决 + `cross_analysis`）及 `bear_render.py` 渲染。
+- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check` 探测与首次运行引导、强制 ≥2 轮渐进深挖、`ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约、`verdict.tri` 三栏判决与 `cross_analysis`）。
+
+> 首次运行引导：若 Step 0 `--check` 返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接进入 Round 1 并发初筛。
 
 ## 工作流（必须至少 2 轮，支持焦点对冲补查）
 
