@@ -61,9 +61,9 @@ bohr auth login --ak "<AccessKey>"
 
 若你的环境尚未迁移到 `bohr-cli`，但仍保留旧版且可正常认证的 `sci` CLI 本地配置，新版本会自动识别其作为第二顺位兼容通道；一旦旧版命令不可达或返回错误，也会立刻平滑回落至下方的开源学术引擎。
 
-### 3. 自动兜底与提速：六大开源与免费额度英文学术引擎
+### 3. 自动兜底与提速：八大开源与预印本英文学术引擎
 
-当首选 CLI 不可用（或显式使用 `--backend open`）时，技能自动并发调度六个公开英文学术数据库。**所有公开引擎均支持零 Key 默认免费额度；若你申请并配置了个人免费 API Key / 邮箱，脚本会自动检测并切换高配额加速通道（不配置也完全不限制使用）：**
+当首选 CLI 不可用（或显式使用 `--backend open`）时，技能自动并发调度八个公开英文学术与预印本数据库（其中携带 `-r` / `--recent-years` 执行近两年抢发检测时，即使主通道走 `bohr-cli`，脚本也会自动融汇 `biorxiv`、`medrxiv`、`arxiv` 预印本扫库结果）。**所有公开引擎均支持零 Key 默认免费额度；若你申请并配置了个人免费 API Key / 邮箱，脚本会自动检测并切换高配额加速通道（不配置也完全不限制使用）：**
 
 | 引擎 | 环境变量 / 配置项 | 无 Key 默认额度 | 配置 Key 后增益 | 个人申请 / 设置入口 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -72,6 +72,8 @@ bohr auth login --ak "<AccessKey>"
 | **Crossref** | `CROSSREF_MAILTO` | Public Pool（较低配额） | **Polite Pool（50 req/s）** | 填入你的常用科研邮箱（如 `name@uni.edu`） |
 | **Semantic Scholar (S2)** | `S2_API_KEY` | 共享 IP 公共配额（易遇 429） | **稳定专属 1 req/s** | <https://www.semanticscholar.org/product/api#api-key-form> |
 | **Europe PMC** | 无需配置 | 免费高可用开放接口 | 即开即用 | <https://europepmc.org/RestfulWebService> |
+| **bioRxiv** | 无需配置 | 免费生命科学预印本检索（抢发核心源） | 支持近两年检索与 DOI 直查 | <https://api.biorxiv.org/> |
+| **medRxiv** | 无需配置 | 免费临床医学预印本检索（抢发核心源） | 支持近两年检索与 DOI 直查 | <https://api.biorxiv.org/> |
 | **arXiv** | 无需配置 | 礼貌节流（1 req / 3s） | 预印本实时直达 | <https://info.arxiv.org/help/api/index.html> |
 
 #### 一键生成个人配置模板（推荐写入 `~/.bear-research/.env`）
@@ -150,7 +152,7 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 
 ### v1.1.0 (2026-12-07)
 - **核心检索迁移**：将默认推荐检索命令从旧版 `scimaster-cli` 正式迁移升级至新版玻尔 CLI（`bohr-cli`，<https://www.bohrium.com/bohr-cli/intro>），并在 `bear_search.py` 逻辑中保留对旧版 `sci` CLI（`scimaster-cli`）登录态的第二顺位向后兼容。
-- **六大开源与免 Key/带 Key 分级引擎**：新增 PubMed、Europe PMC、OpenAlex、Crossref、arXiv、Semantic Scholar 并发检索与自动兜底；全部支持个人 API Key / Polite Email 配置读取（`~/.bear-research/.env` 与环境变量），有 Key 提速、无 Key 免费直用。
+- **八大开源与预印本分级引擎**：新增 PubMed、Europe PMC、OpenAlex、Crossref、arXiv、**bioRxiv**、**medRxiv**、Semantic Scholar 并发检索与自动兜底；全部支持个人 API Key / Polite Email 配置读取（`~/.bear-research/.env` 与环境变量），有 Key 提速、无 Key 免费直用，且携带 `--recent-years` 时自动融汇三大预印本源提升近两年抢发排查覆盖度。
 - **确定性可视化与排版引擎（`bear_render.py`）**：将 8 个技能的 HTML 交付统一收口为 `report.html`，通过 Python 纯标准库确定性生成极坐标碰撞雷达图、椭圆胶囊避让星图、贯通时间脊线、5×3 威胁矩阵与双栏/三栏审阅布局，并保留英文原始摘要与中文学术提炼对照。
 - **工程与规范收敛（奥卡姆剃刀重构）**：提取 `shared/` 单一真源目录（`scripts/sync_shared.py` 自动同步与检查），统一 8 份 `SKILL.md` Frontmatter、边界声明与中译英学术检索词硬约束。
 

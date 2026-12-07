@@ -8,7 +8,7 @@
       "name": "bear-research",
       "version": "1.1.0",
       "source": "./",
-      "description": "八个英文文献调研技能（5 个基础技能 + 3 个组合工作流），优先通过玻尔 CLI（bohr-cli）检索并无缝兜底六大开源学术引擎，确定性输出 report.md / report.html / references.bib。"
+      "description": "八个英文文献调研技能（5 个基础技能 + 3 个组合工作流），优先通过玻尔 CLI（bohr-cli）检索并无缝兜底八大开源及预印本英文引擎（含 bioRxiv / medRxiv），确定性输出 report.md / report.html / references.bib。"
     }
   ]
 }

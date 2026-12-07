@@ -21,7 +21,7 @@ metadata:
 - `references/search-backends.md`：Step 0 `--check` 探测、`SKILL_DIR` 绝对路径调用、`./<slug>/.raw` 存储与**英文检索式**硬约束。
 - `references/output-system.md`：`report_spec.json` 契约与 `bear_render.py` 确定性渲染（`report.html` 内置防重叠极坐标碰撞雷达图）。
 
-> 参数提示：若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，在检索配置中开启 `--recent-years 2 --sort date --include-no-abstract`。
+> 参数提示：若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，在检索配置中开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库以捕捉最新生命科学、临床医学及计算领域未正式刊印预印本。
 
 ## 工作流
 
@@ -32,7 +32,7 @@ metadata:
 - `2` 问题中心（相同科学问题 / 任务目标）
 - `3` 结论中心（相同现象或预期规律）
 - `4` 相邻领域（近亲问题或同族方法）
-- `5` 抢发标题（模拟最直接撞车的论文标题关键词；若开 `-r` 加 `--recent-years 2`）
+- `5` 抢发标题与预印本专线（模拟最直接撞车的论文标题关键词；生命/医学方向联合 `biorxiv,medrxiv`，计算/交叉方向联合 `arxiv`；开 `-r` 时加 `--recent-years 2 --sort date`）
 
 ### 2. 四轴重叠打分与分层判定
 对每条精选论文按四轴打分（`0`=不同、`1`=部分重叠、`2`=相同），写入 `axes: { "problem": 0..2, "method": 0..2, "conclusion": 0..2, "setting": 0..2 }`：

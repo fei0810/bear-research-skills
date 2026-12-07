@@ -38,16 +38,17 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check
    - 详细介绍见 <https://www.bohrium.com/bohr-cli/intro>。当 `bohr.ready == true` 时优先使用，支持 `ultra_low` / `low` / `mid` / `high` 模式；若未配置可从 <https://www.bohrium.com/settings/account> 获取 AccessKey 后执行 `bohr auth login --ak "<AccessKey>"`。
 2. **兼容通道：老版本 `sci` CLI（自动向后兼容）**
    - 若本机尚未迁移至 `bohr-cli`，但保留了旧版可运行的 `sci` CLI 登录态，脚本会自动作为第二顺位兼容承接；若旧版接口报错或不可达，则自动无缝滑落至第三顺位开源引擎，不中断检索。
-3. **兜底通道：六大开源与免费额度英文引擎（零配置可用，有 Key 自动提速）**
-   - 统一涵盖 `pubmed`、`europepmc`、`openalex`、`crossref`、`arxiv`、`s2`（Semantic Scholar）六个开源/公开学术引擎。
+3. **兜底与预印本专线通道：八大开源与免费额度英文引擎（零配置可用，有 Key 自动提速）**
+   - 统一涵盖 `pubmed`、`europepmc`、`openalex`、`crossref`、`arxiv`、**`biorxiv`**、**`medrxiv`**、`s2`（Semantic Scholar）八个开源/公开学术引擎。
+   - **近两年预印本融合机制**：在 `--backend auto` 主力走 `bohr-cli` 且携带 `--recent-years`（如 `-r` 近 2 年抢发排查）时，脚本会自动追加一轮 **`biorxiv + medrxiv + arxiv` 预印本并发扫库**并与主通道按 DOI/标题去重融合，避免遗漏刚上线尚未被常规索引收录的生物医学预印本。
    - **有 Key 提速，无 Key 走免费额度**：脚本主动探测 `~/.bear-research/.env`、`~/.env` 及环境变量中是否配置了 `OPENALEX_API_KEY`、`NCBI_API_KEY`、`S2_API_KEY`、`CROSSREF_MAILTO`；已配置则自动切换高配额/专属通道，未配置时默认走免 Key 免费额度（若 `bohr-cli` 未配置，用 1 句话轻量提示，绝不阻塞任务）。
 
 ### 开源引擎学科路由建议（`--sources`）
 
-- **生物医学 / 临床 / 生信**：`--sources pubmed,europepmc,openalex,crossref,s2`
+- **生物医学 / 临床 / 生信**：`--sources pubmed,europepmc,openalex,crossref,biorxiv,medrxiv,s2`
 - **计算机 / AI / 物理 / 数学**：`--sources openalex,crossref,arxiv,s2`
 - **材料 / 化学 / 工程 / 交叉学科**：`--sources openalex,crossref,arxiv,europepmc,s2`
-- **近两年抢发 / 预印本（`-r`）**：加 `--recent-years 2 --sort date`（`bear-scoop` 查重建议加 `--include-no-abstract` 避免遗漏无摘要 DOI 论文）
+- **近两年抢发 / 预印本专线（`-r`）**：加 `--recent-years 2 --sort date`（`auto` 模式下会自动融合 `biorxiv,medrxiv,arxiv`；也可单独指定 `--backend open --sources biorxiv,medrxiv,arxiv --recent-years 2 --sort date`；`bear-scoop` 建议加 `--include-no-abstract`）
 
 ---
 

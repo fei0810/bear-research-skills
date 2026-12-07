@@ -25,7 +25,7 @@ metadata:
 
 ### 1. 三阶英文检索规划
 先执行 `bear_search.py --check`，将三阶检索合并写入 `./<slug>/.raw/queries.json` 一次调度执行：
-1. **查重阶（`phase: "scoop"`）**：6 角度英文查重（重点捕捉直接撞车与近两年抢发，可开 `recent_years: 2`）。
+1. **查重阶（`phase: "scoop"`）**：6 角度英文查重（重点捕捉直接撞车与近两年抢发；携带 `recent_years: 2` 时自动结合 `biorxiv`、`medrxiv`、`arxiv` 预印本扫库）。
 2. **支撑阶（`phase: "support"`）**：针对构想最依赖的 1–2 个隐含核心假设找正面文献基石。
 3. **反证阶（`phase: "counter"`）**：覆盖失败边界、混淆因子与替代解释（至少保留强威胁与边界失效风险）。
 

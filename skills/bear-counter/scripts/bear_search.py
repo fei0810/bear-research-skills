@@ -3,12 +3,14 @@
 
 Tier 1 (Primary): bohr-cli
 Tier 2 (Legacy Compatibility): legacy sci CLI (~/.scimaster/config.json)
-Tier 3 (Fallback): 6 open / free-quota academic engines:
+Tier 3 (Fallback & Preprint Extension): 8 open / free-quota academic engines:
   - PubMed (NCBI E-utilities; optional NCBI_API_KEY + CROSSREF_MAILTO/USER_EMAIL)
   - Europe PMC (free & keyless)
   - OpenAlex (keyless $0.10/day/IP or free OPENALEX_API_KEY $1/day & 30 req/s)
   - Crossref (free & keyless; optional CROSSREF_MAILTO/USER_EMAIL for 50 req/s Polite Pool)
   - arXiv (free & keyless, 1 req / 3s polite pacing)
+  - bioRxiv (free & keyless life-sciences preprints: CSHL DOI + Europe PMC PPR + OpenAlex failover)
+  - medRxiv (free & keyless clinical/medical preprints: CSHL DOI + Europe PMC PPR + OpenAlex failover)
   - Semantic Scholar / S2 (optional S2_API_KEY for 1 req/s dedicated quota)
 
 Credentials are loaded without overriding exported shell env vars from:
@@ -46,7 +48,7 @@ from typing import Any
 
 
 BEAR_VERSION = "1.1.0"
-ALL_OPEN_SOURCES = ["pubmed", "europepmc", "openalex", "crossref", "arxiv", "s2"]
+ALL_OPEN_SOURCES = ["pubmed", "europepmc", "openalex", "crossref", "arxiv", "biorxiv", "medrxiv", "s2"]
 DEFAULT_OPEN_SOURCES = list(ALL_OPEN_SOURCES)
 VALID_MODES = ("ultra_low", "low", "mid", "high")
 CACHE_TTL_SECONDS = 300
@@ -403,6 +405,16 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
             "configured": True,
             "tier": "free_keyless",
             "rate_limit": "Free keyless Atom API (1 req / 3s)",
+        },
+        "biorxiv": {
+            "configured": True,
+            "tier": "free_keyless",
+            "rate_limit": "Free keyless life-sciences preprints (Europe PMC PPR + CSHL DOI + OpenAlex failover)",
+        },
+        "medrxiv": {
+            "configured": True,
+            "tier": "free_keyless",
+            "rate_limit": "Free keyless clinical/medical preprints (Europe PMC PPR + CSHL DOI + OpenAlex failover)",
         },
     }
 
@@ -1121,26 +1133,13 @@ def search_pubmed(query: str, limit: int = 15, sort: str = "relevance", recent_y
     return items
 
 
-def search_europepmc(query: str, limit: int = 15, sort: str = "relevance", recent_years: int | None = None) -> list[dict[str, Any]]:
-    q = query
-    if recent_years and recent_years > 0:
-        start_d = _rolling_cutoff_date(recent_years)
-        end_d = dt.date.today()
-        q = f"({query}) AND FIRST_PDATE:[{start_d.isoformat()} TO {end_d.isoformat()}]"
-
-    sort_map = {"citations": "CITED desc", "date": "P_PDATE_D desc"}
-    params: dict[str, Any] = {
-        "query": q,
-        "format": "json",
-        "pageSize": max(1, min(50, limit)),
-        "resultType": "core",
-    }
-    if sort in sort_map:
-        params["sort"] = sort_map[sort]
-
-    raw = _http_get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params, min_interval=0.15)
-    data = json.loads(raw.decode("utf-8"))
-    rows = (data.get("resultList") or {}).get("result") or []
+def _normalize_europepmc_rows(
+    rows: list[Any],
+    force_source: str = "",
+    force_venue: str = "",
+    force_preprint: bool | None = None,
+) -> list[dict[str, Any]]:
+    cur_year = dt.date.today().year
     items: list[dict[str, Any]] = []
     for row in rows:
         if not isinstance(row, dict):
@@ -1153,7 +1152,6 @@ def search_europepmc(query: str, limit: int = 15, sort: str = "relevance", recen
         pmcid = _clean_text(row.get("pmcid")).upper()
         src_code = _clean_text(row.get("source")).upper()
 
-        # Prefer structured authorList for unambiguous BibTeX "Last, First" formatting
         author_list = ((row.get("authorList") or {}).get("author") or [])
         structured_authors: list[str] = []
         for au in author_list:
@@ -1188,7 +1186,8 @@ def search_europepmc(query: str, limit: int = 15, sort: str = "relevance", recen
 
         journal_info = row.get("journalInfo") or {}
         journal_obj = journal_info.get("journal") or {}
-        venue = _clean_text(journal_obj.get("title") or row.get("journalTitle") or row.get("bookTitle"))
+        publisher = _clean_text((row.get("bookOrReportDetails") or {}).get("publisher"))
+        venue = force_venue or _clean_text(journal_obj.get("title") or row.get("journalTitle") or row.get("bookTitle") or publisher)
         abstract = _strip_markup(row.get("abstractText") or "")
         ext_id = _clean_text(row.get("id"))
         url = f"https://doi.org/{doi}" if doi else (
@@ -1198,27 +1197,53 @@ def search_europepmc(query: str, limit: int = 15, sort: str = "relevance", recen
                 )
             )
         )
+        pub_yr = _extract_year(row.get("pubYear"))
+        first_yr = _extract_year(row.get("firstPublicationDate"))
+        year = first_yr if (not pub_yr or (int(pub_yr) > cur_year and first_yr)) else pub_yr
         raw_cites = row.get("citedByCount")
         items.append({
             "title": title,
             "authors": authors,
-            "year": _extract_year(row.get("pubYear") or row.get("firstPublicationDate")),
+            "year": year,
             "venue": venue,
             "doi": doi,
             "pmid": pmid,
             "pmcid": pmcid,
             "arxiv_id": "",
-            "primary_class": "",
-            "is_preprint": src_code == "PPR",
+            "primary_class": _clean_text(row.get("pubType")),
+            "is_preprint": force_preprint if force_preprint is not None else (src_code == "PPR"),
             "url": url,
             "abstract": abstract,
             "abstract_truncated": False,
             "tldr": "",
             "citations": int(raw_cites) if raw_cites is not None else None,
-            "source": "europepmc",
+            "source": force_source or "europepmc",
             "bib": "",
         })
     return items
+
+
+def search_europepmc(query: str, limit: int = 15, sort: str = "relevance", recent_years: int | None = None) -> list[dict[str, Any]]:
+    q = query
+    if recent_years and recent_years > 0:
+        start_d = _rolling_cutoff_date(recent_years)
+        end_d = dt.date.today()
+        q = f"({query}) AND FIRST_PDATE:[{start_d.isoformat()} TO {end_d.isoformat()}]"
+
+    sort_map = {"citations": "CITED desc", "date": "FIRST_PDATE_D desc"}
+    params: dict[str, Any] = {
+        "query": q,
+        "format": "json",
+        "pageSize": max(1, min(50, limit)),
+        "resultType": "core",
+    }
+    if sort in sort_map:
+        params["sort"] = sort_map[sort]
+
+    raw = _http_get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params, min_interval=0.15)
+    data = json.loads(raw.decode("utf-8"))
+    rows = (data.get("resultList") or {}).get("result") or []
+    return _normalize_europepmc_rows(rows)
 
 
 def _reconstruct_openalex_abstract(inv_idx: Any) -> tuple[str, bool]:
@@ -1240,11 +1265,24 @@ def _reconstruct_openalex_abstract(inv_idx: Any) -> tuple[str, bool]:
     return _clean_text(" ".join(words[i] for i in sorted(words))), truncated
 
 
-def search_openalex(query: str, limit: int = 15, sort: str = "relevance", recent_years: int | None = None) -> list[dict[str, Any]]:
+def search_openalex(
+    query: str,
+    limit: int = 15,
+    sort: str = "relevance",
+    recent_years: int | None = None,
+    extra_filter: str = "",
+    force_source: str = "",
+    force_venue: str = "",
+    force_preprint: bool | None = None,
+) -> list[dict[str, Any]]:
     filter_parts = ["is_retracted:false", "type:!paratext"]
+    if extra_filter:
+        filter_parts.append(extra_filter)
     if recent_years and recent_years > 0:
         start_d = _rolling_cutoff_date(recent_years)
+        end_d = dt.date.today()
         filter_parts.append(f"from_publication_date:{start_d.isoformat()}")
+        filter_parts.append(f"to_publication_date:{end_d.isoformat()}")
 
     params: dict[str, Any] = {
         "search": query,
@@ -1290,7 +1328,7 @@ def search_openalex(query: str, limit: int = 15, sort: str = "relevance", recent
             if isinstance(a, dict)
         ]
         authors = " and ".join(a for a in authors_list if a)
-        venue = _clean_text((((row.get("primary_location") or {}).get("source")) or {}).get("display_name"))
+        venue = force_venue or _clean_text((((row.get("primary_location") or {}).get("source")) or {}).get("display_name"))
         abstract, idx_trunc = _reconstruct_openalex_abstract(row.get("abstract_inverted_index"))
         oa_id = _clean_text(row.get("id"))
         url = f"https://doi.org/{doi}" if doi else oa_id
@@ -1305,13 +1343,13 @@ def search_openalex(query: str, limit: int = 15, sort: str = "relevance", recent
             "pmcid": pmcid,
             "arxiv_id": "",
             "primary_class": "",
-            "is_preprint": _clean_text(row.get("type")).lower() == "preprint",
+            "is_preprint": force_preprint if force_preprint is not None else (_clean_text(row.get("type")).lower() == "preprint"),
             "url": url,
             "abstract": abstract,
             "abstract_truncated": idx_trunc,
             "tldr": "",
             "citations": int(raw_cites) if raw_cites is not None else None,
-            "source": "openalex",
+            "source": force_source or "openalex",
             "bib": "",
         })
     return items
@@ -1329,7 +1367,9 @@ def search_crossref(
         filter_parts.append("has-abstract:true")
     if recent_years and recent_years > 0:
         start_d = _rolling_cutoff_date(recent_years)
+        end_d = dt.date.today()
         filter_parts.append(f"from-pub-date:{start_d.isoformat()}")
+        filter_parts.append(f"until-pub-date:{end_d.isoformat()}")
 
     params: dict[str, Any] = {
         "query.bibliographic": query,
@@ -1614,6 +1654,118 @@ def search_arxiv(query: str, limit: int = 15, sort: str = "relevance", recent_ye
     return items
 
 
+def _search_cshl_preprint(
+    query: str,
+    server_name: str,
+    source_tag: str,
+    oa_source_id: str,
+    limit: int = 15,
+    sort: str = "relevance",
+    recent_years: int | None = None,
+) -> list[dict[str, Any]]:
+    """Fast 3-layer search for bioRxiv/medRxiv: direct CSHL DOI -> Europe PMC PPR -> OpenAlex source failover."""
+    doi_m = re.search(r"\b(10\.(?:1101|64898)/[^\s\"'<>]+)", query.strip())
+    if doi_m:
+        doi = _normalize_doi(doi_m.group(1))
+        try:
+            raw_doi = _http_get(
+                f"https://api.biorxiv.org/details/{source_tag}/{urllib.parse.quote(doi, safe='/')}/na/json",
+                {},
+                min_interval=0.3,
+                timeout=10,
+                max_retries=0,
+            )
+            coll = json.loads(raw_doi.decode("utf-8")).get("collection") or []
+            if coll:
+                row = coll[-1]
+                pub_doi = _normalize_doi(row.get("published"))
+                authors = " and ".join(
+                    _clean_text(a) for a in str(row.get("authors") or "").split(";") if _clean_text(a)
+                )
+                return [{
+                    "title": _strip_markup(row.get("title") or ""),
+                    "authors": authors,
+                    "year": _extract_year(row.get("date")),
+                    "venue": server_name,
+                    "doi": doi,
+                    "pmid": "",
+                    "pmcid": "",
+                    "arxiv_id": "",
+                    "primary_class": _clean_text(row.get("category")),
+                    "is_preprint": True,
+                    "url": f"https://doi.org/{doi}",
+                    "abstract": _strip_markup(row.get("abstract") or ""),
+                    "abstract_truncated": False,
+                    "tldr": f"Published version DOI: {pub_doi}" if (pub_doi and pub_doi != "na") else "",
+                    "citations": None,
+                    "source": source_tag,
+                    "bib": "",
+                }]
+        except Exception:  # noqa: BLE001
+            pass
+
+    ppr_q = f'(SRC:PPR) AND (PUBLISHER:"{server_name}") AND ({query})'
+    if recent_years and recent_years > 0:
+        start_d = _rolling_cutoff_date(recent_years)
+        end_d = dt.date.today()
+        ppr_q = f"{ppr_q} AND FIRST_PDATE:[{start_d.isoformat()} TO {end_d.isoformat()}]"
+
+    sort_map = {"citations": "CITED desc", "date": "FIRST_PDATE_D desc"}
+    params: dict[str, Any] = {
+        "query": ppr_q,
+        "format": "json",
+        "pageSize": max(1, min(50, limit)),
+        "resultType": "core",
+    }
+    if sort in sort_map:
+        params["sort"] = sort_map[sort]
+
+    try:
+        raw = _http_get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params, min_interval=0.15)
+        data = json.loads(raw.decode("utf-8"))
+        rows = (data.get("resultList") or {}).get("result") or []
+        items = _normalize_europepmc_rows(rows, force_source=source_tag, force_venue=server_name, force_preprint=True)
+        if items:
+            return items
+    except HttpFetchError:
+        pass
+
+    return search_openalex(
+        query,
+        limit=limit,
+        sort=sort,
+        recent_years=recent_years,
+        extra_filter=f"primary_location.source.id:{oa_source_id}",
+        force_source=source_tag,
+        force_venue=server_name,
+        force_preprint=True,
+    )
+
+
+def search_biorxiv(query: str, limit: int = 15, sort: str = "relevance", recent_years: int | None = None) -> list[dict[str, Any]]:
+    return _search_cshl_preprint(
+        query=query,
+        server_name="bioRxiv",
+        source_tag="biorxiv",
+        oa_source_id="S4306402567",
+        limit=limit,
+        sort=sort,
+        recent_years=recent_years,
+    )
+
+
+def search_medrxiv(query: str, limit: int = 15, sort: str = "relevance", recent_years: int | None = None) -> list[dict[str, Any]]:
+    return _search_cshl_preprint(
+        query=query,
+        server_name="medRxiv",
+        source_tag="medrxiv",
+        oa_source_id="S3005729997",
+        limit=limit,
+        sort=sort,
+        recent_years=recent_years,
+    )
+
+
 def _has_strong_id_conflict(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """Prevent merging distinct papers with colliding titles but different DOIs/PMIDs/arXiv IDs."""
     for field, norm_fn in (("doi", _normalize_doi), ("pmid", _clean_text), ("arxiv_id", lambda x: _clean_text(x).lower())):
@@ -1668,6 +1820,8 @@ def _deduplicate_items(
                 existing["citations"] = int(c_new)
             if item.get("source") and item["source"] not in existing["source"].split("+"):
                 existing["source"] = f"{existing['source']}+{item['source']}"
+            if "is_preprint" in item:
+                existing["is_preprint"] = bool(existing.get("is_preprint") and item.get("is_preprint"))
             # Backfill strong-ID indexes on merge
             if doi and doi not in seen_doi:
                 seen_doi[doi] = match_idx
@@ -1752,6 +1906,8 @@ def run_open_sources(
             include_no_abstract=include_no_abstract,
         ),
         "arxiv": lambda: search_arxiv(query, limit=per_source_limit, sort=sort, recent_years=recent_years),
+        "biorxiv": lambda: search_biorxiv(query, limit=per_source_limit, sort=sort, recent_years=recent_years),
+        "medrxiv": lambda: search_medrxiv(query, limit=per_source_limit, sort=sort, recent_years=recent_years),
         "s2": lambda: search_s2(query, limit=per_source_limit, sort=sort, recent_years=recent_years),
     }
     raw_results: dict[str, list[dict[str, Any]]] = {}
@@ -1902,7 +2058,33 @@ def _execute_single_query(
                 "sci_legacy": sci_probe,
             }, 2
 
-    # Tier 3: 6 open engines
+    # When backend=auto uses primary CLI with --recent-years (e.g. bear-scoop -r), sweep preprints across bioRxiv/medRxiv/arXiv
+    if backend == "auto" and backend_used in ("bohr", "sci_legacy") and recent_years and recent_years > 0:
+        try:
+            ppr_srcs = ["biorxiv", "medrxiv", "arxiv"]
+            ppr_items, ppr_meta = run_open_sources(
+                query,
+                sources=ppr_srcs,
+                limit=min(10, limit),
+                sort=sort,
+                recent_years=recent_years,
+                abstract_chars=abstract_chars,
+                include_no_abstract=True,
+            )
+            if ppr_items:
+                items = _deduplicate_items(items + ppr_items, limit=limit, abstract_chars=abstract_chars, sort=sort)
+                active_ppr = [s for s in ppr_srcs if ppr_meta.get("per_source_counts", {}).get(s, 0) > 0]
+                if active_ppr:
+                    backend_used = f"{backend_used}+preprints({','.join(active_ppr)})"
+            if ppr_meta:
+                if ppr_meta.get("source_errors"):
+                    ppr_meta["optional_notes"] = ppr_meta.pop("source_errors")
+                    ppr_meta["source_errors"] = {}
+                open_meta = ppr_meta
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"preprint_sweep_skipped: {_redact_secrets(str(exc))}")
+
+    # Tier 3: 8 open engines
     if not backend_used:
         if _has_cjk(query):
             warnings.append("cjk_query_on_open_engines: query contains CJK characters; translate to 3-6 English academic keywords for higher recall.")
@@ -2037,12 +2219,12 @@ def main() -> int:
         "--backend",
         default="auto",
         choices=["auto", "bohr", "sci", "open", *ALL_OPEN_SOURCES],
-        help="Retrieval backend (default: auto = bohr-cli -> legacy sci -> 6 open engines).",
+        help="Retrieval backend (default: auto = bohr-cli -> legacy sci -> 8 open engines).",
     )
     parser.add_argument(
         "--sources",
         default="",
-        help="Comma-separated open engines (default: pubmed,europepmc,openalex,crossref,arxiv,s2).",
+        help="Comma-separated open engines (default: pubmed,europepmc,openalex,crossref,arxiv,biorxiv,medrxiv,s2).",
     )
     parser.add_argument("--mode", default="low", choices=list(VALID_MODES), help="bohr search-paper mode (default: low).")
     parser.add_argument("--limit", type=int, default=20, help="Max results per query (1-50, default: 20).")
