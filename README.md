@@ -137,6 +137,28 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 | **`bear-onboard`** | 概念版图 ＋ 演进脉络 | 跨方向冷启动调研，自动提取共现枢纽概念（Hubs）与新手精读路线 |
 | **`bear-propose`** | 查重 → 前提支撑 → 反证压力测试 | 形成开题计划前评估想法可行性、安全切入角与定位微调策略 |
 
+---
+
+## 跨学科实测样板库（免安装直接预览）
+
+无需安装任何技能包或配置检索密钥，即可直接查看全部 9 个技能在不同学科上的真实检索结果、图表排版与文献溯源。  
+所有样板报告均独立托管在 **`gh-pages` 孤立分支**（与 `main` 代码完全隔离）：使用 `npx skills add` 或 Claude Code 插件安装时 **不会下载任何样板报告、0 字节额外体积增量**。
+
+- **在线官网（互动筛选＋页内报告对比）**：<https://fei0810.github.io/bear-research-skills/>
+- **GitHub 直看 Markdown**：点击下表 `report.md` 即可在 GitHub 页面直接阅读全文；点击 `report.html` 可直接在官网预览交互图表，点击 `.bib` 可下载标准 BibTeX。
+
+| 技能 | 学科领域 | 实测研究课题 | 文献规模 | 免安装直看 | 交互报告 | 引文 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`bear-support`** | 临床肿瘤学 | ctDNA MRD 指导 II/III 期结直肠癌辅助化疗升降级 | 11 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-support/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-support/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-support/references.bib) |
+| **`bear-counter`** | 临床神经病学 | 抗 Aβ 单抗清除斑块阻止早期阿尔茨海默病认知衰退反证压测 | 11 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-counter/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-counter/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-counter/references.bib) |
+| **`bear-scoop`** | 固态电池材料 | 原位聚合氟代凝胶抑制硫化物全固态电池枝晶穿透（`-r` 近 2 年） | 11 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-scoop/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-scoop/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-scoop/references.bib) |
+| **`bear-map`** | 生命与空间组学 | 空间转录组测序成像流派、单细胞解卷积与微环境互作版图 | 11 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-map/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-map/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-map/references.bib) |
+| **`bear-trace`** | 结构与计算生物 | 从共进化接触预测到 AlphaFold2/3 与扩散从头蛋白设计演进 | 11 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-trace/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-trace/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-trace/references.bib) |
+| **`bear-paper-evolve`** | AI 系统＋生信交叉 | Exact Flow（NeurIPS 2026）/ StreamingLLM（ICLR 2024）/ scGPT（bioRxiv→Nat Methods） | 3 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-paper-evolve/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-paper-evolve/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-paper-evolve/references.bib) |
+| **`bear-review`** | 内分泌与代谢医学 | GLP-1 受体激动剂减重伴随瘦体重流失：生理调节还是肌少症隐患？ | 12 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-review/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-review/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-review/references.bib) |
+| **`bear-onboard`** | 化学与电催化 | 铜基催化剂电催化 CO2RR 高选择性制备多碳产物（C2+）冷启动 | 12 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-onboard/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-onboard/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-onboard/references.bib) |
+| **`bear-propose`** | 生物医学工程 | 智能手表多波长 PPG 心率变异性融合稀疏校准的夜间低血糖预警 | 12 篇 | [report.md](https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-propose/report.md) | [report.html](https://fei0810.github.io/bear-research-skills/cases/bear-propose/report.html) | [.bib](https://fei0810.github.io/bear-research-skills/cases/bear-propose/references.bib) |
+
 ### 每次运行的统一产出目录
 
 所有技能在当前研究目录下按主题生成 `./<ascii-slug>/`，结构完全一致：

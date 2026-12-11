@@ -370,19 +370,41 @@ def _inline_md_to_html(text: str, valid_eids: set[str]) -> str:
     return s
 
 
+def _split_authors(authors: str) -> list[str]:
+    s = _clean(authors)
+    if not s:
+        return []
+    if ";" in s or re.search(r"\s+and\s+", s, flags=re.I):
+        return [p.strip() for p in re.split(r"\s*;\s*|\s+and\s+", s, flags=re.I) if p.strip()]
+    if "," in s:
+        comma_parts = [p.strip() for p in s.split(",") if p.strip()]
+        if len(comma_parts) == 2 and len(comma_parts[0].split()) == 1 and len(comma_parts[1].split()) <= 2:
+            return [s]
+        return comma_parts
+    return [s]
+
+
+def _extract_surname(author_token: str) -> str:
+    t = _clean(author_token)
+    if not t:
+        return "Unknown"
+    if "," in t:
+        return t.split(",", 1)[0].strip() or "Unknown"
+    toks = t.split()
+    return toks[-1].rstrip(",") if toks else t
+
+
 def _short_authors(authors: str) -> str:
-    parts = [p.strip() for p in re.split(r"[;,]", _clean(authors)) if p.strip()]
+    parts = _split_authors(authors)
     if not parts:
         return "Unknown"
-    first = parts[0]
-    surname = first.split()[0] if "," in first else (first.split()[-1] if first.split() else first)
-    surname = surname.rstrip(",")
+    surname = _extract_surname(parts[0])
     if len(parts) == 1:
         return surname
     if len(parts) == 2:
-        second = parts[1]
-        s2 = second.split()[0].rstrip(",") if "," in second else second.split()[-1]
-        return f"{surname} & {s2}"
+        if parts[1].lower() in ("et al.", "et al", "others"):
+            return f"{surname} et al."
+        return f"{surname} & {_extract_surname(parts[1])}"
     return f"{surname} et al."
 
 
@@ -443,7 +465,8 @@ def _build_bib_entry(raw_item: dict[str, Any], key: str) -> str:
     if title:
         lines.append(f"  title = {{{_escape_bib(title)}}},")
     if authors:
-        lines.append(f"  author = {{{_escape_bib(authors.replace('; ', ' and ').replace(', ', ' and '))}}},")
+        a_parts = _split_authors(authors)
+        lines.append(f"  author = {{{_escape_bib(' and '.join(a_parts) if a_parts else authors)}}},")
     if year:
         lines.append(f"  year = {{{_escape_bib(year)}}},")
     if entry_type == "inproceedings" and venue:
@@ -466,9 +489,9 @@ def _build_bib_entry(raw_item: dict[str, Any], key: str) -> str:
 
 
 def _unique_bib_key(raw_item: dict[str, Any], used_keys: set[str], idx: int) -> str:
-    authors = _clean(raw_item.get("authors"))
-    first = re.split(r"[;,]", authors)[0].strip() if authors else "ref"
-    surname = re.sub(r"[^a-z0-9]", "", (first.split()[0] if "," in first else (first.split()[-1] if first else "ref")).lower()) or f"ref{idx}"
+    parts = _split_authors(_clean(raw_item.get("authors")))
+    raw_surname = _extract_surname(parts[0]) if parts else "ref"
+    surname = re.sub(r"[^a-z0-9]", "", raw_surname.lower()) or f"ref{idx}"
     year = re.sub(r"[^0-9]", "", _clean(raw_item.get("year")))[:4] or "0000"
     stop = {"a", "an", "the", "of", "for", "and", "in", "on", "to", "with", "via", "by", "from"}
     words = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in _clean(raw_item.get("title")).split()]
