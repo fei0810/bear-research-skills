@@ -3,43 +3,239 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""Deterministic report & SVG/HTML visualization renderer for bear-research-skills.
+"""
+Deterministic, single-source-of-truth HTML/Markdown/BibTeX renderer for bear-research-skills.
 
-Reads a structured report_spec.json produced by the agent plus raw search JSON
-files from --raw-dir, binds bibliographic metadata strictly to real search
-records (preventing transcription drift or hallucinated citations), and writes:
-  - report.md
-  - report.html (single-file offline, WCAG AA+ light/dark, A4 print-complete)
-  - references.bib (globally deduplicated & LaTeX-escaped)
-and prints a concise TUI summary to stdout.
+Architecture (Bear Editorial System v2):
+- Pure Python 3.9+ stdlib, offline zero-CDN HTML/CSS/SVG/JS output.
+- Two orthogonal visual channels:
+    1. Hue = 5 semantic evidence roles (--obs cobalt, --tes emerald double-rule,
+       --conj amber dashed, --lac slate 45deg hatch, --con crimson) + paper/ink neutrals.
+    2. Skill identity = 24x24 linear SVG sigil + 3px low-chroma masthead accent stripe.
+- Single-source TOKENS dict -> Light / Dark / Auto / Print CSS + WCAG contrast check.
+- Shared <details class="folio"> evidence/evolve dossier component across all 9 skills.
+- Linear visualizations in HTML CSS Grid / percentage tracks (1280px & 390px overflow-free);
+  polar radar and concept constellation in bounded SVG with _SvgLayout AABB collision guard.
 """
 
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import datetime as dt
+import hashlib
 import html
+import io
 import json
 import math
+from pathlib import Path
 import re
 import sys
-import unicodedata
-from collections import defaultdict
-from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 
-BEAR_VERSION = "1.1.0"
+BEAR_VERSION = "1.2.0"
 
-SKILL_THEMES = {
-    "bear-support": {"name": "bear-support", "label": "找支持文献", "fill": "#16a34a", "ink_light": "#15803d", "ink_dark": "#4ade80"},
-    "bear-counter": {"name": "bear-counter", "label": "找反对文献", "fill": "#dc2626", "ink_light": "#b91c1c", "ink_dark": "#f87171"},
-    "bear-scoop": {"name": "bear-scoop", "label": "选题撞车检测", "fill": "#2563eb", "ink_light": "#1d4ed8", "ink_dark": "#60a5fa"},
-    "bear-map": {"name": "bear-map", "label": "概念知识地图", "fill": "#0891b2", "ink_light": "#0e7490", "ink_dark": "#22d3ee"},
-    "bear-trace": {"name": "bear-trace", "label": "文献溯源", "fill": "#d97706", "ink_light": "#b45309", "ink_dark": "#fbbf24"},
-    "bear-review": {"name": "bear-review", "label": "论点攻防评估", "fill": "#7c3aed", "ink_light": "#6d28d9", "ink_dark": "#a78bfa"},
-    "bear-onboard": {"name": "bear-onboard", "label": "领域快速入门", "fill": "#0284c7", "ink_light": "#0369a1", "ink_dark": "#38bdf8"},
-    "bear-propose": {"name": "bear-propose", "label": "研究立项前评估", "fill": "#0d9488", "ink_light": "#0f766e", "ink_dark": "#2dd4bf"},
+# ---------------------------------------------------------------------------
+# 1. Design Tokens, Skill Registry, SVG Sigils & WCAG Contrast Verification
+# ---------------------------------------------------------------------------
+
+TOKENS: dict[str, dict[str, str]] = {
+    "light": {
+        "canvas": "#f8f9fb",
+        "paper": "#ffffff",
+        "surface": "#f7f8fa",
+        "rule": "#e5e7eb",
+        "rule-2": "#d1d5db",
+        "ink": "#111827",
+        "ink-2": "#4b5563",
+        "ink-3": "#646d7a",
+        "obs": "#1f4fd1",
+        "tes": "#0b7a50",
+        "conj": "#945400",
+        "lac": "#525c6a",
+        "con": "#b3261e",
+    },
+    "dark": {
+        "canvas": "#0d1016",
+        "paper": "#131720",
+        "surface": "#191e29",
+        "rule": "#272e3b",
+        "rule-2": "#384152",
+        "ink": "#eceff4",
+        "ink-2": "#a9b2c0",
+        "ink-3": "#8c96a6",
+        "obs": "#8aabff",
+        "tes": "#5fd3a2",
+        "conj": "#f0b45a",
+        "lac": "#a6b0bf",
+        "con": "#ff8f84",
+    },
+}
+
+# Preserve existing SKILL_THEMES public keys + add unified tint_light/tint_dark/sigil/sections.
+SKILL_THEMES: dict[str, dict[str, Any]] = {
+    "bear-support": {
+        "name": "证据阶梯报告",
+        "label": "SUPPORT EVIDENCE LADDER",
+        "fill": "#eaf4f0",
+        "ink_light": "#1f4fd1",
+        "ink_dark": "#8aabff",
+        "tint_light": "#5f7a68",
+        "tint_dark": "#93b39e",
+        "folio_title": "支持文献深度精读",
+        "sigil": (
+            '<path d="M5 18h6M5 12h10M5 6h14M17 14v5M14.5 16.5L17 19l2.5-2.5"/>'
+        ),
+    },
+    "bear-counter": {
+        "name": "反证五维对抗报告",
+        "label": "COUNTER THREAT MATRIX",
+        "fill": "#fbefec",
+        "ink_light": "#b3261e",
+        "ink_dark": "#ff8f84",
+        "tint_light": "#8a5f5c",
+        "tint_dark": "#c29690",
+        "folio_title": "反对文献深度精读",
+        "sigil": (
+            '<path d="M12 3.5l7.5 3.2v5.6c0 4.5-3.1 7.9-7.5 9.2-4.4-1.3-7.5-4.7-7.5-9.2V6.7z"/>'
+            '<path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/>'
+        ),
+    },
+    "bear-scoop": {
+        "name": "极坐标查重与重叠度雷达",
+        "label": "SCOOP NOVELTY RADAR",
+        "fill": "#edf3f9",
+        "ink_light": "#1f4fd1",
+        "ink_dark": "#8aabff",
+        "tint_light": "#5d6f8f",
+        "tint_dark": "#9aaacb",
+        "folio_title": "分层撞车候选深度精读",
+        "sigil": (
+            '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>'
+            '<path d="M12 12l5.8-5.8"/>'
+        ),
+    },
+    "bear-map": {
+        "name": "概念邻域知识星图",
+        "label": "CONCEPT NEIGHBOR CONSTELLATION",
+        "fill": "#ecf4f4",
+        "ink_light": "#1f4fd1",
+        "ink_dark": "#8aabff",
+        "tint_light": "#557b7e",
+        "tint_dark": "#8fb5b8",
+        "folio_title": "邻域支撑文献深度精读",
+        "sigil": (
+            '<circle cx="12" cy="12" r="2.8"/>'
+            '<circle cx="5.5" cy="6.5" r="1.8"/><circle cx="18.5" cy="6.5" r="1.8"/>'
+            '<circle cx="6.5" cy="18" r="1.8"/><circle cx="18" cy="18" r="1.8"/>'
+            '<path d="M9.8 10.3L6.9 7.8M14.2 10.3l2.9-2.5M10.1 14L7.7 16.5M14.1 13.8l2.5 2.8"/>'
+        ),
+    },
+    "bear-trace": {
+        "name": "演进脉络时间脊线",
+        "label": "EVOLUTIONARY LINEAGE SPINE",
+        "fill": "#faf2ea",
+        "ink_light": "#1f4fd1",
+        "ink_dark": "#8aabff",
+        "tint_light": "#82704f",
+        "tint_dark": "#c0ad8a",
+        "folio_title": "历史脉络关键文献精读",
+        "sigil": (
+            '<path d="M6.5 4.5v15"/><circle cx="6.5" cy="6.5" r="2"/>'
+            '<circle cx="6.5" cy="12" r="2"/><circle cx="6.5" cy="17.5" r="2"/>'
+            '<path d="M10.5 6.5h7M10.5 12h8.5M10.5 17.5h5.5"/>'
+        ),
+    },
+    "bear-review": {
+        "name": "正反双侧天平仲裁",
+        "label": "BILATERAL EVIDENCE AUDIT",
+        "fill": "#f4f1f8",
+        "ink_light": "#1f4fd1",
+        "ink_dark": "#8aabff",
+        "tint_light": "#6f6488",
+        "tint_dark": "#aaa0c4",
+        "folio_title": "全量证据卡片深度精读",
+        "sigil": (
+            '<path d="M12 4.5v15M6.5 19.5h11M5 7.5h14"/>'
+            '<path d="M5 7.5l-2.2 5.2h4.4zM19 7.5l-2.2 5.2h4.4z"/>'
+        ),
+    },
+    "bear-onboard": {
+        "name": "跨界冷启动双维全景导航",
+        "label": "DUAL-AXIS DOMAIN ONBOARDING",
+        "fill": "#eef3f8",
+        "ink_light": "#1f4fd1",
+        "ink_dark": "#8aabff",
+        "tint_light": "#58758f",
+        "tint_dark": "#93afc9",
+        "folio_title": "核心文献卡片精读",
+        "sigil": (
+            '<circle cx="12" cy="12" r="8.5"/>'
+            '<polygon points="15.2,8.8 10.6,10.6 8.8,15.2 13.4,13.4"/>'
+        ),
+    },
+    "bear-propose": {
+        "name": "三阶段开题可行性压力评审",
+        "label": "THREE-STAGE PROPOSAL STRESS TEST",
+        "fill": "#f2f5ea",
+        "ink_light": "#0b7a50",
+        "ink_dark": "#5fd3a2",
+        "tint_light": "#6f7650",
+        "tint_dark": "#a9b088",
+        "folio_title": "全量验证文献深度精读",
+        "sigil": (
+            '<path d="M4.5 6.5h4.5v4.5H4.5zM9.8 11.5h4.5V16H9.8zM15 6.5h4.5v4.5H15z"/>'
+            '<path d="M6.8 11v2.8h3M14.3 13.8h3V11"/>'
+        ),
+    },
+    "bear-paper-evolve": {
+        "name": "预印本到正式发表演化审计",
+        "label": "PREPRINT-TO-PUBLICATION AUDIT",
+        "fill": "#f7f3eb",
+        "ink_light": "#1f4fd1",
+        "ink_dark": "#8aabff",
+        "tint_light": "#7d6273",
+        "tint_dark": "#b998ab",
+        "folio_title": "演化文献逐篇档案",
+        "sigil": (
+            '<circle cx="5.5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="18.5" cy="12" r="2.3"/>'
+            '<path d="M7.8 12h1.9M14.3 12h1.9"/>'
+        ),
+    },
+}
+
+EVOLVE_STAGES = [
+    ("published_confirmed", "已正式发表"),
+    ("accepted_signal", "已录用先行"),
+    ("preprint_updated", "预印本迭代"),
+    ("post_acceptance_preprint", "录用后归档"),
+    ("preprint_only", "初版未变"),
+    ("candidate_upgrade", "疑似改名待核"),
+    ("withdrawn_or_retracted", "公开撤稿"),
+]
+
+EVOLVE_STAGE_ALIASES = {
+    "published": "已正式发表",
+    "accepted_in_press": "已录用 / 待刊",
+    "under_review": "评审 / 迭代中",
+}
+
+EVOLVE_REVIEW_AXES = [
+    ("claim_calibration", "主张收敛"),
+    ("added_baselines", "补基线/新引"),
+    ("added_ablations", "补消融/图表"),
+    ("method_rigor", "方法/局限补丁"),
+    ("narrative_pivot", "叙事重构"),
+]
+
+EVOLVE_DIFF_LABELS = {
+    "fulltext_diff": "全文 HTML/TeX/XML 结构化 Diff",
+    "abstract_and_refs_diff": "摘要与参考文献差集 Diff",
+    "abstract_refs": "摘要与参考文献差集 Diff",
+    "metadata_only": "双端仅元数据（无开放全文可比对）",
+    "single_snapshot": "单版本快照（无早期对照）",
 }
 
 COUNTER_AXES = [
@@ -58,13 +254,55 @@ SCOOP_LAYERS = [
 ]
 
 
+def _hex_to_luminance(hex_color: str) -> float:
+    s = hex_color.strip().lstrip("#")
+    if len(s) != 6:
+        return 0.5
+    vals = []
+    for i in (0, 2, 4):
+        c = int(s[i : i + 2], 16) / 255.0
+        vals.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
+
+
+def _contrast_ratio(fg_hex: str, bg_hex: str) -> float:
+    l1 = _hex_to_luminance(fg_hex)
+    l2 = _hex_to_luminance(bg_hex)
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _verify_token_contrasts() -> list[dict[str, str]]:
+    """Verify WCAG AA (>= 4.5:1) for every ink and semantic color on paper & surface."""
+    failures: list[dict[str, str]] = []
+    checked_keys = ("ink", "ink-2", "ink-3", "obs", "tes", "conj", "lac", "con")
+    for mode in ("light", "dark"):
+        pal = TOKENS[mode]
+        for bg_key in ("paper", "surface"):
+            bg = pal[bg_key]
+            for fg_key in checked_keys:
+                fg = pal[fg_key]
+                cr = _contrast_ratio(fg, bg)
+                if cr < 4.5:
+                    failures.append({
+                        "field": f"TOKENS.{mode}.{fg_key}",
+                        "error": f"WCAG AA contrast failure: {mode}.{fg_key} ({fg}) vs {bg_key} ({bg}) = {cr:.2f}:1 (< 4.5:1)",
+                        "fix": "Adjust token luminance in TOKENS dict",
+                    })
+    return failures
+
+
+# ---------------------------------------------------------------------------
+# 2. Text, Normalization, BibTeX & Raw-Record Helpers
+# ---------------------------------------------------------------------------
+
+
 def _configure_stdio() -> None:
-    for name in ("stdout", "stderr"):
-        st = getattr(sys, name, None)
-        if st is not None and hasattr(st, "reconfigure"):
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
             try:
-                st.reconfigure(encoding="utf-8", errors="replace")
-            except Exception:  # noqa: BLE001
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
                 pass
 
 
@@ -79,93 +317,145 @@ def _clean(val: Any) -> str:
 
 
 def _norm_doi(val: Any) -> str:
-    s = _clean(val)
-    if not s:
-        return ""
-    return re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", s, flags=re.IGNORECASE).strip().lower()
-
-
-def _norm_title(val: Any) -> str:
-    return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", _clean(val).lower())
-
-
-def _safe_url(url: str) -> str:
-    u = _clean(url)
-    if u.startswith(("https://", "http://")):
-        return u
-    return ""
-
-
-def _inline_md_to_html(text: str, valid_eids: set[str]) -> str:
-    """Minimal safe Markdown subset (bold, code, [E1] anchor links)."""
-    escaped = _esc(text)
-    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
-    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
-
-    def _eid_link(m: re.Match[str]) -> str:
-        eid = m.group(1)
-        if eid in valid_eids:
-            return f'<a class="eref" href="#{eid}">{eid}</a>'
-        return f"[{eid}]"
-
-    escaped = re.sub(r"\[([A-Za-z][A-Za-z0-9_-]{0,16})\]", _eid_link, escaped)
-    return escaped
-
-
-def _short_authors(authors: str) -> str:
-    s = _clean(authors)
-    if not s:
-        return "Unknown"
-    parts = [p.strip() for p in re.split(r"\s+and\s+", s) if p.strip()]
-    first = parts[0]
-    if "," in first:
-        surname = first.split(",", 1)[0].strip()
-    else:
-        toks = first.split()
-        surname = toks[-1] if toks else first
-    return f"{surname} et al." if len(parts) > 1 else surname
-
-
-def _escape_bib(text: str) -> str:
-    s = _clean(text)
-    for src, dst in (
-        ("\\", "\\textbackslash{}"), ("{", "\\{"), ("}", "\\}"),
-        ("&", "\\&"), ("%", "\\%"), ("$", "\\$"), ("#", "\\#"),
-        ("_", "\\_"), ("~", "\\textasciitilde{}"), ("^", "\\textasciicircum{}"),
-    ):
-        s = s.replace(src, dst)
+    s = _clean(val).lower()
+    for prefix in ("https://doi.org/", "http://doi.org/", "doi:"):
+        if s.startswith(prefix):
+            s = s[len(prefix) :]
     return s
 
 
-def _build_bib_entry(raw_item: dict[str, Any], key: str) -> str:
-    existing = _clean(raw_item.get("bib"))
-    if existing and existing.startswith("@"):
-        return re.sub(r"^(@\w+\{)([^,]+)(,)", rf"\g<1>{key}\3", raw_item["bib"].strip(), count=1)
+def _norm_title(val: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", _clean(val).lower()).strip()
 
-    title = _escape_bib(raw_item.get("title", ""))
-    authors = _escape_bib(raw_item.get("authors", ""))
+
+def _safe_url(url: str) -> str:
+    s = _clean(url)
+    if not s:
+        return ""
+    p = urlparse(s)
+    return s if p.scheme in ("http", "https") else ""
+
+
+def _inline_md_to_html(text: str, valid_eids: set[str]) -> str:
+    if not text:
+        return ""
+    raw = str(text)
+    tokens: list[str] = []
+
+    def _stash(html_frag: str) -> str:
+        idx = len(tokens)
+        tokens.append(html_frag)
+        return f"\x00T{idx}T\x00"
+
+    def _repl_link(m: re.Match[str]) -> str:
+        url = _safe_url(m.group(2))
+        label = _esc(m.group(1))
+        return _stash(f'<a href="{_esc(url)}" target="_blank" rel="noopener">{label}</a>') if url else label
+
+    def _repl_eid(m: re.Match[str]) -> str:
+        eid = m.group(1)
+        return _stash(f'<a class="eref" href="#{eid}">{eid}</a>') if eid in valid_eids else m.group(0)
+
+    def _repl_code(m: re.Match[str]) -> str:
+        return _stash(f"<code>{_esc(m.group(1))}</code>")
+
+    s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _repl_link, raw)
+    s = re.sub(r"`([^`]+)`", _repl_code, s)
+    s = re.sub(r"\[?(E\d+)\]?", _repl_eid, s)
+    s = _esc(s)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"\*(.+?)\*", r"<em>\1</em>", s)
+    for idx, frag in enumerate(tokens):
+        s = s.replace(f"\x00T{idx}T\x00", frag)
+    return s
+
+
+def _short_authors(authors: str) -> str:
+    parts = [p.strip() for p in re.split(r"[;,]", _clean(authors)) if p.strip()]
+    if not parts:
+        return "Unknown"
+    first = parts[0]
+    surname = first.split()[0] if "," in first else (first.split()[-1] if first.split() else first)
+    surname = surname.rstrip(",")
+    if len(parts) == 1:
+        return surname
+    if len(parts) == 2:
+        second = parts[1]
+        s2 = second.split()[0].rstrip(",") if "," in second else second.split()[-1]
+        return f"{surname} & {s2}"
+    return f"{surname} et al."
+
+
+def _escape_bib(text: str) -> str:
+    return (
+        _clean(text)
+        .replace("\\", "\\\\")
+        .replace("{", "\\{")
+        .replace("}", "\\}")
+        .replace("&", "\\&")
+        .replace("%", "\\%")
+    )
+
+
+_PREPRINT_DOI_PREFIXES = (
+    "10.48550/arxiv.",
+    "10.1101/",
+    "10.26434/chemrxiv",
+    "10.21203/rs.",
+    "10.20944/preprints",
+    "10.31219/osf.io",
+    "10.31234/osf.io",
+    "10.2139/ssrn.",
+)
+
+
+def _is_preprint_doi(val: str) -> bool:
+    d = _norm_doi(val)
+    return bool(d) and d.startswith(_PREPRINT_DOI_PREFIXES)
+
+
+def _build_bib_entry(raw_item: dict[str, Any], key: str) -> str:
+    existing = _clean(raw_item.get("bib") or raw_item.get("bibtex"))
+    if existing and existing.startswith("@"):
+        return re.sub(r"^(@\w+\{)[^,]+,", rf"\1{key},", existing, count=1)
+
+    title = _clean(raw_item.get("title"))
+    authors = _clean(raw_item.get("authors"))
     year = _clean(raw_item.get("year"))
-    venue = _escape_bib(raw_item.get("venue", ""))
-    doi = _clean(raw_item.get("doi"))
-    url = _clean(raw_item.get("url"))
+    raw_venue = _clean(raw_item.get("venue"))
+    venue = re.sub(r"\s*\((?:Oral|Spotlight|Poster|Notable|Award)\)\s*$", "", raw_venue, flags=re.IGNORECASE).strip()
+    doi = _norm_doi(raw_item.get("doi"))
+    url = _safe_url(raw_item.get("url"))
     arxiv_id = _clean(raw_item.get("arxiv_id"))
-    is_preprint = bool(raw_item.get("is_preprint")) or (bool(arxiv_id) and not venue)
-    etype = "misc" if (is_preprint or not venue) else "article"
-    lines = [f"@{etype}{{{key},"]
+
+    v_low = venue.lower()
+    is_preprint = bool(raw_item.get("is_preprint")) or not venue or v_low in {"arxiv", "biorxiv", "medrxiv", "chemrxiv", "corr", "preprint"} or v_low.startswith(("arxiv", "biorxiv", "medrxiv"))
+    if is_preprint:
+        entry_type = "misc"
+    elif any(k in v_low for k in ("proceedings", "conference", "neurips", "icml", "iclr", "cvpr", "iccv", "eccv", "acl", "emnlp", "aaai", "ijcai", "kdd", "sigir", "colm", "mlsys", "workshop", "symposium")):
+        entry_type = "inproceedings"
+    else:
+        entry_type = "article"
+
+    doi_for_entry = "" if (entry_type != "misc" and _is_preprint_doi(doi)) else doi
+
+    lines = [f"@{entry_type}{{{key},"]
     if title:
-        lines.append(f"  title = {{{title}}},")
+        lines.append(f"  title = {{{_escape_bib(title)}}},")
     if authors:
-        lines.append(f"  author = {{{authors}}},")
+        lines.append(f"  author = {{{_escape_bib(authors.replace('; ', ' and ').replace(', ', ' and '))}}},")
     if year:
-        lines.append(f"  year = {{{year}}},")
-    if venue and etype == "article":
-        lines.append(f"  journal = {{{venue}}},")
+        lines.append(f"  year = {{{_escape_bib(year)}}},")
+    if entry_type == "inproceedings" and venue:
+        lines.append(f"  booktitle = {{{_escape_bib(venue)}}},")
+    elif entry_type == "article" and venue:
+        lines.append(f"  journal = {{{_escape_bib(venue)}}},")
     elif venue:
-        lines.append(f"  howpublished = {{{venue}}},")
-    if doi:
-        lines.append(f"  doi = {{{doi}}},")
+        lines.append(f"  howpublished = {{{_escape_bib(venue)}}},")
+    if doi_for_entry:
+        lines.append(f"  doi = {{{doi_for_entry}}},")
     if arxiv_id:
-        lines.append(f"  eprint = {{{arxiv_id}}},")
+        lines.append(f"  eprint = {{{_escape_bib(arxiv_id)}}},")
         lines.append("  archivePrefix = {arXiv},")
     if url:
         lines.append(f"  url = {{{url}}},")
@@ -176,70 +466,71 @@ def _build_bib_entry(raw_item: dict[str, Any], key: str) -> str:
 
 
 def _unique_bib_key(raw_item: dict[str, Any], used_keys: set[str], idx: int) -> str:
-    existing = _clean(raw_item.get("bib"))
-    base = ""
-    if existing:
-        m = re.match(r"@\w+\{([^,]+),", existing)
-        if m:
-            base = re.sub(r"[^a-zA-Z0-9_:-]+", "", m.group(1).strip())
-    if not base:
-        authors = _clean(raw_item.get("authors"))
-        first = re.split(r"\s+and\s+", authors, maxsplit=1)[0].strip() if authors else ""
-        surname = first.split(",", 1)[0].strip() if "," in first else (first.split()[-1] if first.split() else "")
-        ascii_s = unicodedata.normalize("NFKD", surname).encode("ascii", "ignore").decode("ascii")
-        au_slug = re.sub(r"[^a-z0-9]", "", ascii_s.lower()) or "ref"
-        yr = _clean(raw_item.get("year")) or "nd"
-        words = [w for w in re.findall(r"[a-z0-9]+", _clean(raw_item.get("title")).lower())
-                 if w not in {"a", "an", "the", "of", "in", "on", "for", "and", "to", "with"}]
-        kw = words[0] if words else f"p{idx}"
-        base = f"{au_slug}{yr}{kw}"
+    authors = _clean(raw_item.get("authors"))
+    first = re.split(r"[;,]", authors)[0].strip() if authors else "ref"
+    surname = re.sub(r"[^a-z0-9]", "", (first.split()[0] if "," in first else (first.split()[-1] if first else "ref")).lower()) or f"ref{idx}"
+    year = re.sub(r"[^0-9]", "", _clean(raw_item.get("year")))[:4] or "0000"
+    stop = {"a", "an", "the", "of", "for", "and", "in", "on", "to", "with", "via", "by", "from"}
+    words = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in _clean(raw_item.get("title")).split()]
+    first_word = next((w for w in words if w and w not in stop), f"p{idx}")
+    base = f"{surname}{year}{first_word}"
     key = base
-    n = 0
+    suffix_ord = ord("b")
     while key in used_keys:
-        n += 1
-        key = f"{base}{chr(ord('a') + n - 1)}" if n <= 26 else f"{base}_{n}"
+        key = f"{base}{chr(suffix_ord)}"
+        suffix_ord += 1
     used_keys.add(key)
     return key
 
 
 def load_raw_index(raw_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Load raw search JSON files into item lookup and query metadata lookup."""
     by_ref: dict[str, dict[str, Any]] = {}
     queries_meta: dict[str, dict[str, Any]] = {}
-    if not raw_dir.is_dir():
+    if not raw_dir.exists():
         return by_ref, queries_meta
 
-    for jf in sorted(raw_dir.glob("*.json")):
+    for path in sorted(raw_dir.glob("*.json")):
+        if path.name == "report_spec.json":
+            continue
         try:
-            doc = json.loads(jf.read_text(encoding="utf-8-sig"))
-        except Exception:  # noqa: BLE001
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
             continue
-        if not isinstance(doc, dict) or "items" not in doc:
+        if isinstance(data, dict) and ("items" in data or "results" in data):
+            raw_items = data.get("items") if "items" in data else (data.get("results") or [])
+            qid = _clean(data.get("query_id")) or path.stem
+            queries_meta[qid] = {
+                "query_id": qid,
+                "query": _clean(data.get("query")),
+                "backend_used": _clean(data.get("backend_used") or data.get("backend")),
+                "mode": _clean(data.get("mode")),
+                "count": int(data.get("count") or len(raw_items or [])),
+                "status": _clean(data.get("status") or "ok"),
+                "retrieved_at": _clean(data.get("retrieved_at")),
+                "paid_usage": data.get("paid_usage") if isinstance(data.get("paid_usage"), dict) else None,
+                "extra_meta": data.get("extra_meta") if isinstance(data.get("extra_meta"), dict) else None,
+            }
+            items = raw_items or []
+        elif isinstance(data, list):
+            items = data
+        else:
             continue
-        qid = _clean(doc.get("query_id")) or jf.stem
-        queries_meta[qid] = {
-            "id": qid,
-            "query": _clean(doc.get("query")),
-            "backend_used": _clean(doc.get("backend_used")),
-            "mode": _clean(doc.get("mode")),
-            "status": _clean(doc.get("status")) or "ok",
-            "count": int(doc.get("count") or 0),
-            "retrieved_at": _clean(doc.get("retrieved_at")),
-            "open_meta": doc.get("open_meta") or {},
-            "file": jf.name,
-        }
-        for it in doc.get("items") or []:
-            if not isinstance(it, dict):
+
+        for idx, item in enumerate(items, start=1):
+            if not isinstance(item, dict):
                 continue
-            iid = _clean(it.get("item_id"))
-            if iid:
-                by_ref[iid] = it
-            doi = _norm_doi(it.get("doi"))
-            if doi and doi not in by_ref:
-                by_ref[doi] = it
-            nt = _norm_title(it.get("title"))
-            if nt and nt not in by_ref:
-                by_ref[f"title:{nt}"] = it
+            item_id = _clean(item.get("item_id")) or f"{path.stem}:{idx}"
+            item.setdefault("item_id", item_id)
+            by_ref[item_id] = item
+            doi = _norm_doi(item.get("doi"))
+            if doi:
+                by_ref[doi] = item
+            arx = _clean(item.get("arxiv_id")).lower()
+            if arx:
+                by_ref[f"arxiv:{arx}"] = item
+            nt = _norm_title(item.get("title"))
+            if nt:
+                by_ref[f"title:{nt}"] = item
     return by_ref, queries_meta
 
 
@@ -261,8 +552,42 @@ def classify_scoop_axes(axes: dict[str, Any]) -> str:
     return "neighbor"
 
 
-def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: bool = False) -> tuple[dict[str, Any], list[dict[str, str]]]:
+# ---------------------------------------------------------------------------
+# 3. Validation & Hydration (Honest Missing Data, Zero Silent Fabrication)
+# ---------------------------------------------------------------------------
+
+
+def _normalize_stance(ev: dict[str, Any], kind: str, cat: str) -> str:
+    raw_st = _clean(ev.get("stance")).lower()
+    if raw_st in ("support", "pro", "supporting"):
+        return "support"
+    if raw_st in ("counter", "con", "oppose", "opposing", "against", "threat"):
+        return "counter"
+    if raw_st in ("neutral", "mixed"):
+        return "neutral"
+    ph = _clean(ev.get("phase")).lower()
+    if ph == "support":
+        return "support"
+    if ph == "counter":
+        return "counter"
+    if cat in {k for k, _ in COUNTER_AXES}:
+        return "counter"
+    kl = kind.lower()
+    if kl in ("support", "supporting", "pro"):
+        return "support"
+    if kl in ("counter", "contra", "oppose", "anti", "threat", "contradict", "contradiction"):
+        return "counter"
+    if kl in ("direct", "partial", "indirect"):
+        return "support"
+    return "unclassified"
+
+
+def validate_and_hydrate(
+    spec: dict[str, Any], raw_dir: Path, allow_minimal: bool = False
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
     errors: list[dict[str, str]] = []
+    warnings: list[dict[str, str]] = []
+
     skill = _clean(spec.get("skill"))
     if skill not in SKILL_THEMES:
         errors.append({"field": "skill", "error": f"Unknown skill '{skill}'", "fix": f"Use one of {', '.join(SKILL_THEMES)}"})
@@ -288,7 +613,12 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
         ref = _clean(ev.get("ref"))
         raw_item = None
         if ref:
-            raw_item = raw_by_ref.get(ref) or raw_by_ref.get(_norm_doi(ref)) or raw_by_ref.get(f"title:{_norm_title(ref)}")
+            raw_item = (
+                raw_by_ref.get(ref)
+                or raw_by_ref.get(_norm_doi(ref))
+                or raw_by_ref.get(f"arxiv:{ref.lower().removeprefix('arxiv:')}")
+                or raw_by_ref.get(f"title:{_norm_title(ref)}")
+            )
         if raw_item is None and ev.get("doi"):
             raw_item = raw_by_ref.get(_norm_doi(ev.get("doi")))
         if raw_item is None:
@@ -310,11 +640,28 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
         if not scoop_layer and isinstance(scoop_axes, dict):
             scoop_layer = classify_scoop_axes(scoop_axes)
 
+        # Honest missing-level policy: never silently promote missing level to 2.
         level_val = ev.get("level")
+        strength_map = {"strong": 3, "high": 3, "direct": 3, "medium": 2, "mid": 2, "partial": 2, "weak": 1, "low": 1, "indirect": 1}
         if level_val is None:
-            strength_map = {"strong": 3, "high": 3, "direct": 3, "medium": 2, "mid": 2, "partial": 2, "weak": 1, "low": 1, "indirect": 1}
-            level_val = strength_map.get(_clean(ev.get("strength")).lower(), 2)
-        level_num = max(1, min(3, int(level_val)))
+            st_raw = _clean(ev.get("strength")).lower()
+            if st_raw in strength_map:
+                level_num = strength_map[st_raw]
+                level_explicit = True
+            else:
+                level_num = 0
+                level_explicit = False
+                warnings.append({"field": f"evidence[{idx}].level", "warning": f"Evidence '{eid}' missing explicit level/strength; rendered as 未分级 (0)"})
+        else:
+            try:
+                level_num = max(1, min(3, int(level_val)))
+                level_explicit = True
+            except (TypeError, ValueError):
+                level_num = 0
+                level_explicit = False
+                warnings.append({"field": f"evidence[{idx}].level", "warning": f"Evidence '{eid}' has non-integer level '{level_val}'; rendered as 未分级"})
+
+        level_label = _clean(ev.get("level_label")) or ({3: "强", 2: "中", 1: "弱", 0: "未分级"}[level_num])
 
         study_design = _clean(ev.get("study_design"))
         key_findings = [_clean(x) for x in (ev.get("key_findings") or []) if _clean(x)]
@@ -331,9 +678,84 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
         raw_cites = raw_item.get("citations")
         citations_val = int(raw_cites) if isinstance(raw_cites, (int, float)) and raw_cites >= 0 else None
 
+        raw_evolve = raw_item.get("evolve") if isinstance(raw_item.get("evolve"), dict) else None
+        agent_evolve = ev.get("evolve_analysis") if isinstance(ev.get("evolve_analysis"), dict) else (ev.get("evolve") if isinstance(ev.get("evolve"), dict) else {})
+        verified_pts = [_clean(x) for x in (agent_evolve.get("verified_review_points") or []) if _clean(x)]
+        inferred_pts: list[str] = []
+        structured_inferred: list[dict[str, Any]] = []
+        for raw_pt in (agent_evolve.get("inferred_reviewer_pushback") or []):
+            if isinstance(raw_pt, dict):
+                hyp = _clean(raw_pt.get("hypothesis") or raw_pt.get("text"))
+                if not hyp:
+                    continue
+                grs = [_clean(g) for g in (raw_pt.get("grounds") or []) if _clean(g)]
+                riv = _clean(raw_pt.get("rival"))
+                inferred_pts.append(hyp)
+                structured_inferred.append({"hypothesis": hyp, "grounds": grs, "rival": riv})
+            else:
+                hyp = _clean(raw_pt)
+                if hyp:
+                    inferred_pts.append(hyp)
+                    structured_inferred.append({"hypothesis": hyp, "grounds": [], "rival": ""})
+
+        raw_axes = agent_evolve.get("modified_axes") or {}
+        if isinstance(raw_axes, list):
+            axes_map = {str(k): "observed" for k in raw_axes}
+        elif isinstance(raw_axes, dict):
+            axes_map = {str(k): _clean(v) for k, v in raw_axes.items() if _clean(v)}
+        else:
+            axes_map = {}
+
+        if skill == "bear-paper-evolve":
+            if not raw_evolve:
+                errors.append({"field": f"evidence[{idx}].ref", "error": f"Evidence '{eid}' missing raw evolve metadata (use bear_evolve.py outputs in --raw-dir)", "fix": "Run bear_evolve.py to populate raw evolve records"})
+            else:
+                rtier = raw_evolve.get("review_evidence_tier")
+                dtier = raw_evolve.get("diff_tier")
+                if verified_pts and rtier != "verified_review_record":
+                    errors.append({
+                        "field": f"evidence[{idx}].evolve_analysis.verified_review_points",
+                        "error": f"Evidence '{eid}' claims verified_review_points, but raw review_evidence_tier is '{rtier}'",
+                        "fix": "Move analytical inferences to inferred_reviewer_pushback; verified_review_points is allowed only when OpenReview/transparent peer review text was extracted",
+                    })
+                if dtier in ("single_snapshot", "metadata_only") and axes_map:
+                    errors.append({
+                        "field": f"evidence[{idx}].evolve_analysis.modified_axes",
+                        "error": f"Evidence '{eid}' has diff_tier='{dtier}' (no observable revision diff to derive axes from)",
+                        "fix": "Clear modified_axes for single_snapshot / metadata_only entries instead of fabricating revision axes",
+                    })
+
+        merged_evolve = None
+        if raw_evolve is not None or agent_evolve:
+            merged_evolve = dict(raw_evolve or {})
+            merged_evolve["observed_summary"] = _clean(agent_evolve.get("observed_summary"))
+            merged_evolve["verified_review_points"] = verified_pts
+            merged_evolve["inferred_reviewer_pushback"] = inferred_pts
+            merged_evolve["inferred_structured"] = structured_inferred
+            merged_evolve["modified_axes"] = axes_map
+
+        raw_item_id = _clean(raw_item.get("item_id"))
+        qid_derived = raw_item_id.split(":")[0] if ":" in raw_item_id else ""
+        query_id = _clean(ev.get("query_id")) or qid_derived
+        if not query_id:
+            warnings.append({"field": f"evidence[{idx}].query_id", "warning": f"Evidence '{eid}' has no query_id or colon-delimited raw item_id"})
+
+        raw_kind = _clean(ev.get("kind"))
+        if skill == "bear-paper-evolve":
+            kind_val = (merged_evolve or {}).get("lifecycle_stage") or raw_kind or "unclassified"
+        else:
+            kind_val = raw_kind or "unclassified"
+            if kind_val == "unclassified" and skill in ("bear-support", "bear-review", "bear-map"):
+                warnings.append({"field": f"evidence[{idx}].kind", "warning": f"Evidence '{eid}' missing explicit kind; rendered as 'unclassified'"})
+
+        category_val = _clean(ev.get("category"))
+        if category_val == "methodology":
+            category_val = "method"
+        stance_val = _normalize_stance(ev, kind_val, category_val)
+
         hydrated_evidence.append({
             "id": eid,
-            "ref": ref or _clean(raw_item.get("item_id")),
+            "ref": ref or raw_item_id,
             "bib_key": bib_key,
             "bib": bib_entry,
             "title": _clean(raw_item.get("title")),
@@ -351,22 +773,25 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
             "abstract_en": _clean(raw_item.get("abstract")),
             "tldr_en": _clean(raw_item.get("tldr")),
             "abstract_zh": _clean(ev.get("abstract_zh")),
-            "kind": _clean(ev.get("kind")) or "direct",
-            "category": _clean(ev.get("category")),
+            "kind": kind_val,
+            "category": category_val,
+            "stance": stance_val,
             "level": level_num,
-            "level_label": _clean(ev.get("level_label")) or ({3: "强", 2: "中", 1: "弱"}[level_num]),
+            "level_explicit": level_explicit,
+            "level_label": level_label,
             "relation": _clean(ev.get("relation")),
             "study_design": study_design,
             "key_findings": key_findings,
             "implication": implication,
             "response": _clean(ev.get("response")),
-            "query_id": _clean(ev.get("query_id")) or (_clean(raw_item.get("item_id")).split(":")[0] if ":" in _clean(raw_item.get("item_id")) else "q1"),
+            "query_id": query_id,
             "claim_ids": [str(c) for c in (ev.get("claim_ids") or [])],
             "primary": bool(ev.get("primary")),
             "phase": _clean(ev.get("phase")),
-            "scoop_layer": scoop_layer,
+            "scoop_layer": scoop_layer or "unclassified",
             "angle_index": int(ev.get("angle_index", 0)),
             "axes": scoop_axes if isinstance(scoop_axes, dict) else None,
+            "evolve": merged_evolve,
         })
 
     # Hydrate synthesis
@@ -389,7 +814,7 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
         "themes": syn_themes,
     }
 
-    # Hydrate enriched actions
+    # Hydrate actions
     hydrated_actions = []
     for a in (spec.get("actions") or []):
         if not isinstance(a, dict):
@@ -449,6 +874,7 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
                 "note": _clean(q.get("note")),
                 "phase": _clean(q.get("phase")),
                 "retrieved_at": rm.get("retrieved_at") or "",
+                "paid_usage": rm.get("paid_usage") or None,
             })
     else:
         for qid, rm in raw_queries.items():
@@ -466,9 +892,32 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
                 "note": "",
                 "phase": "",
                 "retrieved_at": rm.get("retrieved_at", ""),
+                "paid_usage": rm.get("paid_usage") or None,
             })
 
     backends = sorted({q["backend"] for q in hydrated_queries if q.get("backend")})
+    paid_searches = sum(int((q.get("paid_usage") or {}).get("searches_used") or 0) for q in hydrated_queries)
+    paid_extracts = sum(int((q.get("paid_usage") or {}).get("extracts_used") or 0) for q in hydrated_queries)
+    wl_deltas: list[dict[str, Any]] = []
+    bib_rows: list[dict[str, Any]] = []
+    paid_calls: list[dict[str, Any]] = []
+    for qm in hydrated_queries:
+        ex = raw_queries.get(qm["id"], {}).get("extra_meta") or {}
+        for d_it in (ex.get("deltas") or []):
+            if isinstance(d_it, dict):
+                wl_deltas.append(d_it)
+        for r_it in (ex.get("rows") or []):
+            if isinstance(r_it, dict):
+                bib_rows.append(r_it)
+        for c_it in ((qm.get("paid_usage") or {}).get("calls") or []):
+            if isinstance(c_it, dict):
+                paid_calls.append(c_it)
+    ops = spec.get("evolve_ops") if isinstance(spec.get("evolve_ops"), dict) else {}
+    if ops.get("watchlist_deltas"):
+        wl_deltas = list(ops["watchlist_deltas"])
+    if ops.get("bib_upgrade_rows"):
+        bib_rows = list(ops["bib_upgrade_rows"])
+
     hydrated = dict(spec)
     hydrated["skill"] = skill
     hydrated["topic"] = topic
@@ -478,545 +927,1690 @@ def validate_and_hydrate(spec: dict[str, Any], raw_dir: Path, allow_minimal: boo
     hydrated["actions"] = hydrated_actions
     hydrated["research_directions"] = hydrated_dirs
     hydrated["search_backends"] = backends or ["unknown"]
+    hydrated["paid_usage_summary"] = {"searches_used": paid_searches, "extracts_used": paid_extracts, "calls": paid_calls}
+    hydrated["evolve_extra"] = {"watchlist_deltas": wl_deltas, "bib_upgrade_rows": bib_rows}
     hydrated["generated_at"] = _clean(spec.get("generated_at")) or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     hydrated["date"] = _clean(spec.get("date")) or dt.date.today().isoformat()
+
+    if not allow_minimal and hydrated_evidence:
+        style_errs, style_warns = _lint_prose_style(hydrated, hydrated_evidence, hydrated_syn, hydrated_actions, hydrated_dirs)
+        errors.extend(style_errs)
+        warnings.extend(style_warns)
+
+    hydrated["_warnings"] = warnings
     return hydrated, errors
 
 
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+_PROSE_TYPOS: dict[str, str] = {
+    "阀值": "阈值",
+    "布署": "部署",
+    "做为": "作为",
+    "回朔": "回溯",
+    "反回": "返回",
+    "以经": "已经",
+    "既使": "即使",
+    "即然": "既然",
+}
+
+_PROSE_BANNED_JARGON: dict[str, str] = {
+    "赋能": "写明给谁提供什么具体能力",
+    "抓手": "直接写具体方法或指标",
+    "组合拳": "直接列出具体步骤",
+    "护城河": "写明具体技术壁垒或门槛",
+    "飞轮": "写明具体正反馈过程",
+    "势能": "删去空词，写具体趋势数据",
+    "心智": "删去营销词",
+    "一站式": "写明包含哪些具体环节",
+    "拉通": "写明关联了哪些数据或流程",
+    "颗粒度": "写明细化到哪一级（如按章节/按样本）",
+    "落盘": "改为「保存到本地文件」",
+    "收口": "改为「确定边界 / 完成收敛」",
+    "透传": "改为「原样传递」",
+    "兜底": "改为「备选方案 / 失败后降级处理」",
+    "坐实": "改为「经实测确认 / 证实」",
+    "撞墙早退": "改为「报错中止」",
+    "词元": "统一写作 Token",
+    "计费点": "写具体计费单位",
+}
+
+_PROSE_CLICHES = (
+    "值得注意的是",
+    "综上所述",
+    "不难发现",
+    "众所周知",
+    "毋庸置疑",
+    "总而言之",
+)
+
+_PROSE_SOFT_WARNINGS: dict[str, str] = {
+    "鲁棒性": "除非作为控制论/统计学专业术语，否则建议改写为「面对异常输入或跨数据集时的稳定性」",
+    "范式转移": "建议直写具体研究方法或实验标准发生了什么变化",
+    "解耦": "非硬件/架构耦合场景建议改写为「彼此独立 / 互不干扰」",
+}
+
+
+def _strip_non_prose(text: str) -> str:
+    s = _clean(text)
+    s = re.sub(r"`[^`]+`", " ", s)
+    s = re.sub(r"https?://[^\s)\]>\"']+", " ", s)
+    s = re.sub(r"\[E\d+\]", " ", s)
+    # Strip quoted long English paper/section titles (>20 ASCII chars) from prose scanning
+    s = re.sub(r'"[A-Za-z0-9\s:;,.?!\'()\-/]{20,}"', " ", s)
+    return s
+
+
+def _count_cjk(text: str) -> int:
+    return len(_CJK_RE.findall(text or ""))
+
+
+def _collect_prose_fields(
+    spec: dict[str, Any],
+    hydrated_evidence: list[dict[str, Any]],
+    hydrated_syn: dict[str, Any],
+    hydrated_actions: list[dict[str, Any]],
+    hydrated_dirs: list[dict[str, Any]],
+) -> list[tuple[str, str, int]]:
+    """Return (field_path, text, min_cjk_required) for authored narrative fields."""
+    out: list[tuple[str, str, int]] = []
+    verdict = spec.get("verdict") or {}
+    if isinstance(verdict.get("tri"), list) and len(verdict["tri"]) == 3:
+        for i, tc in enumerate(verdict["tri"]):
+            if _clean(tc.get("title")):
+                out.append((f"verdict.tri[{i}].title", _clean(tc["title"]), 2))
+            if _clean(tc.get("note")):
+                out.append((f"verdict.tri[{i}].note", _clean(tc["note"]), 4))
+    else:
+        if _clean(verdict.get("title")):
+            out.append(("verdict.title", _clean(verdict["title"]), 2))
+        if _clean(verdict.get("note")):
+            out.append(("verdict.note", _clean(verdict["note"]), 4))
+
+    for i, p in enumerate(hydrated_syn.get("overview") or [], start=1):
+        out.append((f"synthesis.overview[{i}]", p, 15))
+    for i, th in enumerate(hydrated_syn.get("themes") or [], start=1):
+        if th.get("analysis"):
+            out.append((f"synthesis.themes[{i}].analysis", th["analysis"], 15))
+
+    for i, ev in enumerate(hydrated_evidence, start=1):
+        if ev.get("relation"):
+            out.append((f"evidence[{i}].relation", ev["relation"], 4))
+        if ev.get("study_design"):
+            out.append((f"evidence[{i}].study_design", ev["study_design"], 6))
+        for j, kf in enumerate(ev.get("key_findings") or [], start=1):
+            out.append((f"evidence[{i}].key_findings[{j}]", kf, 4))
+        if ev.get("implication"):
+            out.append((f"evidence[{i}].implication", ev["implication"], 15))
+        if ev.get("response"):
+            out.append((f"evidence[{i}].response", ev["response"], 6))
+        evo = ev.get("evolve") or {}
+        if evo.get("observed_summary"):
+            out.append((f"evidence[{i}].evolve_analysis.observed_summary", evo["observed_summary"], 8))
+        for j, cj in enumerate(evo.get("inferred_structured") or [], start=1):
+            if cj.get("hypothesis"):
+                out.append((f"evidence[{i}].evolve_analysis.inferred_reviewer_pushback[{j}]", cj["hypothesis"], 6))
+
+    for i, a in enumerate(hydrated_actions, start=1):
+        if a.get("action"):
+            out.append((f"actions[{i}].action", a["action"], 2))
+        if a.get("detail"):
+            out.append((f"actions[{i}].detail", a["detail"], 12))
+
+    for i, d_item in enumerate(hydrated_dirs, start=1):
+        if d_item.get("title"):
+            out.append((f"research_directions[{i}].title", d_item["title"], 2))
+        if d_item.get("rationale"):
+            out.append((f"research_directions[{i}].rationale", d_item["rationale"], 10))
+        if d_item.get("approach"):
+            out.append((f"research_directions[{i}].approach", d_item["approach"], 8))
+    return out
+
+
+def _lint_prose_style(
+    spec: dict[str, Any],
+    hydrated_evidence: list[dict[str, Any]],
+    hydrated_syn: dict[str, Any],
+    hydrated_actions: list[dict[str, Any]],
+    hydrated_dirs: list[dict[str, Any]],
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Enforce Chinese default + plain-Chinese STE prose rules unless lang=='en' is explicitly requested."""
+    errors: list[dict[str, str]] = []
+    warnings: list[dict[str, str]] = []
+    lang = _clean(spec.get("lang")).lower() or "zh"
+    if lang == "en":
+        return errors, warnings
+
+    fields = _collect_prose_fields(spec, hydrated_evidence, hydrated_syn, hydrated_actions, hydrated_dirs)
+    non_zh_fields: list[str] = []
+    for fpath, txt, min_cjk in fields:
+        clean_p = _strip_non_prose(txt)
+        if _count_cjk(txt) < min_cjk:
+            non_zh_fields.append(fpath)
+
+        for typo, fix in _PROSE_TYPOS.items():
+            if typo in clean_p:
+                errors.append({"field": fpath, "error": f"中文常见错词「{typo}」", "fix": f"请核对并改为「{fix}」"})
+
+        for word, hint in _PROSE_BANNED_JARGON.items():
+            if word in clean_p:
+                errors.append({"field": fpath, "error": f"禁用汇报黑话/内部俚语「{word}」", "fix": f"请说人话：{hint}"})
+
+        for cliche in _PROSE_CLICHES:
+            if cliche in clean_p:
+                errors.append({"field": fpath, "error": f"禁用零信息过渡套话「{cliche}」", "fix": "直接删去套话，直写具体事实、条件或结论"})
+
+        for clause in re.split(r"[。！？；\n]+", clean_p):
+            c_len = _count_cjk(clause)
+            if c_len > 95:
+                errors.append({
+                    "field": fpath,
+                    "error": f"单句过长（含 {c_len} 汉字，超过 95 字硬上限）",
+                    "fix": "按 STE 简明表达拆为 2–3 个清晰短句（建议每句 35–55 汉字），先写事实，再写条件与影响",
+                })
+            elif c_len > 70:
+                warnings.append({"field": fpath, "warning": f"单句较长（{c_len} 汉字），建议核查是否可拆短以提高可读性"})
+
+        if "——" in clean_p:
+            warnings.append({"field": fpath, "warning": "正文含中文破折号「——」，建议改用冒号、括号或两个短句"})
+
+        for soft_w, soft_h in _PROSE_SOFT_WARNINGS.items():
+            if soft_w in clean_p:
+                warnings.append({"field": fpath, "warning": f"谨慎用词「{soft_w}」：{soft_h}"})
+
+    if non_zh_fields:
+        sample = ", ".join(non_zh_fields[:4]) + (f" 等 {len(non_zh_fields)} 处" if len(non_zh_fields) > 4 else "")
+        errors.insert(0, {
+            "field": "lang",
+            "error": (
+                f"Default report language is Simplified Chinese even when input is an English paper title, DOI, or keyword; "
+                f"found English-only prose in {sample}"
+            ),
+            "fix": (
+                "Rewrite all analytical fields (verdict, synthesis, study_design, key_findings, implication, actions, research_directions) "
+                "in natural Simplified Chinese (keep paper titles, proper nouns, metrics, and Original Abstract in English). "
+                "Set \"lang\": \"en\" ONLY when the user explicitly asked for an English report."
+            ),
+        })
+    return errors, warnings
+
+
 # ---------------------------------------------------------------------------
-# SVG Geometric Visualizers (Zero Overlap, Responsive, Dual-Mode Safe)
+# 4. SVG Layout Guard & Polar/Constellation Renderers
 # ---------------------------------------------------------------------------
 
-def _text_visual_width(text: str, font_px: float = 13.5) -> float:
+
+def _text_visual_width(text: str, font_px: float = 13.0) -> float:
     w = 0.0
     for ch in text:
         if ord(ch) > 127:
-            w += font_px * 1.0
-        elif ch.isupper():
-            w += font_px * 0.66
+            w += font_px * 1.04
+        elif ch in "ilI.,:;!'|()[] ":
+            w += font_px * 0.36
         else:
-            w += font_px * 0.56
+            w += font_px * 0.62
     return w
 
 
 def _wrap_label_lines(text: str, max_units: float = 10.5) -> list[str]:
-    """Wrap CJK/English labels cleanly into at most 2 balanced lines."""
-    s = _clean(text)
-    if not s:
+    clean = _clean(text)
+    if not clean:
         return [""]
-    units = lambda t: sum(1.0 if ord(c) > 127 else 0.56 for c in t)
-    if units(s) <= max_units:
-        return [s]
-    # Try splitting on space near midpoint
-    words = s.split(" ")
-    if len(words) > 1:
-        best_split = 1
-        best_diff = 999.0
-        for i in range(1, len(words)):
-            l1 = " ".join(words[:i])
-            l2 = " ".join(words[i:])
-            diff = abs(units(l1) - units(l2))
-            if diff < best_diff:
-                best_diff = diff
-                best_split = i
-        line1 = " ".join(words[:best_split])
-        line2 = " ".join(words[best_split:])
-    else:
-        acc = 0.0
-        cut = len(s) // 2
-        target = units(s) / 2.0
-        for idx, ch in enumerate(s, start=1):
-            acc += 1.0 if ord(ch) > 127 else 0.56
-            if acc >= target:
-                cut = idx
-                break
-        line1, line2 = s[:cut], s[cut:]
-    if units(line2) > max_units + 2:
-        trimmed = ""
-        u = 0.0
-        for ch in line2:
-            du = 1.0 if ord(ch) > 127 else 0.56
-            if u + du > max_units + 0.5:
-                break
-            trimmed += ch
-            u += du
-        line2 = trimmed.rstrip() + "…"
-    return [line1, line2] if line2 else [line1]
+    lines: list[str] = []
+    cur = ""
+    cur_u = 0.0
+    for ch in clean:
+        u = 1.0 if ord(ch) > 127 else 0.56
+        if cur and (cur_u + u > max_units):
+            if " " in cur and ord(ch) <= 127:
+                head, tail = cur.rsplit(" ", 1)
+                if head:
+                    lines.append(head)
+                    cur = tail + ch
+                    cur_u = sum(1.0 if ord(c) > 127 else 0.56 for c in cur)
+                    continue
+            lines.append(cur.rstrip())
+            cur = ch.lstrip()
+            cur_u = sum(1.0 if ord(c) > 127 else 0.56 for c in cur)
+        else:
+            cur += ch
+            cur_u += u
+    if cur:
+        lines.append(cur.strip())
+    if len(lines) > 2:
+        last = lines[1]
+        if len(last) > 2:
+            last = last[:-1] + "…"
+        lines = [lines[0], last]
+    return lines
 
 
 def _ray_rect_edge(cx: float, cy: float, tx: float, ty: float, rw: float, rh: float) -> tuple[float, float]:
-    dx = tx - cx
-    dy = ty - cy
+    dx, dy = tx - cx, ty - cy
     if abs(dx) < 1e-6 and abs(dy) < 1e-6:
         return cx, cy
     sx = (rw / 2.0) / abs(dx) if abs(dx) > 1e-6 else 1e9
     sy = (rh / 2.0) / abs(dy) if abs(dy) > 1e-6 else 1e9
-    t = min(sx, sy)
-    return cx + dx * t, cy + dy * t
+    s = min(sx, sy)
+    return cx + dx * s, cy + dy * s
 
 
-def render_svg_constellation(map_data: dict[str, Any], evidence: list[dict[str, Any]], is_onboard: bool = False) -> str:
-    center_label = _clean((map_data.get("center") or {}).get("label")) or "中心概念"
-    neighbors = list(map_data.get("neighbors") or [])
-    if not neighbors:
-        return '<div class="empty">检索结果不足以锚定邻近概念节点，故未绘制概念星图。</div>'
+class _SvgLayout:
+    """Tracks positioned AABB rectangles in SVG viewBox space to detect/resolve collisions."""
 
-    W, H = 940.0, 540.0
+    def __init__(self, width: float, height: float, pad: float = 4.0) -> None:
+        self.width = width
+        self.height = height
+        self.pad = pad
+        self.boxes: list[tuple[float, float, float, float, str]] = []
+
+    def _hits(self, x1: float, y1: float, x2: float, y2: float) -> bool:
+        if x1 < 4 or y1 < 4 or x2 > self.width - 4 or y2 > self.height - 4:
+            return True
+        p = self.pad
+        for bx1, by1, bx2, by2, _ in self.boxes:
+            if not (x2 + p <= bx1 or x1 - p >= bx2 or y2 + p <= by1 or y1 - p >= by2):
+                return True
+        return False
+
+    def reserve(self, x1: float, y1: float, x2: float, y2: float, tag: str) -> None:
+        self.boxes.append((x1, y1, x2, y2, tag))
+
+    def place_centered(
+        self, cx: float, cy: float, w: float, h: float, tag: str, rings: int = 8
+    ) -> tuple[float, float]:
+        hw, hh = w / 2.0, h / 2.0
+        for ring in range(rings):
+            step = ring * 10.0
+            candidates = [(0.0, 0.0)] if ring == 0 else [
+                (step, 0.0), (-step, 0.0), (0.0, step), (0.0, -step),
+                (step * 0.72, -step * 0.72), (-step * 0.72, -step * 0.72),
+                (step * 0.72, step * 0.72), (-step * 0.72, step * 0.72),
+            ]
+            for ox, oy in candidates:
+                tx = max(hw + 6.0, min(self.width - hw - 6.0, cx + ox))
+                ty = max(hh + 6.0, min(self.height - hh - 6.0, cy + oy))
+                if not self._hits(tx - hw, ty - hh, tx + hw, ty + hh):
+                    self.boxes.append((tx - hw, ty - hh, tx + hw, ty + hh, tag))
+                    return tx, ty
+        tx = max(hw + 6.0, min(self.width - hw - 6.0, cx))
+        ty = max(hh + 6.0, min(self.height - hh - 6.0, cy))
+        self.boxes.append((tx - hw, ty - hh, tx + hw, ty + hh, tag))
+        return tx, ty
+
+    def collisions(self) -> list[tuple[str, str]]:
+        out: list[tuple[str, str]] = []
+        for i in range(len(self.boxes)):
+            ax1, ay1, ax2, ay2, atag = self.boxes[i]
+            for j in range(i + 1, len(self.boxes)):
+                bx1, by1, bx2, by2, btag = self.boxes[j]
+                if not (ax2 <= bx1 or ax1 >= bx2 or ay2 <= by1 or ay1 >= by2):
+                    out.append((atag, btag))
+        return out
+
+
+def render_svg_constellation(
+    map_data: dict[str, Any],
+    evidence: list[dict[str, Any]],
+    is_onboard: bool = False,
+    layout_errors: list[tuple[str, str]] | None = None,
+) -> str:
+    W, H = 840.0, 510.0
     cx, cy = W / 2.0, H / 2.0
-    rx, ry = 310.0, 185.0
+    center = map_data.get("center") or {}
+    neighbors = (map_data.get("neighbors") or [])[:8]
+    hub_nodes = {str(h) for h in (map_data.get("hub_node_ids") or [])}
+    valid_eids = {e["id"] for e in evidence}
     n = len(neighbors)
+    layout = _SvgLayout(W, H, pad=6.0)
 
-    c_lines = _wrap_label_lines(center_label, 10.0)
-    c_w = max(136.0, min(220.0, max(_text_visual_width(l, 15.0) for l in c_lines) + 36.0))
-    c_h = 52.0 if len(c_lines) == 1 else 70.0
+    c_lines = _wrap_label_lines(center.get("label") or "核心主题", max_units=9.5)
+    cw = max(144.0, min(206.0, max(_text_visual_width(l, 14.5) for l in c_lines) + 34.0))
+    ch = 44.0 + (len(c_lines) - 1) * 18.0
+    layout.reserve(cx - cw / 2.0, cy - ch / 2.0, cx + cw / 2.0, cy + ch / 2.0, "center")
 
     nodes: list[dict[str, Any]] = []
-    for i, nb in enumerate(neighbors):
-        theta = -math.pi / 2.0 + (2.0 * math.pi * i) / n
-        lbl = _clean(nb.get("label"))
-        lines = _wrap_label_lines(lbl, 10.5)
-        nw = max(116.0, min(210.0, max(_text_visual_width(l, 13.5) for l in lines) + 32.0))
-        nh = 44.0 if len(lines) == 1 else 62.0
-        nx = cx + rx * math.cos(theta)
-        ny = cy + ry * math.sin(theta)
+    for idx, nb in enumerate(neighbors):
+        angle = -math.pi / 2.0 + (2.0 * math.pi * idx / max(1, n))
+        rx, ry = 285.0, 178.0
+        nx = cx + rx * math.cos(angle)
+        ny = cy + ry * math.sin(angle)
+        lines = _wrap_label_lines(nb.get("label") or f"邻域{idx + 1}", max_units=9.5)
+        nw = max(122.0, min(180.0, max(_text_visual_width(l, 13.0) for l in lines) + 28.0))
+        nh = 44.0 + (len(lines) - 1) * 18.0
+        px, py = layout.place_centered(nx, ny, nw, nh, f"N{idx + 1}")
+        eids = [e for e in (nb.get("eids") or []) if e in valid_eids]
+        rel = _clean(nb.get("relation") or "相关")
+        strength = _clean(nb.get("strength")).lower()
         nodes.append({
-            "idx": i + 1,
-            "raw": nb,
+            "idx": idx + 1,
+            "nx": px,
+            "ny": py,
+            "nw": nw,
+            "nh": nh,
             "lines": lines,
-            "full_label": lbl,
-            "relation": _clean(nb.get("relation")) or "相关",
-            "eids": [str(e) for e in (nb.get("eids") or [])],
-            "is_hub": bool(nb.get("is_hub")),
-            "x": nx,
-            "y": ny,
-            "w": nw,
-            "h": nh,
-            "theta": theta,
+            "relation": rel[:12] + ("…" if len(rel) > 12 else ""),
+            "eids": eids,
+            "is_hub": is_onboard and (f"N{idx + 1}" in hub_nodes or bool(nb.get("is_hub"))),
+            "strength": strength,
+            "unanchored": len(eids) == 0,
         })
 
-    # Iterative bounding-box repulsion & viewport clamping
-    for _ in range(28):
-        moved = False
-        for i in range(len(nodes)):
-            for j in range(i + 1, len(nodes)):
-                a, b = nodes[i], nodes[j]
-                ox = (a["w"] / 2 + b["w"] / 2 + 18) - abs(a["x"] - b["x"])
-                oy = (a["h"] / 2 + b["h"] / 2 + 18) - abs(a["y"] - b["y"])
-                if ox > 0 and oy > 0:
-                    moved = True
-                    dx = b["x"] - a["x"] or 1.0
-                    dy = b["y"] - a["y"] or 1.0
-                    dist = math.hypot(dx, dy)
-                    push = min(ox, oy) * 0.55
-                    a["x"] -= (dx / dist) * push
-                    a["y"] -= (dy / dist) * push
-                    b["x"] += (dx / dist) * push
-                    b["y"] += (dy / dist) * push
-        for nd in nodes:
-            # Keep clear of center pill too
-            ox = (c_w / 2 + nd["w"] / 2 + 28) - abs(nd["x"] - cx)
-            oy = (c_h / 2 + nd["h"] / 2 + 28) - abs(nd["y"] - cy)
-            if ox > 0 and oy > 0:
-                moved = True
-                nd["x"] += 14.0 * math.cos(nd["theta"])
-                nd["y"] += 14.0 * math.sin(nd["theta"])
-            nd["x"] = max(nd["w"] / 2 + 16, min(W - nd["w"] / 2 - 16, nd["x"]))
-            nd["y"] = max(nd["h"] / 2 + 16, min(H - nd["h"] / 2 - 16, nd["y"]))
-        if not moved:
-            break
+    edge_svg: list[str] = []
+    pill_svg: list[str] = []
+    for nd in nodes:
+        sx, sy = _ray_rect_edge(cx, cy, nd["nx"], nd["ny"], cw + 4.0, ch + 4.0)
+        ex, ey = _ray_rect_edge(nd["nx"], nd["ny"], cx, cy, nd["nw"] + 4.0, nd["nh"] + 4.0)
+        if nd["unanchored"]:
+            sw = 1.4
+            stroke = "var(--conj)"
+            dash = ' stroke-dasharray="4 3"'
+        else:
+            sw = 2.6 if (nd["strength"] == "strong" or len(nd["eids"]) >= 2) else (1.8 if len(nd["eids"]) == 1 else 1.2)
+            stroke = "var(--obs)" if len(nd["eids"]) >= 2 else "var(--rule-2)"
+            dash = ""
+        edge_svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}" stroke="{stroke}" stroke-width="{sw}"{dash}/>')
 
-    svg_parts = [
-        f'<svg class="constellation-svg" viewBox="0 0 {int(W)} {int(H)}" role="img" aria-labelledby="map-svg-title">',
-        f'<title id="map-svg-title">{_esc(center_label)} 概念知识地图（{n} 个真实文献锚定邻近概念）</title>',
-        f'<ellipse class="orbit-guide" cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}"/>',
+        t = 0.50 if nd["idx"] % 2 == 1 else 0.42
+        mx = sx + (ex - sx) * t
+        my = sy + (ey - sy) * t
+        pw = max(62.0, _text_visual_width(nd["relation"], 11.0) + 18.0)
+        ph = 21.0
+        pmx, pmy = layout.place_centered(mx, my, pw, ph, f"pill-N{nd['idx']}")
+        pill_stroke = "var(--conj)" if nd["unanchored"] else "var(--rule-2)"
+        pill_svg.append(
+            f'<g class="cx-relpill"><rect x="{pmx - pw / 2:.1f}" y="{pmy - ph / 2:.1f}" width="{pw:.1f}" height="{ph}" rx="10.5" '
+            f'fill="var(--paper)" stroke="{pill_stroke}" stroke-width="1"/>'
+            f'<text x="{pmx:.1f}" y="{pmy + 3.6:.1f}" text-anchor="middle" font-size="11" fill="var(--ink-2)">{_esc(nd["relation"])}</text></g>'
+        )
+
+    node_svg: list[str] = []
+    for nd in nodes:
+        x0, y0 = nd["nx"] - nd["nw"] / 2.0, nd["ny"] - nd["nh"] / 2.0
+        stroke = "var(--ink)" if nd["is_hub"] else ("var(--conj)" if nd["unanchored"] else ("var(--obs)" if nd["eids"] else "var(--rule-2)"))
+        sw = 2.4 if nd["is_hub"] else (1.5 if nd["eids"] or nd["unanchored"] else 1.1)
+        dash = ' stroke-dasharray="4 3"' if nd["unanchored"] else ""
+        if len(nd["lines"]) == 1:
+            txt_svg = f'<text class="cx-lbl" x="{nd["nx"]:.1f}" y="{nd["ny"] - 1:.1f}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">{_esc(nd["lines"][0])}</text>'
+        else:
+            txt_svg = (
+                f'<text class="cx-lbl" x="{nd["nx"]:.1f}" y="{nd["ny"] - 12:.1f}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">{_esc(nd["lines"][0])}</text>'
+                f'<text class="cx-lbl" x="{nd["nx"]:.1f}" y="{nd["ny"] + 4:.1f}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">{_esc(nd["lines"][1])}</text>'
+            )
+        sub = f"N{nd['idx']} · " + (", ".join(nd["eids"][:2]) if nd["eids"] else "未锚定文献")
+        sub_col = "var(--obs)" if nd["eids"] else "var(--conj)"
+        node_svg.append(
+            f'<a href="#N{nd["idx"]}" class="cx-node">'
+            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{nd["nw"]:.1f}" height="{nd["nh"]:.1f}" rx="8" '
+            f'fill="var(--paper)" stroke="{stroke}" stroke-width="{sw}"{dash}/>'
+            f'{txt_svg}'
+            f'<text class="cx-num" x="{nd["nx"]:.1f}" y="{nd["ny"] + nd["nh"] / 2 - 8:.1f}" text-anchor="middle" font-size="10.5" font-weight="600" fill="{sub_col}">{_esc(sub)}</text>'
+            f'<text class="cx-num-only" x="{nd["nx"]:.1f}" y="{nd["ny"] + 5:.1f}" text-anchor="middle" font-size="14" font-weight="700" fill="{sub_col}">N{nd["idx"]}</text>'
+            f'</a>'
+        )
+
+    cx0, cy0 = cx - cw / 2.0, cy - ch / 2.0
+    if len(c_lines) == 1:
+        c_txt = f'<text x="{cx:.1f}" y="{cy + 5:.1f}" text-anchor="middle" font-size="14.5" font-weight="700" fill="var(--paper)">{_esc(c_lines[0])}</text>'
+    else:
+        c_txt = (
+            f'<text x="{cx:.1f}" y="{cy - 4:.1f}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--paper)">{_esc(c_lines[0])}</text>'
+            f'<text x="{cx:.1f}" y="{cy + 15:.1f}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--paper)">{_esc(c_lines[1])}</text>'
+        )
+    center_svg = f'<rect x="{cx0:.1f}" y="{cy0:.1f}" width="{cw:.1f}" height="{ch:.1f}" rx="10" fill="var(--ink)"/>{c_txt}'
+
+    if layout_errors is not None:
+        layout_errors.extend(layout.collisions())
+
+    legend_bits = [
+        '<span><i class="lg-dot" style="background:var(--obs)"></i>实线为已锚定文献（粗细示关联篇数）</span>',
+        '<span><i class="lg-dot" style="border:1.5px dashed var(--conj);background:transparent"></i>琥珀虚线为未锚定推测邻域</span>',
+    ]
+    if is_onboard:
+        legend_bits.append('<span><i class="lg-dot" style="border:2px solid var(--ink);background:var(--paper)"></i>加粗墨框为跨域枢纽概念</span>')
+
+    return (
+        f'<div class="svg-wrap"><svg class="bear-svg cx-svg" viewBox="0 0 {int(W)} {int(H)}" role="img" aria-label="概念知识星图">'
+        f'{"".join(edge_svg)}{"".join(pill_svg)}{"".join(node_svg)}{center_svg}'
+        f'</svg><div class="cap">{"".join(legend_bits)}</div></div>'
+    )
+
+
+def render_svg_radar(
+    scoop_data: dict[str, Any],
+    evidence: list[dict[str, Any]],
+    quiet_angles: list[int] | None = None,
+    layout_errors: list[tuple[str, str]] | None = None,
+) -> str:
+    W, H = 430.0, 420.0
+    cx, cy = 215.0, 210.0
+    R_OUT = 134.0
+    angles = (scoop_data.get("angles") or ["方向一", "方向二", "方向三", "方向四", "方向五", "方向六"])[:6]
+    k = max(3, len(angles))
+    rings = [42.0, 88.0, R_OUT]  # inner (direct), mid (method/problem twin), outer (neighbor)
+    ring_colors = {"direct": "var(--con)", "method_twin": "var(--obs)", "problem_twin": "var(--conj)", "neighbor": "var(--lac)", "unclassified": "var(--lac)"}
+    quiet_set = set(quiet_angles or [])
+
+    ev_by_angle: dict[int, list[dict[str, Any]]] = {i: [] for i in range(k)}
+    for ev in evidence:
+        aidx = int(ev.get("angle_index", 0)) % k
+        ev_by_angle[aidx].append(ev)
+
+    layout = _SvgLayout(W, H, pad=4.0)
+    layout.reserve(cx - 26, cy - 26, cx + 26, cy + 26, "radar-core")
+
+    parts: list[str] = [
+        # Subtle core zone tint (6%) + hatched zero-hit wedges only
+        f'<circle cx="{cx}" cy="{cy}" r="{rings[0]}" fill="var(--con)" fill-opacity="0.06" stroke="none"/>',
     ]
 
-    # Draw edges first, then edge labels, then nodes on top
-    edge_labels_svg: list[str] = []
-    for nd in nodes:
-        sx, sy = _ray_rect_edge(cx, cy, nd["x"], nd["y"], c_w + 4, c_h + 4)
-        ex, ey = _ray_rect_edge(nd["x"], nd["y"], cx, cy, nd["w"] + 4, nd["h"] + 4)
-        support_n = len(nd["eids"])
-        sw = "1.6" if support_n <= 1 else ("2.2" if support_n == 2 else "3.0")
-        cls = "cmap-edge single" if support_n <= 1 else "cmap-edge"
-        # Slight curve perpendicular to segment
-        mx, my = (sx + ex) / 2, (sy + ey) / 2
-        vx, vy = ex - sx, ey - sy
-        ctrl_x = mx - vy * 0.06
-        ctrl_y = my + vx * 0.06
-        svg_parts.append(
-            f'<path class="{cls}" stroke-width="{sw}" d="M {sx:.1f} {sy:.1f} Q {ctrl_x:.1f} {ctrl_y:.1f} {ex:.1f} {ey:.1f}"/>'
-        )
-        t = 0.50 if nd["idx"] % 2 == 0 else 0.60
-        lx = (1 - t) ** 2 * sx + 2 * (1 - t) * t * ctrl_x + t ** 2 * ex
-        ly = (1 - t) ** 2 * sy + 2 * (1 - t) * t * ctrl_y + t ** 2 * ey
-        rel_txt = nd["relation"][:8]
-        lw = max(54.0, _text_visual_width(rel_txt, 12.0) + 18.0)
-        edge_labels_svg.append(
-            f'<g class="cmap-edge-pill" transform="translate({lx:.1f},{ly:.1f})">'
-            f'<rect x="{-lw/2:.1f}" y="-11" width="{lw:.1f}" height="22" rx="11"/>'
-            f'<text text-anchor="middle" dominant-baseline="central">{_esc(rel_txt)}</text>'
-            f"</g>"
+    for i in range(k):
+        a0 = -math.pi / 2.0 + (2.0 * math.pi * (i - 0.5) / k)
+        a1 = -math.pi / 2.0 + (2.0 * math.pi * (i + 0.5) / k)
+        x1, y1 = cx + R_OUT * math.cos(a0), cy + R_OUT * math.sin(a0)
+        x2, y2 = cx + R_OUT * math.cos(a1), cy + R_OUT * math.sin(a1)
+        wedge_d = f"M {cx} {cy} L {x1:.1f} {y1:.1f} A {R_OUT} {R_OUT} 0 0 1 {x2:.1f} {y2:.1f} Z"
+        hits = ev_by_angle.get(i) or []
+        if not hits:
+            parts.append(f'<path d="{wedge_d}" fill="url(#bear-hatch)" fill-opacity="0.65"/>')
+        if i in quiet_set:
+            parts.append(f'<path d="{wedge_d}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3"/>')
+
+    for r in rings:
+        parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="var(--rule-2)" stroke-width="1" stroke-dasharray="3 3"/>')
+
+    for i, ang_lbl in enumerate(angles):
+        a = -math.pi / 2.0 + (2.0 * math.pi * i / k)
+        ex, ey = cx + R_OUT * math.cos(a), cy + R_OUT * math.sin(a)
+        parts.append(f'<line x1="{cx}" y1="{cy}" x2="{ex:.1f}" y2="{ey:.1f}" stroke="var(--rule)" stroke-width="1"/>')
+        lx = cx + (R_OUT + 28.0) * math.cos(a)
+        ly = cy + (R_OUT + 24.0) * math.sin(a)
+        lbl_str = str(ang_lbl)[:10] + ("…" if len(str(ang_lbl)) > 10 else "")
+        lw = max(48.0, _text_visual_width(lbl_str, 11.0) + 12.0)
+        plx, ply = layout.place_centered(lx, ly, lw, 18.0, f"ang-{i}")
+        is_q = i in quiet_set
+        fw = "700" if is_q else "500"
+        col = "var(--ink)" if is_q else "var(--ink-2)"
+        parts.append(f'<text x="{plx:.1f}" y="{ply + 3.5:.1f}" text-anchor="middle" font-size="11" font-weight="{fw}" fill="{col}">{_esc(lbl_str)}</text>')
+
+    parts.append(f'<circle cx="{cx}" cy="{cy}" r="18" fill="var(--ink)"/><text x="{cx}" y="{cy + 4:.1f}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--paper)">选题</text>')
+
+    for idx_e, ev in enumerate(evidence):
+        aidx = int(ev.get("angle_index", idx_e)) % k
+        layer = ev.get("scoop_layer") or "neighbor"
+        base_r = {"direct": 30.0, "method_twin": 66.0, "problem_twin": 76.0, "neighbor": 112.0}.get(layer, 118.0)
+        same_ang = ev_by_angle[aidx]
+        pos_in_ang = same_ang.index(ev) if ev in same_ang else 0
+        offset_a = ((pos_in_ang - (len(same_ang) - 1) / 2.0) * 0.14) if len(same_ang) > 1 else 0.0
+        a = -math.pi / 2.0 + (2.0 * math.pi * aidx / k) + offset_a
+        dx = cx + base_r * math.cos(a)
+        dy = cy + base_r * math.sin(a)
+        col = ring_colors.get(layer, "var(--lac)")
+        parts.append(f'<circle cx="{dx:.1f}" cy="{dy:.1f}" r="4.8" fill="{col}" stroke="var(--paper)" stroke-width="1.5"/>')
+        pw = 26.0 if len(ev["id"]) <= 2 else 32.0
+        px, py = layout.place_centered(dx + 14.0 * math.cos(a), dy + 14.0 * math.sin(a), pw, 16.0, f"pt-{ev['id']}")
+        parts.append(
+            f'<a href="#{_esc(ev["id"])}"><rect x="{px - pw / 2:.1f}" y="{py - 8:.1f}" width="{pw:.1f}" height="16" rx="8" '
+            f'fill="var(--paper)" stroke="{col}" stroke-width="1.2"/>'
+            f'<text x="{px:.1f}" y="{py + 3.4:.1f}" text-anchor="middle" font-size="10" font-weight="600" fill="{col}">{_esc(ev["id"])}</text></a>'
         )
 
-    svg_parts.extend(edge_labels_svg)
+    if layout_errors is not None:
+        layout_errors.extend(layout.collisions())
 
-    # Center capsule
-    svg_parts.append(
-        f'<g class="cmap-center">'
-        f'<rect x="{cx - c_w/2:.1f}" y="{cy - c_h/2:.1f}" width="{c_w:.1f}" height="{c_h:.1f}" rx="16"/>'
+    cap_bits = [
+        '<span><i class="lg-dot" style="background:var(--con)"></i>内环 直接重叠</span>',
+        '<span><i class="lg-dot" style="background:var(--obs)"></i>中环 方法同构</span>',
+        '<span><i class="lg-dot" style="background:var(--conj)"></i>中环 问题重叠</span>',
+        '<span><i class="lg-dot" style="background:var(--lac)"></i>外环 近邻</span>',
+        '<span><i class="lg-dot hatch"></i>斜纹 零命中扇区</span>',
+    ]
+    if quiet_set:
+        cap_bits.append('<span><i class="lg-dot" style="border:2px dashed var(--ink);background:transparent"></i>粗虚线框 建议切入安静区</span>')
+    return (
+        f'<div class="radar-wrap"><svg class="bear-svg" viewBox="0 0 {int(W)} {int(H)}" role="img" aria-label="撞车极坐标雷达图">'
+        f'{"".join(parts)}</svg><div class="cap">{"".join(cap_bits)}</div></div>'
     )
-    if len(c_lines) == 1:
-        svg_parts.append(
-            f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" dominant-baseline="central">{_esc(c_lines[0])}</text>'
-        )
-    else:
-        svg_parts.append(
-            f'<text x="{cx:.1f}" y="{cy - 9:.1f}" text-anchor="middle" dominant-baseline="central">{_esc(c_lines[0])}</text>'
-            f'<text x="{cx:.1f}" y="{cy + 11:.1f}" text-anchor="middle" dominant-baseline="central">{_esc(c_lines[1])}</text>'
-        )
-    svg_parts.append("</g>")
-
-    # Neighbor capsules with anchor links & hub markers
-    for nd in nodes:
-        x0, y0 = nd["x"] - nd["w"] / 2, nd["y"] - nd["h"] / 2
-        hub_cls = " cmap-hub" if (is_onboard and nd["is_hub"]) else ""
-        tip = f'{nd["full_label"]} · {nd["relation"]} · {", ".join(nd["eids"]) or "无文献"}'
-        svg_parts.append(f'<a href="#N{nd["idx"]}">')
-        svg_parts.append(f'<g class="cmap-node{hub_cls}" tabindex="0" data-tip="{_esc(tip)}">')
-        svg_parts.append(f'<title>{_esc(tip)}</title>')
-        svg_parts.append(
-            f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{nd["w"]:.1f}" height="{nd["h"]:.1f}" rx="12"/>'
-        )
-        if len(nd["lines"]) == 1:
-            svg_parts.append(
-                f'<text class="cmap-node-lbl" x="{nd["x"]:.1f}" y="{nd["y"]:.1f}" text-anchor="middle" dominant-baseline="central">{_esc(nd["lines"][0])}</text>'
-            )
-        else:
-            svg_parts.append(
-                f'<text class="cmap-node-lbl" x="{nd["x"]:.1f}" y="{nd["y"] - 9:.1f}" text-anchor="middle" dominant-baseline="central">{_esc(nd["lines"][0])}</text>'
-                f'<text class="cmap-node-lbl" x="{nd["x"]:.1f}" y="{nd["y"] + 10:.1f}" text-anchor="middle" dominant-baseline="central">{_esc(nd["lines"][1])}</text>'
-            )
-        # Index badge on top-left corner
-        svg_parts.append(
-            f'<circle class="cmap-idx-bg" cx="{x0 + 6:.1f}" cy="{y0 + 6:.1f}" r="9"/>'
-            f'<text class="cmap-idx-txt" x="{x0 + 6:.1f}" y="{y0 + 6:.1f}" text-anchor="middle" dominant-baseline="central">{nd["idx"]}</text>'
-        )
-        if is_onboard and nd["is_hub"]:
-            svg_parts.append(
-                f'<circle class="cmap-hub-star-bg" cx="{x0 + nd["w"] - 6:.1f}" cy="{y0 + 6:.1f}" r="9"/>'
-                f'<text class="cmap-hub-star-txt" x="{x0 + nd["w"] - 6:.1f}" y="{y0 + 6:.1f}" text-anchor="middle" dominant-baseline="central">★</text>'
-            )
-        svg_parts.append("</g></a>")
-
-    svg_parts.append("</svg>")
-    return "\n".join(svg_parts)
 
 
-def render_svg_radar(scoop_data: dict[str, Any], evidence: list[dict[str, Any]], quiet_angles: list[int] | None = None) -> str:
-    angles = list(scoop_data.get("angles") or ["字面表述", "方法中心", "问题中心", "结论中心", "相邻领域", "抢发标题"])
-    n_angles = max(4, len(angles))
-    cx, cy = 300.0, 225.0
-    bands = {
-        "direct": (32.0, 70.0),
-        "method_twin": (70.0, 108.0),
-        "problem_twin": (108.0, 146.0),
-        "neighbor": (146.0, 184.0),
+# ---------------------------------------------------------------------------
+# 5. Evolve Data Models, Text Diffs & HTML Percentage Diagrams
+# ---------------------------------------------------------------------------
+
+
+def _truncate_label(text: str, max_chars: int = 34) -> str:
+    s = _clean(text)
+    if len(s) <= max_chars:
+        return s
+    return s[: max_chars - 1].rstrip() + "…"
+
+
+def _parse_iso_date(val: Any) -> dt.date | None:
+    s = _clean(val)
+    if not s:
+        return None
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        try:
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            return None
+    return None
+
+
+def _evolve_bounds(
+    v1n: int | None,
+    fn: int | None,
+    added: list[str] | None,
+    removed: list[str] | None = None,
+    added_total: int | None = None,
+    removed_total: int | None = None,
+) -> dict[str, int | None]:
+    """Compute exact or arithmetic lower-bound churn stats from counts and itemized lists."""
+    a_shown = len(added or [])
+    r_shown = len(removed or []) if removed is not None else 0
+    a_lb_in = int(added_total) if isinstance(added_total, int) and added_total >= a_shown else a_shown
+    r_lb_in = (int(removed_total) if isinstance(removed_total, int) and removed_total >= r_shown else r_shown) if removed is not None else 0
+    if v1n is None or fn is None:
+        return {"v1": v1n, "fin": fn, "a": a_shown, "r": r_shown if removed is not None else None, "add_lb": a_lb_in, "rem_lb": r_lb_in, "unlisted": max(0, a_lb_in - a_shown)}
+    kept_ub = max(0, min(v1n - r_lb_in, fn - a_lb_in))
+    add_lb = max(a_lb_in, fn - kept_ub)
+    rem_lb = max(r_lb_in, v1n - kept_ub)
+    unlisted = max(0, (add_lb - a_shown) + (rem_lb - r_shown))
+    return {
+        "v1": v1n,
+        "fin": fn,
+        "a": a_shown,
+        "r": r_shown if removed is not None else None,
+        "add_lb": add_lb,
+        "rem_lb": rem_lb,
+        "unlisted": unlisted,
     }
 
-    scoop_items = [e for e in evidence if e.get("scoop_layer") in bands]
-    sector_angle = 2.0 * math.pi / n_angles
-    cells: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
-    for it in scoop_items:
-        ang = int(it.get("angle_index", 0)) % n_angles
-        cells[(it["scoop_layer"], ang)].append(it)
 
-    placed_dots: list[dict[str, Any]] = []
-    overflow: list[tuple[str, int, int]] = []
-    gap = 4.0
-    for (layer, k), group in cells.items():
-        r0, r1 = bands[layer]
-        pad = math.radians(14)
-        a0 = -math.pi / 2.0 + k * sector_angle + pad
-        span = sector_angle - 2.0 * pad
-        has_long_id = any(len(it["id"][1:] if re.fullmatch(r"E\d+", it["id"]) else it["id"]) > 2 for it in group)
-        dot_r = 14.0 if has_long_id else 10.5
-        rows = [r0 + (r1 - r0) * 0.34, r0 + (r1 - r0) * 0.72]
-        caps = [max(1, int((span * r) // (2 * dot_r + gap))) for r in rows]
-        group.sort(key=lambda x: int(re.sub(r"\D", "", x["id"]) or 0))
-        shown = group[: sum(caps)]
-        rest = group[sum(caps):]
-        for ri, sub in enumerate((shown[: caps[0]], shown[caps[0]:])):
-            for j, it in enumerate(sub):
-                theta = a0 + span * (j + 0.5 + (0.35 if ri == 1 else 0.0)) / (len(sub) + (0.35 if ri == 1 else 0.0))
-                placed_dots.append({
-                    "item": it,
-                    "x": cx + rows[ri] * math.cos(theta),
-                    "y": cy + rows[ri] * math.sin(theta),
-                })
-        if rest:
-            overflow.append((layer, k, len(rest)))
+def _parse_abs_snippet(s: str) -> tuple[str, str, str]:
+    txt = _clean(s)
+    m = re.match(r"^(?:\[|\【)?([+\-~]|新增|删改|改动|added|removed|changed)(?:\]|\】)?\s*:?\s*(.*)$", txt, re.I)
+    if m:
+        tag = m.group(1)
+        body = m.group(2)
+        if tag in ("+", "新增", "added"):
+            return "+", "新增", body
+        if tag in ("-", "删改", "removed"):
+            return "-", "删去", body
+        return "~", "微调", body
+    return "~", "摘要变动", txt
 
-    svg = [
-        '<svg class="radar-svg" viewBox="0 0 600 450" role="img" aria-labelledby="radar-svg-title">',
-        f'<title id="radar-svg-title">选题撞车极坐标雷达（共 {len(scoop_items)} 篇候选）</title>',
-        # Outer to inner rings
-        '<circle class="rband rband-neighbor" cx="300" cy="225" r="184"/>',
-        '<circle class="rband rband-problem" cx="300" cy="225" r="146"/>',
-        '<circle class="rband rband-method" cx="300" cy="225" r="108"/>',
-        '<circle class="rband rband-direct" cx="300" cy="225" r="70"/>',
-    ]
 
-    # Quiet zone wedge highlight if provided (for bear-propose)
-    for q_idx in (quiet_angles or []):
-        if 0 <= q_idx < n_angles:
-            a_start = -math.pi / 2.0 + q_idx * sector_angle
-            a_end = a_start + sector_angle
-            r_in, r_out = 32.0, 184.0
-            x1, y1 = cx + r_out * math.cos(a_start), cy + r_out * math.sin(a_start)
-            x2, y2 = cx + r_out * math.cos(a_end), cy + r_out * math.sin(a_end)
-            x3, y3 = cx + r_in * math.cos(a_end), cy + r_in * math.sin(a_end)
-            x4, y4 = cx + r_in * math.cos(a_start), cy + r_in * math.sin(a_start)
-            large = 1 if sector_angle > math.pi else 0
-            svg.append(
-                f'<path class="r-quiet-wedge" d="M {x1:.1f} {y1:.1f} A {r_out} {r_out} 0 {large} 1 {x2:.1f} {y2:.1f} '
-                f'L {x3:.1f} {y3:.1f} A {r_in} {r_in} 0 {large} 0 {x4:.1f} {y4:.1f} Z"/>'
+def _title_word_diff(a: str, b: str) -> list[tuple[str, str]]:
+    wa = a.split()
+    wb = b.split()
+    # Simple LCS word diff
+    la, lb = len(wa), len(wb)
+    dp = [[0] * (lb + 1) for _ in range(la + 1)]
+    for i in range(la - 1, -1, -1):
+        for j in range(lb - 1, -1, -1):
+            dp[i][j] = 1 + dp[i + 1][j + 1] if wa[i].lower() == wb[j].lower() else max(dp[i + 1][j], dp[i][j + 1])
+    out: list[tuple[str, str]] = []
+    i = j = 0
+    while i < la and j < lb:
+        if wa[i].lower() == wb[j].lower():
+            out.append(("eq", wb[j]))
+            i += 1
+            j += 1
+        elif dp[i + 1][j] >= dp[i][j + 1]:
+            out.append(("del", wa[i]))
+            i += 1
+        else:
+            out.append(("ins", wb[j]))
+            j += 1
+    while i < la:
+        out.append(("del", wa[i]))
+        i += 1
+    while j < lb:
+        out.append(("ins", wb[j]))
+        j += 1
+    return out
+
+
+def _derive_evolve_conjectures(m: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return explicit conjectures only; never invent filler prose when no delta exists."""
+    evo = m["evo"]
+    if evo.get("review_evidence_tier") == "verified_review_record":
+        return []
+    structured = evo.get("inferred_structured") or []
+    if structured:
+        return [
+            {
+                "hypothesis": _clean(item.get("hypothesis")),
+                "grounds": [_clean(g) for g in (item.get("grounds") or []) if _clean(g)],
+                "rival": _clean(item.get("rival")),
+            }
+            for item in structured
+            if _clean(item.get("hypothesis"))
+        ]
+    d = evo.get("diff") or {}
+    out: list[dict[str, Any]] = []
+    if d.get("sections_added"):
+        out.append({
+            "hypothesis": f"正文增补独立章节（{'、'.join(d['sections_added'][:3])}），通常对应审稿人对实验边界或消融完整性的追问。",
+            "grounds": [f"实测新增章节：{', '.join(d['sections_added'][:4])}"],
+            "rival": "亦可能是作者定稿前的常规补充与结构梳理。",
+        })
+    if d.get("added_references") or (d.get("added_references_count") or 0) >= 3:
+        cnt = d.get("added_references_total") or d.get("added_references_count") or len(d.get("added_references") or [])
+        out.append({
+            "hypothesis": f"终版新增 {cnt} 处引用，常见于回应“漏引同期/相关工作”的定位质疑。",
+            "grounds": [f"新增引文条目：{'; '.join((d.get('added_references') or [])[:3])}"] if d.get("added_references") else [f"新增参考文献 {cnt} 处"],
+            "rival": "亦可能是投稿期新近见刊论文的正常补引。",
+        })
+    fig_v1, fig_fin = d.get("captions_v1_count"), d.get("captions_final_count")
+    if isinstance(fig_v1, int) and isinstance(fig_fin, int) and fig_fin > fig_v1:
+        out.append({
+            "hypothesis": f"图表数量由 {fig_v1} 增至 {fig_fin}，指向审稿人要求补做定量可视化或案例误差分析。",
+            "grounds": [f"图表变化：{fig_v1} → {fig_fin}"],
+            "rival": "或为期刊排版阶段对复合图表的拆图调整。",
+        })
+    return out
+
+
+def _build_evolve_models(evidence: list[dict[str, Any]], generated_date: str) -> tuple[list[dict[str, Any]], dt.date]:
+    today = _parse_iso_date(generated_date) or dt.date.today()
+    models: list[dict[str, Any]] = []
+    for e in evidence:
+        evo = e.get("evolve") or {}
+        d = evo.get("diff") or {}
+        stage = _clean(evo.get("lifecycle_stage")) or _clean(e.get("kind")) or "preprint_only"
+        vc = int(evo.get("version_count") or evo.get("preprint_version_count") or len(evo.get("preprint_versions") or []) or (1 if evo.get("preprint_id") else 0))
+        latest_v = _clean(evo.get("preprint_latest_version")) or (f"v{vc}" if vc else "")
+
+        v1_date = _parse_iso_date(evo.get("preprint_v1_date"))
+        lat_date = _parse_iso_date(evo.get("preprint_latest_date")) if vc >= 2 else None
+        v_dates: list[tuple[str, dt.date]] = []
+        raw_versions = evo.get("dated_versions") or evo.get("preprint_versions") or []
+        undated_from_list = 0
+        for row in raw_versions:
+            if not isinstance(row, dict):
+                continue
+            v_lbl = _clean(row.get("version"))
+            v_dt = _parse_iso_date(row.get("date"))
+            if v_dt:
+                v_dates.append((v_lbl or f"v{len(v_dates) + 1}", v_dt))
+            else:
+                undated_from_list += 1
+        if not v_dates:
+            if v1_date:
+                v_dates.append(("v1", v1_date))
+            if lat_date and lat_date != v1_date:
+                v_dates.append((latest_v or f"v{vc}", lat_date))
+        v_dates.sort(key=lambda x: x[1])
+        first_preprint_dt = v_dates[0][1] if v_dates else v1_date
+        last_preprint_dt = lat_date or (v_dates[-1][1] if v_dates else first_preprint_dt)
+
+        if isinstance(evo.get("undated_intermediate_count"), int):
+            undated_cnt = max(0, int(evo["undated_intermediate_count"]))
+        elif undated_from_list:
+            undated_cnt = undated_from_list
+        elif vc > len(v_dates) and first_preprint_dt:
+            undated_cnt = max(0, vc - len(v_dates))
+        else:
+            undated_cnt = 0
+
+        formal_dt = _parse_iso_date(evo.get("formal_date"))
+        if formal_dt is None and not evo.get("formal_date_missing") and stage in ("published_confirmed", "published") and evo.get("formal_year"):
+            try:
+                formal_dt = dt.date(int(str(evo["formal_year"])[:4]), 7, 1)
+            except ValueError:
+                formal_dt = None
+
+        cal_end = formal_dt or last_preprint_dt or first_preprint_dt or today
+        d_lat = (last_preprint_dt - first_preprint_dt).days if (last_preprint_dt and first_preprint_dt and vc >= 2) else None
+        d_for = (formal_dt - first_preprint_dt).days if (formal_dt and first_preprint_dt) else None
+        raw_p_days = evo.get("preprint_revision_days") if isinstance(evo.get("preprint_revision_days"), int) else d_lat
+        raw_l_days = evo.get("publication_lag_days") if isinstance(evo.get("publication_lag_days"), int) else d_for
+
+        anchor = _clean(evo.get("iteration_anchor"))
+        if anchor not in ("publication", "latest_preprint", "single_snapshot"):
+            anchor = "publication" if raw_l_days is not None else ("latest_preprint" if raw_p_days is not None else "single_snapshot")
+
+        if anchor == "publication" and raw_l_days is not None:
+            span_days = int(raw_l_days)
+            span_label = f"{span_days}d · v1→出版"
+        elif anchor == "latest_preprint" and raw_p_days is not None:
+            span_days = int(raw_p_days)
+            span_label = f"{span_days}d · v1→{latest_v or '最新'}"
+        elif isinstance(evo.get("iteration_days"), int):
+            span_days = int(evo["iteration_days"])
+            span_label = f"{span_days}d"
+        else:
+            span_days = 0 if first_preprint_dt else None
+            span_label = "单版无跨度" if first_preprint_dt else "未记录日期"
+
+        has_ft = bool(d.get("has_fulltext_diff"))
+        has_obs_delta = bool(
+            evo.get("has_observable_delta")
+            or d.get("has_observable_delta")
+            or d.get("title_changed")
+            or d.get("abstract_diff_snippets")
+            or d.get("added_references")
+            or d.get("sections_added")
+            or d.get("captions_added")
+        )
+        raw_dtier = _clean(evo.get("diff_tier")) or "single_snapshot"
+        if raw_dtier == "fulltext_diff" and has_ft:
+            tier_eff = "fulltext"
+        elif raw_dtier in ("abstract_and_refs_diff", "abstract_refs") and has_obs_delta:
+            tier_eff = "abstract_refs"
+        elif raw_dtier == "single_snapshot":
+            tier_eff = "single"
+        else:
+            tier_eff = "metadata_only"
+
+        sec_v1 = int(d["sections_v1_count"]) if (tier_eff == "fulltext" and isinstance(d.get("sections_v1_count"), (int, float))) else None
+        sec_fin = int(d["sections_final_count"]) if (tier_eff == "fulltext" and isinstance(d.get("sections_final_count"), (int, float))) else None
+        fig_v1 = int(d["captions_v1_count"]) if (tier_eff == "fulltext" and isinstance(d.get("captions_v1_count"), (int, float))) else None
+        fig_fin = int(d["captions_final_count"]) if (tier_eff == "fulltext" and isinstance(d.get("captions_final_count"), (int, float))) else None
+        has_refs_cnt = isinstance(d.get("refs_v1_count"), (int, float)) and isinstance(d.get("refs_final_count"), (int, float))
+        ref_v1 = int(d["refs_v1_count"]) if (tier_eff in ("fulltext", "abstract_refs") and has_refs_cnt) else None
+        ref_fin = int(d["refs_final_count"]) if (tier_eff in ("fulltext", "abstract_refs") and has_refs_cnt) else None
+
+        item_m = {
+            "card": e,
+            "evo": evo,
+            "diff": d,
+            "stage": stage,
+            "anchor": anchor,
+            "v1_date": first_preprint_dt,
+            "last_preprint_dt": last_preprint_dt,
+            "v_dates": v_dates,
+            "undated_cnt": undated_cnt,
+            "formal_dt": formal_dt,
+            "cal_end": cal_end,
+            "vc": vc,
+            "latest_v": latest_v,
+            "span_days": span_days,
+            "span_label": span_label,
+            "has_ft": has_ft,
+            "has_obs_delta": has_obs_delta,
+            "tier_eff": tier_eff,
+            "sec_v1": sec_v1,
+            "sec_fin": sec_fin,
+            "fig_v1": fig_v1,
+            "fig_fin": fig_fin,
+            "ref_v1": ref_v1,
+            "ref_fin": ref_fin,
+            "b_sec": _evolve_bounds(sec_v1, sec_fin, d.get("sections_added"), d.get("sections_removed"), d.get("sections_added_total"), d.get("sections_removed_total")),
+            "b_cap": _evolve_bounds(fig_v1, fig_fin, d.get("captions_added"), None, d.get("captions_added_total"), d.get("captions_removed_total")),
+            "b_ref": _evolve_bounds(ref_v1, ref_fin, d.get("added_references"), None, d.get("refs_added_total") or d.get("added_references_total"), d.get("refs_removed_total")),
+            "rtier": _clean(evo.get("review_evidence_tier")) or "none",
+            "dtier": raw_dtier,
+        }
+        item_m["conjectures"] = _derive_evolve_conjectures(item_m)
+        models.append(item_m)
+    return models, today
+
+
+def _render_evolve_passage(models: list[dict[str, Any]], today: dt.date) -> str:
+    """HTML-percentage version lifecycle passage diagram (1280px & 390px responsive)."""
+    dated = [m for m in models if m["v1_date"] is not None]
+    min_dt = min((m["v1_date"] for m in dated), default=today - dt.timedelta(days=180))
+    max_dt = max((m["cal_end"] for m in dated), default=today)
+    if max_dt <= min_dt:
+        max_dt = min_dt + dt.timedelta(days=180)
+    cal_span = max(30, (max_dt - min_dt).days)
+    max_rel = max([m["span_days"] or 0 for m in models] + [90])
+
+    # Calendar year/quarter ticks (minimum 12% gap to avoid overlap)
+    cal_ticks: list[tuple[float, str]] = []
+    cur_yr = min_dt.year
+    while cur_yr <= max_dt.year + 1:
+        yr_dt = dt.date(cur_yr, 1, 1)
+        if min_dt <= yr_dt <= max_dt:
+            pct = (yr_dt - min_dt).days / cal_span * 100.0
+            if not cal_ticks or abs(pct - cal_ticks[-1][0]) >= 12.0:
+                cal_ticks.append((pct, str(cur_yr)))
+        cur_yr += 1
+    if not cal_ticks:
+        cal_ticks = [(0.0, min_dt.strftime("%Y-%m")), (100.0, max_dt.strftime("%Y-%m"))]
+
+    # Relative day ticks (0d .. max_rel)
+    step_d = 90 if max_rel <= 360 else (180 if max_rel <= 900 else 365)
+    rel_ticks: list[tuple[float, str]] = [(0.0, "v1 (0d)")]
+    t_d = step_d
+    while t_d <= max_rel:
+        pct = t_d / max_rel * 100.0
+        if pct >= 14.0 and (100.0 - pct) >= 8.0:
+            rel_ticks.append((pct, f"+{t_d}d"))
+        t_d += step_d
+    rel_ticks.append((100.0, f"+{max_rel}d"))
+
+    cal_axis_html = "".join(f'<span style="left:{p:.2f}%">{_esc(lbl)}</span>' for p, lbl in cal_ticks)
+    rel_axis_html = "".join(f'<span style="left:{p:.2f}%">{_esc(lbl)}</span>' for p, lbl in rel_ticks)
+
+    rows_html: list[str] = []
+    for m in models:
+        e = m["card"]
+        evo = m["evo"]
+        is_entry = bool(e.get("primary"))
+        badge_entry = '<span class="pill obs sm">▸ 入口</span>' if is_entry else ""
+        badge_undated = f'<span class="pill lac sm">+{m["undated_cnt"]} 无日期版</span>' if m["undated_cnt"] > 0 else ""
+
+        if m["v1_date"] is None:
+            track_inner = (
+                '<div class="psg-seg psg-undated hatch"></div>'
+                '<span class="psg-tag" style="left:50%">日期未记录 · 仅元数据 Π</span>'
             )
+            dur_txt = m["span_label"]
+        else:
+            cal_s = max(0.0, min(97.0, (m["v1_date"] - min_dt).days / cal_span * 100.0))
+            last_p_dt = m["last_preprint_dt"] or m["v1_date"]
+            cal_p_end = max(cal_s, min(99.0, (last_p_dt - min_dt).days / cal_span * 100.0))
+            cal_f_end = max(cal_p_end, min(99.0, ((m["formal_dt"] or last_p_dt) - min_dt).days / cal_span * 100.0))
 
-    # Sector spokes & perimeter angle labels
-    for k, ang_label in enumerate(angles[:n_angles]):
-        a_spoke = -math.pi / 2.0 + k * sector_angle
-        sx, sy = cx + 184.0 * math.cos(a_spoke), cy + 184.0 * math.sin(a_spoke)
-        svg.append(f'<line class="r-spoke" x1="{cx}" y1="{cy}" x2="{sx:.1f}" y2="{sy:.1f}"/>')
-        a_mid = a_spoke + sector_angle / 2.0
-        lx = cx + 200.0 * math.cos(a_mid)
-        ly = cy + 200.0 * math.sin(a_mid)
-        anchor = "middle"
-        if math.cos(a_mid) > 0.35:
-            anchor = "start"
-        elif math.cos(a_mid) < -0.35:
-            anchor = "end"
-        is_quiet = quiet_angles and k in quiet_angles
-        lbl_cls = "r-angle-lbl quiet" if is_quiet else "r-angle-lbl"
-        txt = f"{ang_label[:8]} (安静)" if is_quiet else ang_label[:10]
-        svg.append(f'<text class="{lbl_cls}" x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" dominant-baseline="central">{_esc(txt)}</text>')
+            p_span = max(0, (last_p_dt - m["v1_date"]).days)
+            tot_span = m["span_days"] if m["span_days"] is not None else p_span
+            rel_p_end = max(1.5, min(99.0, p_span / max_rel * 100.0))
+            rel_f_end = max(rel_p_end, min(99.0, tot_span / max_rel * 100.0))
 
-    # Center badge (radius 26 < inner ring 70, never overflows!)
-    svg.append(
-        f'<circle class="r-core" cx="{cx}" cy="{cy}" r="26"/>'
-        f'<text class="r-core-txt" x="{cx}" y="{cy}" text-anchor="middle" dominant-baseline="central">★ 选题</text>'
-    )
+            # Default initial mode is "rel" (Since v1)
+            v_dots: list[str] = []
+            for v_lbl, v_dt in m["v_dates"][:4]:
+                rp = min(99.0, (v_dt - m["v1_date"]).days / max_rel * 100.0)
+                cp = max(0.0, min(99.0, (v_dt - min_dt).days / cal_span * 100.0))
+                v_dots.append(
+                    f'<i class="psg-dot obs psg-pos" style="left:{rp:.2f}%" '
+                    f'data-rel="{rp:.2f}" data-cal="{cp:.2f}" title="{_esc(v_lbl)} ({v_dt.isoformat()})"></i>'
+                )
+            fin_html = ""
+            if m["formal_dt"] is not None:
+                fin_html = (
+                    f'<span class="psg-seg dbl psg-span" style="left:{rel_p_end:.2f}%;width:{max(0.8, rel_f_end - rel_p_end):.2f}%" '
+                    f'data-rel-l="{rel_p_end:.2f}" data-rel-w="{max(0.8, rel_f_end - rel_p_end):.2f}" '
+                    f'data-cal-l="{cal_p_end:.2f}" data-cal-w="{max(0.8, cal_f_end - cal_p_end):.2f}"></span>'
+                    f'<i class="psg-dot tes psg-pos" style="left:{rel_f_end:.2f}%" '
+                    f'data-rel="{rel_f_end:.2f}" data-cal="{cal_f_end:.2f}" title="{_esc(evo.get("formal_venue") or e["venue"])}"></i>'
+                )
 
-    # Ring micro-labels centered on 12-o'clock axis with pill backdrop
-    for layer_key, label_txt in (("direct", "直接"), ("method_twin", "方法"), ("problem_twin", "问题"), ("neighbor", "邻居")):
-        r_mid = (bands[layer_key][0] + bands[layer_key][1]) / 2.0
-        y_tag = cy - r_mid
-        svg.append(
-            f'<rect class="r-ring-bg" x="{cx - 16:.1f}" y="{y_tag - 8:.1f}" width="32" height="16" rx="8"/>'
-            f'<text class="r-ring-tag" x="{cx:.1f}" y="{y_tag:.1f}" text-anchor="middle" dominant-baseline="central">{label_txt}</text>'
+            track_inner = (
+                f'<span class="psg-seg obs psg-span" style="left:0.00%;width:{max(0.8, rel_p_end):.2f}%" '
+                f'data-rel-l="0.00" data-rel-w="{max(0.8, rel_p_end):.2f}" '
+                f'data-cal-l="{cal_s:.2f}" data-cal-w="{max(0.8, cal_p_end - cal_s):.2f}"></span>'
+                f'{"".join(v_dots)}{fin_html}'
+            )
+            dur_txt = m["span_label"]
+
+        rows_html.append(
+            f'<a href="#{_esc(e["id"])}" class="psg-row" data-eid="{_esc(e["id"])}">'
+            f'<div class="psg-id"><span class="eid-chip">{_esc(e["id"])}</span></div>'
+            f'<div class="psg-name"><div class="psg-title">{_esc(e["title"])}</div>'
+            f'<div class="psg-sub">{_esc(e["authors_year"])} {badge_entry}{badge_undated}</div></div>'
+            f'<div class="psg-track">{track_inner}</div>'
+            f'<div class="psg-dur">{_esc(dur_txt)}</div></a>'
         )
 
-    # Capsule pill dots
-    for pd in placed_dots:
-        it = pd["item"]
-        layer = it["scoop_layer"]
-        short_id = it["id"][1:] if re.fullmatch(r"E\d+", it["id"]) else it["id"]
-        w = max(21.0, 8.0 + 6.8 * len(short_id))
-        tip = f'{it["id"]} · {it["authors_year"]} · {dict(SCOOP_LAYERS).get(layer, layer)} · {it["title"][:60]}'
-        svg.append(
-            f'<a href="#{it["id"]}"><g class="rdot lvl-{layer}" tabindex="0" data-tip="{_esc(tip)}">'
-            f'<title>{_esc(tip)}</title>'
-            f'<rect x="{pd["x"] - w / 2.0:.1f}" y="{pd["y"] - 10.5:.1f}" width="{w:.1f}" height="21" rx="10.5"/>'
-            f'<text x="{pd["x"]:.1f}" y="{pd["y"]:.1f}" text-anchor="middle" dominant-baseline="central">{_esc(short_id)}</text>'
-            f"</g></a>"
-        )
-
-    svg.append("</svg>")
-    return "\n".join(svg)
-
-
-# ---------------------------------------------------------------------------
-# Section Renderers (HTML Components)
-# ---------------------------------------------------------------------------
-
-def _render_evidence_card(ev: dict[str, Any], valid_eids: set[str] | None = None, show_response: bool = False) -> str:
-    eids_set = valid_eids or set()
-    cls = "evidence-item"
-    kind_attr = ev.get("scoop_layer") or ev.get("category") or ev.get("kind") or "direct"
-    title_html = f'<a class="doi-link" href="{_esc(ev["url"])}" target="_blank" rel="noopener" data-doi="{_esc(ev["doi"])}">{_esc(ev["title"])}</a>' if ev.get("url") else _esc(ev["title"])
-
-    if ev.get("scoop_layer"):
-        cat_zh = dict(SCOOP_LAYERS).get(ev["scoop_layer"], ev["scoop_layer"])
-    else:
-        cat_label = ev.get("category") or ev.get("kind")
-        cat_zh = {
-            "direct": "直接支撑", "partial": "部分支撑", "indirect": "间接相关",
-            "contradiction": "直接矛盾", "boundary": "边界条件", "alternative": "替代解释",
-            "method": "方法批评", "replication": "复制失败",
-        }.get(cat_label, cat_label)
-
-    meta_parts = [b for b in (ev.get("venue"), ev.get("source")) if b]
-    if ev.get("level_label") and ev["level_label"] != cat_zh:
-        meta_parts.append(f'{cat_zh} ({ev["level_label"]})')
-    else:
-        meta_parts.append(str(cat_zh))
-    if ev.get("is_preprint"):
-        meta_parts.append("预印本")
-    if ev.get("citations") is not None:
-        meta_parts.append(f'被引 {ev["citations"]}')
-    if ev.get("claim_ids"):
-        meta_parts.append(" / ".join(ev["claim_ids"]))
-    if ev.get("query_id"):
-        meta_parts.append(f'检索 {ev["query_id"]}')
-    if ev.get("doi"):
-        meta_parts.append(f'DOI: {ev["doi"]}')
-    sub_html = f'<div class="item-meta">{_esc(" · ".join(meta_parts))}</div>' if meta_parts else ""
-
-    pb_rows = []
-    if ev.get("study_design"):
-        pb_rows.append(f'<div class="pb-row"><span class="pb-label">研究设计与对象</span><div class="pb-val">{_inline_md_to_html(ev["study_design"], eids_set)}</div></div>')
-    if ev.get("key_findings"):
-        lis = "".join(f'<li>{_inline_md_to_html(kf, eids_set)}</li>' for kf in ev["key_findings"])
-        pb_rows.append(f'<div class="pb-row"><span class="pb-label">核心发现与证据</span><div class="pb-val"><ul class="pb-list">{lis}</ul></div></div>')
-    elif ev.get("abstract_zh"):
-        pb_rows.append(f'<div class="pb-row"><span class="pb-label">内容要点</span><div class="pb-val">{_inline_md_to_html(ev["abstract_zh"], eids_set)}</div></div>')
-    if ev.get("implication"):
-        pb_rows.append(f'<div class="pb-row"><span class="pb-label">对本主题启示与边界</span><div class="pb-val">{_inline_md_to_html(ev["implication"], eids_set)}</div></div>')
-    breakdown_html = f'<div class="paper-breakdown">{"".join(pb_rows)}</div>' if pb_rows else ""
-
-    resp_html = f'<div class="response-box"><strong>审稿回应与实验预案：</strong>{_inline_md_to_html(ev["response"], eids_set)}</div>' if (show_response or ev.get("response")) and ev.get("response") else ""
-
-    abs_parts = []
-    if ev.get("key_findings") and ev.get("abstract_zh"):
-        abs_parts.append(f'<div class="abs-zh"><strong>中文背景补充：</strong>{_esc(ev["abstract_zh"])}</div>')
-    if ev.get("abstract_en"):
-        abs_parts.append(f'<div class="abs-en"><strong>Original abstract：</strong>{_esc(ev["abstract_en"])}</div>')
-    elif ev.get("tldr_en"):
-        abs_parts.append(f'<div class="abs-en"><strong>AI TLDR：</strong>{_esc(ev["tldr_en"])}</div>')
-
-    details_html = ""
-    if abs_parts:
-        details_html = (
-            '<details class="abstract">'
-            '<summary>查看英文原文摘要（Original abstract）</summary>'
-            f'<div class="abstract-text">{"".join(abs_parts)}</div>'
-            '</details>'
-        )
-
-    bib_id = f'bib-{ev["id"]}'
     return (
-        f'<article id="{_esc(ev["id"])}" class="{cls} evidence-card" data-kind="{_esc(kind_attr)}">\n'
-        f'  <div class="item-head">\n'
-        f'    <h3 class="item-title"><span class="eid-label">{_esc(ev["id"])}</span> {_esc(ev["authors_year"])} · {title_html}</h3>\n'
-        f'    <button type="button" class="text-action copy-one" data-copy="{bib_id}">复制 BibTeX</button>\n'
-        f'  </div>\n'
-        f'  {sub_html}\n'
-        f'  <p class="insight">{_inline_md_to_html(ev["relation"], eids_set)}</p>\n'
-        f'  {breakdown_html}\n'
-        f'  {resp_html}\n'
-        f'  {details_html}\n'
-        f'  <textarea hidden readonly id="{bib_id}">{_esc(ev["bib"])}</textarea>\n'
-        f'</article>'
+        '<div class="plate psg" data-psg-mode="rel">'
+        '<div class="psg-head">'
+        '<div class="seg" role="group" aria-label="时间标尺切换">'
+        '<button type="button" data-psg-set="rel" aria-pressed="true">Since v1 (相对天)</button>'
+        '<button type="button" data-psg-set="cal" aria-pressed="false">Calendar (日历轴)</button>'
+        '</div>'
+        '<span class="muted sm">点击任意泳道直达对应档案卡</span></div>'
+        '<div class="psg-ruler">'
+        f'<div class="psg-axis axis-rel">{rel_axis_html}</div>'
+        f'<div class="psg-axis axis-cal" hidden>{cal_axis_html}</div>'
+        '</div>'
+        f'<div class="psg-list">{"".join(rows_html)}</div>'
+        '<div class="cap">'
+        '<span><i class="lg-dot" style="background:var(--obs)"></i>实测预印本修订期</span>'
+        '<span><i class="lg-dot" style="border:2px solid var(--tes);background:var(--paper)"></i>正式录用/刊出节点</span>'
+        '<span><i class="lg-dot hatch"></i>日期未记录 / 仅元数据 Π</span>'
+        '</div></div>'
     )
 
 
-def _render_cards_with_filter(
-    cards: list[dict[str, Any]],
-    scope_id: str,
-    filter_options: list[tuple[str, str]],
+def _render_evolve_dumbbell(models: list[dict[str, Any]]) -> str:
+    """HTML-percentage dumbbell chart: Cobalt for ALL measured change (growth & contraction)."""
+    metrics = [
+        ("sec", "章节结构", "sec_v1", "sec_fin", "节", "b_sec"),
+        ("fig", "图表数量", "fig_v1", "fig_fin", "张", "b_cap"),
+        ("ref", "参考文献", "ref_v1", "ref_fin", "篇", "b_ref"),
+    ]
+    scales: dict[str, int] = {}
+    for mk, _, k0, k1, _, _ in metrics:
+        vals = [v for m in models for v in (m[k0], m[k1]) if isinstance(v, int) and v > 0]
+        scales[mk] = max(vals) if vals else 1
+
+    rows: list[str] = []
+    if not models:
+        return ""
+
+    for m in models:
+        e = m["card"]
+        tier_eff = m["tier_eff"]
+        cells: list[str] = []
+        if tier_eff in ("single", "metadata_only"):
+            msg = "单版本快照（无早期对照 · Π）" if tier_eff == "single" else "双端仅元数据（无开放全文可比对 · Π）"
+            cells.append(f'<div class="db-void hatch">{msg}</div>')
+        else:
+            for mk, mlbl, k0, k1, unit, b_key in metrics:
+                v0, v1 = m[k0], m[k1]
+                b = m[b_key]
+                if v0 is None or v1 is None:
+                    if mk == "ref" and (b.get("add_lb") or 0) > 0:
+                        cells.append(
+                            f'<div class="db-cell"><span class="db-m">{mlbl}</span>'
+                            f'<div class="db-bar-na hatch"></div><small>+{b["add_lb"]} 篇新增引文</small></div>'
+                        )
+                    else:
+                        cells.append(
+                            f'<div class="db-cell"><span class="db-m">{mlbl}</span>'
+                            f'<div class="db-bar-na hatch"></div><small class="muted">无全文 Π</small></div>'
+                        )
+                    continue
+                sc = max(1, scales[mk])
+                p0 = max(4.0, min(94.0, v0 / sc * 88.0 + 4.0))
+                p1 = max(4.0, min(94.0, v1 / sc * 88.0 + 4.0))
+                lo, hi = min(p0, p1), max(p0, p1)
+                delta = v1 - v0
+                d_str = f"+{delta}" if delta > 0 else ("0" if delta == 0 else f"−{abs(delta)}")
+                bound_note = ""
+                if (b.get("add_lb") or 0) > 0 and (b.get("unlisted") or 0) > 0:
+                    bound_note = f" · ≥+{b['add_lb']}变"
+                bar_style = f"left:{lo:.1f}%;width:{max(1.0, hi - lo):.1f}%"
+                cells.append(
+                    f'<div class="db-cell"><span class="db-m">{mlbl}</span>'
+                    f'<div class="db-line"><span class="db-rng" style="{bar_style}"></span>'
+                    f'<i class="db-p0" style="left:{p0:.1f}%" title="v1: {v0}{unit}"></i>'
+                    f'<i class="db-p1" style="left:{p1:.1f}%" title="终版: {v1}{unit}"></i></div>'
+                    f'<small>{v0}→{v1} ({d_str}{bound_note})</small></div>'
+                )
+        rows.append(
+            f'<div class="db-row"><div class="db-head"><a class="eref" href="#{_esc(e["id"])}">{_esc(e["id"])}</a> '
+            f'<span class="db-name">{_esc(_truncate_label(e["title"], 46))}</span></div>'
+            f'<div class="db-cols">{"".join(cells)}</div></div>'
+        )
+
+    return (
+        '<div class="plate db">'
+        f'<div class="db-list">{"".join(rows)}</div>'
+        '<div class="cap">'
+        '<span><i class="lg-dot" style="border:2px solid var(--obs);background:var(--paper)"></i>空心点 早期版本 (v1)</span>'
+        '<span><i class="lg-dot" style="background:var(--obs)"></i>实心点 终版/正式版（增长与精简同用 Cobalt 观测色）</span>'
+        '<span><i class="lg-dot hatch"></i>斜纹 无全文结构对照 / 单版快照 Π</span>'
+        '</div></div>'
+    )
+
+
+def render_svg_evolve_matrix(evidence: list[dict[str, Any]]) -> str:
+    """Backward-compatible wrapper returning unified HTML dumbbell chart."""
+    models, _ = _build_evolve_models(evidence, dt.date.today().isoformat())
+    return _render_evolve_dumbbell(models)
+
+
+# ---------------------------------------------------------------------------
+# 6. Unified HTML Components & All 9 Signature Visuals
+# ---------------------------------------------------------------------------
+
+
+def _tok(
+    eid: str,
+    level: int = 0,
+    tone: str = "obs",
+    href: str = "",
+    title: str = "",
+) -> str:
+    """Compact semantic unit token: E-code + 0..3 discrete strength ticks."""
+    target = href or f"#{eid}"
+    cls = f"tok tok-{tone}"
+    t_attr = f' title="{_esc(title)}"' if title else ""
+    d_attr = f' data-d="{level}"' if level in (1, 2, 3) else ""
+    bars = ('<i></i>' * level) if level in (1, 2, 3) else '<i class="u"></i>'
+    return f'<a class="{cls}" href="{_esc(target)}"{d_attr}{t_attr}><b>{_esc(eid)}</b><span class="tbars" aria-hidden="true">{bars}</span></a>'
+
+
+def _void(label: str) -> str:
+    return f'<div class="void hatch">{_esc(label)}</div>'
+
+
+def _render_masthead(spec: dict[str, Any]) -> str:
+    skill = spec["skill"]
+    meta = SKILL_THEMES[skill]
+    n_ev = len(spec["evidence"])
+    n_q = len(spec["queries"])
+    backends = " / ".join(spec["search_backends"])
+    return (
+        '<header class="mast">'
+        '<div class="mast-top">'
+        '<div class="brand-lockup">'
+        f'<svg class="sigil" aria-hidden="true"><use href="#sg-{_esc(skill)}"/></svg>'
+        f'<span class="kicker">BEAR RESEARCH · {_esc(skill.upper())} · {_esc(spec["date"])}</span>'
+        '</div>'
+        f'<div class="meta">{n_ev} 篇证据 · {n_q} 轮检索 · {_esc(backends)}</div>'
+        '</div>'
+        f'<h1 class="h1">{_esc(spec["topic"])}</h1>'
+        f'<p class="subkicker">{_esc(meta["name"])}</p>'
+        '</header>'
+    )
+
+
+def _render_verdict(spec: dict[str, Any], valid_eids: set[str]) -> str:
+    verdict = spec.get("verdict") or {}
+    metrics = spec.get("metrics") or []
+    sig_val = verdict.get("signal")
+    sig_html = ""
+    if isinstance(sig_val, int) and 1 <= sig_val <= 3:
+        bars = "".join(f'<i class="{"on" if i <= sig_val else ""}"></i>' for i in range(1, 4))
+        sig_html = f'<span class="vsig" title="综合信号强度 {sig_val}/3">{bars}</span>'
+    elif _clean(sig_val):
+        s_str = _clean(sig_val)
+        n_bars = 3 if any(k in s_str for k in ("强", "高", "strong", "high", "确认", "充分")) else (2 if any(k in s_str for k in ("中", "混合", "部分", "mid", "mixed")) else 1)
+        bars = "".join(f'<i class="{"on" if i <= n_bars else ""}"></i>' for i in range(1, 4))
+        sig_html = f'<span class="vsig" title="{_esc(s_str)}">{bars}</span><span class="pill sm">{_esc(s_str)}</span>'
+
+    tri = verdict.get("tri")
+    if isinstance(tri, list) and len(tri) == 3:
+        cards = []
+        for idx, card in enumerate(tri):
+            tone_cls = ("obs", "tes", "con")[idx]
+            cards.append(
+                f'<div class="tri-card {tone_cls}">'
+                f'<div class="eyebrow">{_esc(card.get("eyebrow"))}</div>'
+                f'<div class="tri-t">{_inline_md_to_html(card.get("title") or "", valid_eids)}</div>'
+                f'<p class="tri-n">{_inline_md_to_html(card.get("note") or "", valid_eids)}</p>'
+                '</div>'
+            )
+        tri_html = f'<div class="tri-grid">{"".join(cards)}</div>'
+    else:
+        eyebrow = _clean(verdict.get("eyebrow")) or "核心判据"
+        v_title = _clean(verdict.get("title")) or "暂无综合判断"
+        v_note = _clean(verdict.get("note"))
+        tri_html = (
+            '<div class="verdict-main">'
+            f'<div class="eyebrow-row"><span class="eyebrow">{_esc(eyebrow)}</span>{sig_html}</div>'
+            f'<div class="v-title">{_inline_md_to_html(v_title, valid_eids)}</div>'
+            + (f'<p class="v-note">{_inline_md_to_html(v_note, valid_eids)}</p>' if v_note else "")
+            + '</div>'
+        )
+
+    m_html = ""
+    if metrics:
+        items = []
+        for m in metrics[:4]:
+            m_class = "m-val" + (" m-na" if str(m.get("value") or "").strip() in ("—", "0/0", "待补充") else "")
+            items.append(
+                f'<div class="metric"><div class="{m_class}">{_esc(m.get("value"))}</div>'
+                f'<div class="m-lbl">{_esc(m.get("label"))}</div>'
+                + (f'<div class="m-sub">{_esc(m.get("sub"))}</div>' if m.get("sub") else "")
+                + '</div>'
+            )
+        m_html = f'<div class="metrics-2x2">{"".join(items)}</div>'
+
+    grid_cls = "verdict has-metrics" if m_html else "verdict"
+    return f'<section class="{grid_cls}">{tri_html}{m_html}</section>'
+
+
+def _render_folio(
+    ev: dict[str, Any],
+    valid_eids: set[str],
+    open_default: bool,
+    is_evolve: bool = False,
+    show_response: bool = False,
+    extra_attrs: str = "",
+) -> str:
+    eid = ev["id"]
+    open_attr = " open" if open_default else ""
+    lvl_txt = ev["level_label"] if ev.get("level_explicit") else "未分级"
+    cites_txt = f' · 被引 {ev["citations"]}' if ev.get("citations") is not None else ""
+    ppr_txt = " · 预印本" if ev.get("is_preprint") else ""
+    venue_txt = ev["venue"] or ev["source"] or "出处未详"
+    q_txt = f' · {ev["query_id"]}' if ev.get("query_id") else ""
+
+    # Tone badge on EID
+    if ev.get("stance") == "counter":
+        eid_cls = "eid-chip con"
+    elif ev.get("evolve"):
+        eid_cls = "eid-chip obs"
+    else:
+        eid_cls = "eid-chip obs"
+
+    # Evolve header tags (1 concise pill inside summary; full diff details in body)
+    evo = ev.get("evolve")
+    evo_tags = ""
+    data_lens = ""
+    if is_evolve and evo:
+        d = evo.get("diff") or {}
+        rtier = _clean(evo.get("review_evidence_tier")) or "none"
+        dtier = _clean(evo.get("diff_tier")) or "single_snapshot"
+        has_obs_flag = bool(
+            evo.get("has_observable_delta")
+            or d.get("has_observable_delta")
+            or d.get("has_fulltext_diff")
+            or d.get("title_changed")
+            or d.get("abstract_diff_snippets")
+            or d.get("added_references")
+            or d.get("sections_added")
+            or d.get("captions_added")
+        )
+        tags = []
+        if rtier == "verified_review_record":
+            tags.append('<span class="pill tes sm">公开审稿</span>')
+        elif has_obs_flag:
+            tags.append('<span class="pill obs sm">观测差异</span>')
+        elif evo.get("inferred_reviewer_pushback"):
+            tags.append('<span class="pill conj sm">Diff 推演</span>')
+        else:
+            tags.append(f'<span class="pill lac sm">{_esc("单版快照" if dtier == "single_snapshot" else "仅元数据")}</span>')
+        evo_tags = f' <span class="f-tags">{"".join(tags)}</span>'
+        has_obs = "1" if has_obs_flag else "0"
+        has_rev = "1" if rtier == "verified_review_record" else "0"
+        has_conj = "1" if evo.get("inferred_reviewer_pushback") else "0"
+        data_lens = f' data-obs="{has_obs}" data-rev="{has_rev}" data-conj="{has_conj}"'
+
+    # Summary contains ONLY pure title + meta + chevron (zero nested buttons!)
+    summary_html = (
+        f'<summary class="f-sum">'
+        f'<span class="{eid_cls}">{_esc(eid)}</span>'
+        f'<span class="f-main">'
+        f'<span class="f-title">{_esc(ev["title"])}{evo_tags}</span>'
+        f'<span class="f-meta">{_esc(ev["authors_year"])} · {_esc(venue_txt)}{ppr_txt}{cites_txt} · {_esc(lvl_txt)}{_esc(q_txt)}</span>'
+        f'</span>'
+        f'<span class="chev" aria-hidden="true">▾</span>'
+        f'</summary>'
+    )
+
+    # Links + Copy BibTeX INSIDE .f-body
+    links: list[str] = []
+    if ev.get("url"):
+        links.append(f'<a class="link-btn" href="{_esc(ev["url"])}" target="_blank" rel="noopener">原文链接 ↗</a>')
+    if ev.get("doi"):
+        links.append(f'<a class="link-btn" href="https://doi.org/{_esc(ev["doi"])}" target="_blank" rel="noopener">DOI ↗</a>')
+    if ev.get("arxiv_id"):
+        links.append(f'<a class="link-btn" href="https://arxiv.org/abs/{_esc(ev["arxiv_id"])}" target="_blank" rel="noopener">arXiv:{_esc(ev["arxiv_id"])} ↗</a>')
+
+    strip_html = (
+        '<div class="fb-strip">'
+        f'<div class="rel-line"><strong>核心定位：</strong>{_inline_md_to_html(ev["relation"] or "—", valid_eids)}</div>'
+        '<div class="fb-acts">'
+        f'{"".join(links)}'
+        f'<button type="button" class="btn sm" data-copy-bib="{_esc(eid)}">复制 BibTeX</button>'
+        '</div></div>'
+    )
+
+    blocks: list[str] = []
+    if ev.get("study_design"):
+        blocks.append(f'<div class="fb"><h5>研究设计与对象</h5><p>{_inline_md_to_html(ev["study_design"], valid_eids)}</p></div>')
+    if ev.get("key_findings"):
+        lis = "".join(f'<li>{_inline_md_to_html(kf, valid_eids)}</li>' for kf in ev["key_findings"])
+        blocks.append(f'<div class="fb"><h5>核心发现与证据</h5><ul>{lis}</ul></div>')
+    if ev.get("implication"):
+        blocks.append(f'<div class="fb obs"><h5>对本主题的启示与边界</h5><p>{_inline_md_to_html(ev["implication"], valid_eids)}</p></div>')
+
+    if evo:
+        d = evo.get("diff") or {}
+        dtier = _clean(evo.get("diff_tier")) or "single_snapshot"
+        rtier = _clean(evo.get("review_evidence_tier")) or "none"
+        trace_parts = [f'<code>{_esc(evo.get("preprint_id") or "无预印本ID")}</code> ({_esc(evo.get("preprint_v1_date") or "?")})']
+        if evo.get("preprint_latest_version"):
+            trace_parts.append(f'→ <code>{_esc(evo["preprint_latest_version"])}</code>')
+        if evo.get("formal_venue"):
+            trace_parts.append(f'→ <strong>{_esc(evo["formal_venue"])}</strong> ({_esc(evo.get("formal_year") or ev["year"])})')
+
+        diff_items: list[str] = []
+        if d.get("title_changed") and evo.get("preprint_v1_title"):
+            diff_chunks = []
+            for op, w in _title_word_diff(evo["preprint_v1_title"], ev["title"]):
+                if op == "eq":
+                    diff_chunks.append(_esc(w))
+                elif op == "del":
+                    diff_chunks.append(f'<del class="td-del">{_esc(w)}</del>')
+                else:
+                    diff_chunks.append(f'<ins class="td-ins">{_esc(w)}</ins>')
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">标题演变</span><span>{" ".join(diff_chunks)}</span></div>')
+        for snip in (d.get("abstract_diff_snippets") or [])[:4]:
+            sym, lbl, body = _parse_abs_snippet(snip)
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">{_esc(lbl)}</span><span>{_esc(body)}</span></div>')
+        if d.get("sections_added"):
+            chips = " ".join(f'<span class="pill sm">{_esc(s)}</span>' for s in d["sections_added"][:10])
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">新增章节</span><span>{chips}</span></div>')
+        if d.get("captions_added"):
+            cap_txt = "；".join(d["captions_added"][:3])
+            fig_v1, fig_fin = d.get("captions_v1_count"), d.get("captions_final_count")
+            fig_pre = f"{fig_v1}→{fig_fin} 张（代表新增：" if (isinstance(fig_v1, int) and isinstance(fig_fin, int)) else "新增图表："
+            fig_suf = "）" if fig_pre.endswith("：") else ""
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">图表变动</span><span>{_esc(fig_pre)}{_esc(cap_txt)}{fig_suf}</span></div>')
+        c_refs = len(d.get("added_references") or [])
+        t_refs = d.get("refs_added_total") or d.get("added_references_total") or d.get("added_references_count")
+        tot_r = int(t_refs) if isinstance(t_refs, (int, float)) else c_refs
+        if c_refs > 0 or tot_r > 0:
+            ex_txt = "；".join((d.get("added_references") or [])[:4])
+            cnt_txt = f"{tot_r} 条（展示代表 {c_refs} 条）" if (tot_r > c_refs and c_refs > 0) else f"{tot_r} 条"
+            tail_r = f"：{_esc(ex_txt)}" if ex_txt else ""
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">新增引用</span><span>{_esc(cnt_txt)}{tail_r}</span></div>')
+        if evo.get("modified_axes"):
+            ax_labels = dict(EVOLVE_REVIEW_AXES)
+            ax_chips = " ".join(f'<span class="pill obs sm">{_esc(ax_labels.get(k, k))}</span>' for k in evo["modified_axes"])
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">改动轴向</span><span>{ax_chips}</span></div>')
+        if evo.get("observed_summary"):
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">演化综述</span><span>{_inline_md_to_html(evo["observed_summary"], valid_eids)}</span></div>')
+        if not diff_items:
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">对比边界</span><span class="muted">{_esc(EVOLVE_DIFF_LABELS.get(dtier, dtier))}</span></div>')
+
+        blocks.append(
+            f'<div class="fb obs"><h5>版本演变与实测差异 · {_esc(EVOLVE_DIFF_LABELS.get(dtier, dtier))}</h5>'
+            f'<div class="ed-trace">{" ".join(trace_parts)}</div>'
+            f'<div class="ed-list">{"".join(diff_items)}</div></div>'
+        )
+
+        if rtier == "verified_review_record" and (evo.get("verified_review_points") or evo.get("verified_review_excerpts")):
+            pts = evo.get("verified_review_points") or evo.get("verified_review_excerpts")
+            lis = "".join(f'<li>{_inline_md_to_html(p, valid_eids)}</li>' for p in pts[:5])
+            blocks.append(f'<div class="fb tes"><h5>公开审稿实录 ({_esc(evo.get("review_transport") or "OpenReview")})</h5><ul>{lis}</ul></div>')
+
+        conjs = evo.get("inferred_structured") or [{"hypothesis": x, "grounds": [], "rival": ""} for x in (evo.get("inferred_reviewer_pushback") or [])]
+        if conjs:
+            c_lis = []
+            for cj in conjs[:4]:
+                hyp = _inline_md_to_html(cj.get("hypothesis") or "", valid_eids)
+                gr = "; ".join(cj.get("grounds") or [])
+                rv = cj.get("rival") or ""
+                meta_s = []
+                if gr:
+                    meta_s.append(f"依据：{_esc(gr)}")
+                if rv:
+                    meta_s.append(f"替代解释：{_esc(rv)}")
+                c_lis.append(f'<li><div>{hyp}</div>' + (f'<small class="muted">{" · ".join(meta_s)}</small>' if meta_s else "") + '</li>')
+            blocks.append(f'<div class="fb conj"><h5>审稿反馈推演（基于实测差异 · 非审稿原文）</h5><ul>{"".join(c_lis)}</ul></div>')
+
+    if show_response or ev.get("response"):
+        if ev.get("response"):
+            blocks.append(f'<div class="fb con"><h5>审稿回应与实验预案</h5><p>{_inline_md_to_html(ev["response"], valid_eids)}</p></div>')
+
+    abs_html = ""
+    if ev.get("abstract_en") or ev.get("tldr_en") or ev.get("abstract_zh"):
+        parts = []
+        if ev.get("abstract_zh"):
+            parts.append(f'<p><strong>中文要点：</strong>{_esc(ev["abstract_zh"])}</p>')
+        if ev.get("abstract_en"):
+            parts.append(f'<p><strong>Original Abstract:</strong> {_esc(ev["abstract_en"])}</p>')
+        elif ev.get("tldr_en"):
+            parts.append(f'<p><strong>[AI TLDR]:</strong> {_esc(ev["tldr_en"])}</p>')
+        abs_html = f'<details class="abs-fold"><summary>英文原文摘要 / 中文要点</summary><div class="abs-body">{"".join(parts)}</div></details>'
+
+    return (
+        f'<details class="folio" id="{_esc(eid)}" data-kind="{_esc(ev["kind"])}" data-cat="{_esc(ev["category"])}" '
+        f'data-layer="{_esc(ev["scoop_layer"])}" data-phase="{_esc(ev["phase"])}" data-stance="{_esc(ev["stance"])}"'
+        f'{data_lens}{extra_attrs}{open_attr}>'
+        f'{summary_html}<div class="f-body">{strip_html}{"".join(blocks)}{abs_html}</div></details>'
+    )
+
+
+def _render_folio_section(
+    spec: dict[str, Any],
+    section_title: str,
+    filter_attr: str = "",
+    filters: list[tuple[str, str]] | None = None,
     valid_eids: set[str] | None = None,
     show_response: bool = False,
+    group_prefix: str = "flt",
+    extra_attr_fn: Any = None,
 ) -> str:
-    if not cards:
-        return '<div class="empty">该组未检索到符合条件的文献。</div>'
-    btns = ['<button type="button" class="filter-btn" data-filter="all" aria-pressed="true">全部 ({n})</button>'.format(n=len(cards))]
-    for val, lbl in filter_options:
-        cnt = sum(1 for c in cards if (c.get("scoop_layer") or c.get("category") or c.get("kind")) == val)
-        btns.append(f'<button type="button" class="filter-btn" data-filter="{_esc(val)}" aria-pressed="false">{_esc(lbl)} ({cnt})</button>')
+    evidence = spec["evidence"]
+    valid = valid_eids or {e["id"] for e in evidence}
+    card_open_opt = _clean((spec.get("report_options") or {}).get("card_open")).lower()
+    if card_open_opt not in ("all", "first", "none"):
+        card_open_opt = "first" if spec["skill"] == "bear-paper-evolve" else "all"
 
-    cards_html = "\n".join(_render_evidence_card(c, valid_eids=valid_eids, show_response=show_response) for c in cards)
-    return (
-        f'<div class="toolbar">\n'
-        f'  <div class="filter-bar" data-filter-group="{scope_id}">{"".join(btns)}</div>\n'
-        f'  <div class="toolbar-actions">\n'
-        f'    <input type="search" class="search-input" data-search="{scope_id}" placeholder="筛选标题 / 作者 / 编号…" aria-label="筛选文献">\n'
-        f'    <button type="button" class="tool-button" data-expand="{scope_id}">展开全部原文摘要</button>\n'
-        f'  </div>\n'
-        f'</div>\n'
-        f'<div id="{scope_id}" class="cards-list">\n{cards_html}\n</div>'
+    is_evolve = spec["skill"] == "bear-paper-evolve"
+    folios: list[str] = []
+    for idx, ev in enumerate(evidence):
+        op = card_open_opt == "all" or (card_open_opt == "first" and idx == 0)
+        ex_attr = extra_attr_fn(ev) if extra_attr_fn else ""
+        folios.append(_render_folio(ev, valid, op, is_evolve=is_evolve, show_response=show_response, extra_attrs=ex_attr))
+
+    flt_html = ""
+    if filters and filter_attr:
+        btns = ['<button type="button" data-flt-val="all" aria-pressed="true">全部</button>']
+        for fval, flbl in filters:
+            btns.append(f'<button type="button" data-flt-val="{_esc(fval)}" aria-pressed="false">{_esc(flbl)}</button>')
+        flt_html = f'<div class="seg" data-flt-attr="{_esc(filter_attr)}" data-flt-target="{_esc(group_prefix)}">{"".join(btns)}</div>'
+
+    toolbar = (
+        '<div class="folio-bar">'
+        f'{flt_html}'
+        '<div class="folio-ops">'
+        f'<span class="muted sm" data-flt-count="{_esc(group_prefix)}">共 {len(evidence)} 篇</span>'
+        f'<button type="button" class="btn sm" data-fold-target="{_esc(group_prefix)}" data-fold-act="open">全部展开</button>'
+        f'<button type="button" class="btn sm" data-fold-target="{_esc(group_prefix)}" data-fold-act="close">全部折叠</button>'
+        '</div></div>'
     )
+    return (
+        f'<section class="section"><h2 class="sec-h">{_esc(section_title)}</h2>'
+        f'{toolbar}<div class="folio-list" id="{_esc(group_prefix)}">{"".join(folios)}</div></section>'
+    )
+
+
+def _render_timeline(
+    trace_data: dict[str, Any], ev_map: dict[str, dict[str, Any]], is_onboard: bool = False
+) -> str:
+    core_q = _clean(trace_data.get("core_question"))
+    open_e = _clean(trace_data.get("open_edge"))
+    gap_s = _clean(trace_data.get("gap_summary"))
+    triad = ""
+    if core_q or open_e or gap_s:
+        triad = (
+            '<div class="triad">'
+            + (f'<div class="triad-box"><div class="eyebrow">贯穿核心问题</div><p>{_esc(core_q)}</p></div>' if core_q else "")
+            + (f'<div class="triad-box"><div class="eyebrow">当前开放边缘</div><p>{_esc(open_e)}</p></div>' if open_e else "")
+            + (f'<div class="triad-box"><div class="eyebrow">主要文献缺口</div><p>{_esc(gap_s)}</p></div>' if gap_s else "")
+            + '</div>'
+        )
+
+    nodes_html: list[str] = []
+    for nd in (trace_data.get("nodes") or []):
+        is_gap = bool(nd.get("is_gap"))
+        is_cand = bool(nd.get("candidate"))
+        is_front = bool(nd.get("frontier"))
+        is_hub = is_onboard and bool(nd.get("is_hub"))
+        yr = _esc(nd.get("year") or ("空白" if is_gap else "—"))
+        if is_gap:
+            nodes_html.append(
+                '<div class="sp-item sp-gap">'
+                f'<div class="sp-yr">{yr}</div>'
+                '<div class="sp-track"><i class="sp-dot gap"></i></div>'
+                f'<div class="sp-card hatch"><strong>机制/文献空白</strong>'
+                f'<p>{_esc(nd.get("note") or nd.get("changed") or "当前检索未见衔接文献")}</p></div></div>'
+            )
+            continue
+
+        eid = _clean(nd.get("eid"))
+        ev = ev_map.get(eid)
+        tok_html = _tok(eid, level=ev["level"], tone="obs" if not is_cand else "conj") if (eid and ev) else ""
+        cand_tag = '<span class="pill conj sm">候选脉络</span>' if is_cand else ""
+        front_tag = '<span class="pill obs sm">当前前沿</span>' if is_front else ""
+        hub_tag = '<span class="pill sm">跨域枢纽</span>' if is_hub else ""
+        dot_cls = "sp-dot cand" if is_cand else ("sp-dot front" if is_front else "sp-dot")
+        item_cls = "sp-item sp-front" if is_front else "sp-item"
+        card_cls = "sp-card is-hub" if is_hub else "sp-card"
+        edge = _esc(nd.get("edge"))
+        edge_html = f'<span class="sp-edge">{edge}</span>' if edge else ""
+        turning = _esc(nd.get("turning") or (ev["title"] if ev else "演进节点"))
+        changed = _esc(nd.get("changed") or "")
+        nodes_html.append(
+            f'<div class="{item_cls}">'
+            f'<div class="sp-yr">{yr}</div>'
+            f'<div class="sp-track"><i class="{dot_cls}"></i></div>'
+            f'<div class="{card_cls}">'
+            f'<div class="sp-head">{tok_html}<strong>{turning}</strong>{hub_tag}{cand_tag}{front_tag}{edge_html}</div>'
+            + (f'<p>{changed}</p>' if changed else "")
+            + '</div></div>'
+        )
+
+    cap = (
+        '<div class="cap">'
+        '<span><i class="lg-dot" style="background:var(--ink)"></i>已实证脉络节点</span>'
+        '<span><i class="lg-dot" style="border:1.5px dashed var(--conj);background:var(--paper)"></i>虚线点 候选/过渡节点</span>'
+        '<span><i class="lg-dot hatch"></i>斜纹 检索空白段</span>'
+        '</div>'
+    )
+    return f'<div class="plate">{triad}<div class="spine">{"".join(nodes_html)}</div>{cap}</div>'
+
+
+def _render_support_ladder(evidence: list[dict[str, Any]], unsupported: list[dict[str, Any]], valid_eids: set[str]) -> str:
+    rungs_cfg = [("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")]
+    unclassified = [e for e in evidence if e["kind"] not in ("direct", "partial", "indirect")]
+    if unclassified:
+        rungs_cfg.append(("unclassified", "未分类证据"))
+
+    rows: list[str] = []
+    for k_val, k_lbl in rungs_cfg:
+        matched = [e for e in evidence if (e["kind"] == k_val if k_val != "unclassified" else e["kind"] not in ("direct", "partial", "indirect"))]
+        if matched:
+            toks = "".join(_tok(e["id"], level=e["level"], tone="obs", title=e["authors_year"]) for e in matched)
+            body = f'<div class="rung-toks">{toks}</div>'
+        else:
+            body = _void("此层级未检出文献")
+        rows.append(
+            f'<div class="rung"><div class="rung-k">{_esc(k_lbl)} <small class="muted">({len(matched)})</small></div>{body}</div>'
+        )
+
+    claims_html = ""
+    if unsupported:
+        c_items = []
+        for u in unsupported:
+            cid = _esc(u.get("claim_id") or "")
+            txt = _inline_md_to_html(u.get("text") or "", valid_eids)
+            adv = _inline_md_to_html(u.get("advice") or "", valid_eids)
+            c_items.append(
+                f'<div class="claim"><strong>{cid}</strong> <span>{txt}</span>'
+                + (f'<div class="claim-adv">{adv}</div>' if adv else "")
+                + '</div>'
+            )
+        claims_html = f'<div class="claims-box"><div class="eyebrow">未获直接支持的主张</div>{"".join(c_items)}</div>'
+
+    return (
+        f'<div class="plate"><div class="ladder">{"".join(rows)}</div>{claims_html}'
+        '<div class="cap"><span>离散小柱表示证据强度（1/2/3 格），空白带表示对应层级暂未检出。</span></div></div>'
+    )
+
+
+def _render_counter_matrix(evidence: list[dict[str, Any]]) -> str:
+    threat_lbls = {3: "高威胁", 2: "中威胁", 1: "低威胁"}
+    rows: list[str] = []
+    for c_key, c_lbl in COUNTER_AXES:
+        row_evs = [e for e in evidence if e["category"] == c_key]
+        cells: list[str] = []
+        for lv in (3, 2, 1):
+            matched = [e for e in row_evs if e["level"] == lv]
+            tlbl = threat_lbls[lv]
+            if matched:
+                toks = "".join(_tok(e["id"], level=lv, tone="con", title=e["authors_year"]) for e in matched)
+                cells.append(f'<div class="mx-cell" data-threat="{tlbl}">{toks}</div>')
+            else:
+                cells.append(f'<div class="mx-cell" data-threat="{tlbl}"><div class="cv hatch" aria-label="未检出"></div></div>')
+        status = f'<span class="mx-st">{len(row_evs)} 篇</span>' if row_evs else '<span class="mx-st void-sm hatch">未检出</span>'
+        rows.append(f'<div class="mx-row"><div class="mx-ax">{_esc(c_lbl)}</div>{"".join(cells)}{status}</div>')
+
+    return (
+        '<div class="plate"><div class="mx">'
+        '<div class="mx-row mx-head"><div>挑战维度</div><div>高威胁</div><div>中威胁</div><div>低威胁</div><div>状态</div></div>'
+        f'{"".join(rows)}</div>'
+        '<div class="cap"><span><i class="lg-dot" style="background:var(--con)"></i>威胁条目</span>'
+        '<span><i class="lg-dot hatch"></i>斜纹 对应维度/强度未检出</span></div></div>'
+    )
+
+
+def _render_review_bilateral(spec: dict[str, Any], valid_eids: set[str]) -> str:
+    evidence = spec["evidence"]
+    sup = [e for e in evidence if e["stance"] == "support"]
+    con = [e for e in evidence if e["stance"] == "counter"]
+    # Legacy fallback if stance wasn't tagged on any item
+    if not sup and not con and evidence:
+        sup = [e for e in evidence if e["kind"] in ("direct", "partial", "indirect", "support")]
+        con = [e for e in evidence if e not in sup]
+
+    # Strongest toward the center spine (descending level on right, or displayed nearest center)
+    sup_sorted = sorted(sup, key=lambda x: x["level"], reverse=True)
+    con_sorted = sorted(con, key=lambda x: x["level"], reverse=True)
+
+    sup_toks = "".join(_tok(e["id"], level=e["level"], tone="obs", title=e["relation"]) for e in sup_sorted) or _void("支持侧暂未检出")
+    con_toks = "".join(_tok(e["id"], level=e["level"], tone="con", title=e["relation"]) for e in con_sorted) or _void("反对侧暂未检出")
+
+    ca = spec.get("cross_analysis") or {}
+    sup_only = [_inline_md_to_html(x, valid_eids) for x in (ca.get("support_only") or []) if _clean(x)]
+    con_only = [_inline_md_to_html(x, valid_eids) for x in (ca.get("counter_only") or []) if _clean(x)]
+    cross_html = ""
+    if sup_only or con_only:
+        s_lis = "".join(f"<li>{x}</li>" for x in sup_only) or '<li class="muted">暂无</li>'
+        c_lis = "".join(f"<li>{x}</li>" for x in con_only) or '<li class="muted">暂无</li>'
+        cross_html = (
+            '<div class="cross">'
+            f'<div class="cross-col obs"><h5>有支持 · 未见反对</h5><ul>{s_lis}</ul></div>'
+            f'<div class="cross-col con"><h5>有反对 · 缺乏支持（最脆弱处）</h5><ul>{c_lis}</ul></div>'
+            '</div>'
+        )
+
+    return (
+        '<div class="plate">'
+        '<div class="bil">'
+        f'<div class="bil-wing bil-left"><div class="eyebrow">支持方 ({len(sup)})</div><div class="bil-toks">{sup_toks}</div></div>'
+        '<div class="bil-axis" aria-hidden="true"></div>'
+        f'<div class="bil-wing bil-right"><div class="eyebrow">反对方与限制 ({len(con)})</div><div class="bil-toks">{con_toks}</div></div>'
+        '</div>'
+        f'{cross_html}'
+        '<div class="cap"><span>中轴双侧按强度向心排列：Cobalt 钴蓝为支持方，Crimson 朱红为反对/限制方。</span></div></div>'
+    )
+
+
+def _render_evolve_lens_and_note(models: list[dict[str, Any]]) -> str:
+    n_all = len(models)
+    n_obs = sum(1 for m in models if m.get("has_obs_delta"))
+    n_rev = sum(1 for m in models if m["rtier"] == "verified_review_record")
+    n_conj = sum(1 for m in models if m["conjectures"])
+
+    chips = [f'<button type="button" data-lens="all" aria-pressed="true">全部档案 ({n_all})</button>']
+    if n_obs:
+        chips.append(f'<button type="button" data-lens="obs" aria-pressed="false">含观测差异 ({n_obs})</button>')
+    if n_rev:
+        chips.append(f'<button type="button" data-lens="rev" aria-pressed="false">含公开审稿 ({n_rev})</button>')
+    if n_conj:
+        chips.append(f'<button type="button" data-lens="conj" aria-pressed="false">含 Diff 推演 ({n_conj})</button>')
+
+    pub_cnt = sum(1 for m in models if m.get("anchor") == "publication")
+    pre_cnt = sum(1 for m in models if m.get("anchor") == "latest_preprint")
+    anchor_note = ""
+    if pub_cnt and pre_cnt:
+        anchor_note = (
+            f' · <strong>时间锚点隔离</strong>：{pub_cnt} 篇测至正式发表，{pre_cnt} 篇测至最新预印本（拒绝合并求平均）。'
+        )
+
+    lens_html = f'<div class="lensbar"><div class="seg" role="group" aria-label="演化证据层级筛选">{"".join(chips)}</div><span class="muted sm" id="ev-lens-cnt">当前显示 {n_all} / {n_all} 篇</span></div>'
+    note_html = (
+        '<div class="note-guard">'
+        '<span><strong>审计三层边界：</strong>'
+        '<span class="pill obs sm">观测差异</span> 直接比对预印本与终版版本实测变动；'
+        '<span class="pill tes sm">公开审稿</span> 仅在获取到真实审稿记录（如 OpenReview）时标注；'
+        '<span class="pill conj sm">Diff 推演</span> 由实测改动反推审稿关注点，非真实审稿原文'
+        f'{anchor_note}</span></div>'
+    )
+    return lens_html + note_html
+
+
+def _render_evolve_ops(spec: dict[str, Any]) -> str:
+    extra = spec.get("evolve_extra") or {}
+    wl = extra.get("watchlist_deltas") or []
+    bib_rows = extra.get("bib_upgrade_rows") or []
+    paid = spec.get("paid_usage_summary") or {}
+
+    parts: list[str] = []
+    if wl:
+        w_rows = []
+        for row in wl:
+            tk = _clean(row.get("track_key") or row.get("paper_id"))
+            prev_ts = _clean(row.get("previous_checked_at"))
+            ts_txt = f"上次核验 {prev_ts[:10]}" if prev_ts else "无历史快照日期"
+            ch_list = row.get("changes") or []
+            if ch_list:
+                ch_html = " · ".join(f"<code>{_esc(c)}</code>" for c in ch_list)
+            else:
+                ch_html = _esc(row.get("delta_summary") or row.get("current_stage") or "暂无新变化")
+            w_rows.append(
+                f'<tr><td><code>{_esc(tk or "—")}</code><br><small class="muted">{_esc(ts_txt)}</small></td>'
+                f'<td>{_esc(row.get("title") or "—")}</td>'
+                f'<td>{ch_html}</td></tr>'
+            )
+        parts.append(
+            '<section class="section"><h2 class="sec-h">追更观察台状态跃迁</h2>'
+            '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>跟踪标识 / 快照</th><th>跟踪论文</th><th>状态跃迁</th></tr></thead>'
+            f'<tbody>{"".join(w_rows)}</tbody></table></div></section>'
+        )
+
+    if bib_rows:
+        b_rows = []
+        for br in bib_rows:
+            ck = _clean(br.get("citekey"))
+            if ck:
+                key_col = f'<code>{_esc(ck)}</code>'
+                act = _clean(br.get("action")) or "KEPT_AS_IS"
+                act_cls = "tes" if act == "UPGRADED" else "lac"
+                yr_str = _clean(br.get("new_year"))
+                new_v = _clean(br.get("new_venue"))
+                v_disp = new_v if (not yr_str or yr_str in new_v) else f"{new_v} ({yr_str})"
+                venue_col = f'{_esc(br.get("old_venue") or "—")} → {_esc(v_disp or "—")}'
+                doi_s = _clean(br.get("doi") or br.get("preprint_doi"))
+                note = f'DOI <code>{_esc(doi_s)}</code>' if doi_s else _clean(br.get("lifecycle_stage") or "无DOI")
+            else:
+                key_col = f'<code>{_esc(br.get("before_key"))}</code> → <code>{_esc(br.get("after_key"))}</code>'
+                act = _clean(br.get("status")) or "retained"
+                act_cls = "tes" if act == "upgraded" else "lac"
+                venue_col = _esc(br.get("venue") or "—")
+                note = "已核验"
+            b_rows.append(
+                f'<tr><td>{key_col}</td><td>{venue_col}</td>'
+                f'<td><span class="pill {act_cls} sm">{_esc(act)}</span></td><td>{note}</td></tr>'
+            )
+        parts.append(
+            f'<section class="section"><h2 class="sec-h">BibTeX 引用升级账本（Keys in = Keys out: {len(bib_rows)} = {len(bib_rows)}）</h2>'
+            '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>CiteKey</th><th>出处变迁</th><th>动作</th><th>DOI / 说明</th></tr></thead>'
+            f'<tbody>{"".join(b_rows)}</tbody></table></div></section>'
+        )
+
+    if paid.get("searches_used") or paid.get("extracts_used") or paid.get("calls"):
+        parts.append(
+            '<div class="paid-ledger muted sm">'
+            f'付费 API 消耗计量：检索 {paid.get("searches_used", 0)} 次 · 正文抽取 {paid.get("extracts_used", 0)} 次'
+            '</div>'
+        )
+    return "".join(parts)
+
+
+_render_evolve_ops_and_audit = _render_evolve_ops
 
 
 def _render_synthesis_section(spec: dict[str, Any], valid_eids: set[str]) -> str:
     syn = spec.get("synthesis") or {}
-    overview = syn.get("overview") or []
-    themes = syn.get("themes") or []
-    if not overview and not themes:
+    if not (syn.get("overview") or syn.get("themes")):
         return ""
-    ov_html = "".join(f'<p>{_inline_md_to_html(p, valid_eids)}</p>' for p in overview)
-    theme_cards = []
-    for th in themes:
-        tag_line = f'<div class="item-meta">{_esc(th["tag"])}</div>' if th.get("tag") else ""
-        t_lis = "".join(f'<li>{_inline_md_to_html(t, valid_eids)}</li>' for t in (th.get("takeaways") or []))
-        take_html = f'<ul class="theme-takeaways">{t_lis}</ul>' if t_lis else ""
-        ref_links = "、".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (th.get("eids") or []) if eid in valid_eids)
-        refs_html = f'<div class="ref-line">关联文献：{ref_links}</div>' if ref_links else ""
-        theme_cards.append(
-            f'<article class="editorial-item">'
-            f'<h3 class="theme-title">{_esc(th.get("title"))}</h3>'
-            f'{tag_line}'
-            f'<p class="theme-analysis">{_inline_md_to_html(th.get("analysis") or "", valid_eids)}</p>'
-            f'{take_html}'
-            f'{refs_html}'
-            f'</article>'
+    ov_html = "".join(f'<p class="prose">{_inline_md_to_html(p, valid_eids)}</p>' for p in (syn.get("overview") or []))
+    th_cards = []
+    for idx, th in enumerate(syn.get("themes") or [], start=1):
+        tag = f'<span class="pill sm">{_esc(th["tag"])}</span>' if th.get("tag") else ""
+        eids = "".join(_tok(eid, tone="obs") for eid in (th.get("eids") or []) if eid in valid_eids)
+        takes = "".join(f'<li>{_inline_md_to_html(tk, valid_eids)}</li>' for tk in (th.get("takeaways") or []))
+        th_cards.append(
+            f'<article class="theme-card">'
+            f'<div class="theme-h"><span class="theme-n">0{idx}</span><h3>{_esc(th.get("title"))}</h3>{tag}</div>'
+            f'<p>{_inline_md_to_html(th.get("analysis") or "", valid_eids)}</p>'
+            + (f'<ul class="theme-ul">{takes}</ul>' if takes else "")
+            + (f'<div class="theme-refs">{eids}</div>' if eids else "")
+            + '</article>'
         )
-    themes_grid = f'<div class="editorial-grid">{"".join(theme_cards)}</div>' if theme_cards else ""
-    ov_box = f'<div class="synthesis-overview">{ov_html}</div>' if ov_html else ""
-    return (
-        f'<section class="section"><h2 class="section-title">{_esc(syn.get("title") or "深度综述与专题脉络分析")}</h2>'
-        f'{ov_box}{themes_grid}</section>'
-    )
+    grid_html = f'<div class="theme-grid">{"".join(th_cards)}</div>' if th_cards else ""
+    return f'<section class="section"><h2 class="sec-h">{_esc(syn.get("title"))}</h2><div class="ov-box">{ov_html}</div>{grid_html}</section>'
 
 
 def _strip_step_prefix(step: str) -> str:
-    """Strip leading 'Step N:' / '步骤 N:' / '1.' prefixes inside ordered lists."""
-    return re.sub(r"^(?:(?:Step|步骤)\s*\d+\s*[:：.)、]?\s*|\d+[.)、]\s*)", "", step.strip(), flags=re.IGNORECASE)
+    return re.sub(r"^(?:\d+[.、)）]\s*|Step\s*\d+[:：]?\s*)", "", _clean(step), flags=re.I)
 
 
 def _render_actions_section(spec: dict[str, Any], valid_eids: set[str]) -> str:
     actions = spec.get("actions") or []
     if not actions:
         return ""
-    has_rich = any(a.get("detail") or a.get("steps") for a in actions)
-    if not has_rich:
-        rows = "".join(
-            f'<tr><td><strong>{_esc(a.get("scene"))}</strong></td>'
-            f'<td>{_inline_md_to_html(a.get("action") or "", valid_eids)}</td>'
-            f'<td class="muted">{_inline_md_to_html(a.get("basis") or "", valid_eids)}</td></tr>'
-            for a in actions
-        )
-        return (
-            '<section class="section"><h2 class="section-title">研究动作建议</h2>'
-            f'<div class="table-wrap"><table class="data-table"><thead><tr><th>场景</th><th>建议动作</th><th>依据</th></tr></thead>'
-            f'<tbody>{rows}</tbody></table></div></section>'
-        )
     cards = []
-    for a in actions:
-        meta_parts = [p for p in (a.get("priority"), a.get("scene")) if p]
-        meta_html = f'<div class="item-meta">{_esc(" · ".join(meta_parts))}</div>' if meta_parts else ""
-        detail_html = f'<p class="playbook-detail">{_inline_md_to_html(a["detail"], valid_eids)}</p>' if a.get("detail") else ""
-        steps_html = ""
-        if a.get("steps"):
-            lis = "".join(f'<li>{_inline_md_to_html(_strip_step_prefix(s), valid_eids)}</li>' for s in a["steps"])
-            steps_html = f'<ol class="steps-list">{lis}</ol>'
-        basis_html = f'<div class="ref-line"><strong>文献依据：</strong>{_inline_md_to_html(a["basis"], valid_eids)}</div>' if a.get("basis") else ""
+    for idx, a in enumerate(actions, start=1):
+        prio = f'<span class="pill obs sm">{_esc(a["priority"])}</span>' if a.get("priority") else ""
+        steps = "".join(f'<li>{_inline_md_to_html(_strip_step_prefix(s), valid_eids)}</li>' for s in (a.get("steps") or []))
         cards.append(
-            f'<article class="editorial-item">'
-            f'<h3 class="playbook-title">{_inline_md_to_html(a.get("action") or "", valid_eids)}</h3>'
-            f'{meta_html}{detail_html}{steps_html}{basis_html}'
-            f'</article>'
+            f'<article class="act-card">'
+            f'<div class="act-h">{prio}<span class="muted sm">A{idx} · {_esc(a.get("scene"))}</span></div>'
+            f'<h3>{_esc(a.get("action"))}</h3>'
+            + (f'<p>{_inline_md_to_html(a.get("detail") or "", valid_eids)}</p>' if a.get("detail") else "")
+            + (f'<ol class="act-ol">{steps}</ol>' if steps else "")
+            + (f'<div class="act-basis">依据：{_inline_md_to_html(a.get("basis") or "", valid_eids)}</div>' if a.get("basis") else "")
+            + '</article>'
         )
-    return f'<section class="section"><h2 class="section-title">可执行研究行动方案</h2><div class="editorial-grid">{"".join(cards)}</div></section>'
+    return f'<section class="section"><h2 class="sec-h">可执行研究行动方案</h2><div class="act-grid">{"".join(cards)}</div></section>'
 
 
 def _render_directions_section(spec: dict[str, Any], valid_eids: set[str]) -> str:
@@ -1024,880 +2618,758 @@ def _render_directions_section(spec: dict[str, Any], valid_eids: set[str]) -> st
     if not dirs:
         return ""
     cards = []
-    for d_item in dirs:
-        meta_html = f'<div class="item-meta">{_esc(d_item["type"])}</div>' if d_item.get("type") else ""
-        ref_links = "、".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (d_item.get("eids") or []) if eid in valid_eids)
-        refs_html = f'<div class="ref-line">参考锚点：{ref_links}</div>' if ref_links else ""
-        pitfall_html = f'<div class="dir-row"><strong>潜在难点与避坑：</strong>{_inline_md_to_html(d_item["pitfall"], valid_eids)}</div>' if d_item.get("pitfall") else ""
+    for idx, d_item in enumerate(dirs, start=1):
+        tp = f'<span class="pill sm">{_esc(d_item["type"])}</span>' if d_item.get("type") else ""
+        eids = "".join(_tok(eid, tone="obs") for eid in (d_item.get("eids") or []) if eid in valid_eids)
         cards.append(
-            f'<article class="editorial-item">'
-            f'<h3 class="direction-title">{_esc(d_item.get("title"))}</h3>'
-            f'{meta_html}'
-            f'<div class="dir-row"><strong>立题依据与缺口：</strong>{_inline_md_to_html(d_item.get("rationale") or "", valid_eids)}</div>'
-            f'<div class="dir-row"><strong>建议切入与验证：</strong>{_inline_md_to_html(d_item.get("approach") or "", valid_eids)}</div>'
-            f'{pitfall_html}'
-            f'{refs_html}'
-            f'</article>'
+            f'<article class="dir-card">'
+            f'<div class="act-h"><span class="muted sm">D{idx}</span>{tp}</div>'
+            f'<h3>{_esc(d_item.get("title"))}</h3>'
+            f'<p><strong>立题依据：</strong>{_inline_md_to_html(d_item.get("rationale") or "", valid_eids)}</p>'
+            f'<p><strong>验证路径：</strong>{_inline_md_to_html(d_item.get("approach") or "", valid_eids)}</p>'
+            + (f'<p class="pitfall"><strong>避坑提示：</strong>{_inline_md_to_html(d_item.get("pitfall") or "", valid_eids)}</p>' if d_item.get("pitfall") else "")
+            + (f'<div class="theme-refs">{eids}</div>' if eids else "")
+            + '</article>'
         )
-    return f'<section class="section"><h2 class="section-title">潜在研究方向与开放课题</h2><div class="editorial-grid">{"".join(cards)}</div></section>'
+    return f'<section class="section"><h2 class="sec-h">潜在研究方向与开放课题</h2><div class="dir-grid">{"".join(cards)}</div></section>'
 
 
-def _render_timeline(trace_data: dict[str, Any], ev_map: dict[str, dict[str, Any]], is_onboard: bool = False) -> str:
-    nodes = list(trace_data.get("nodes") or [])
-    if not nodes:
-        return '<div class="empty">未检索到可锚定的演化传承节点。</div>'
-    rows: list[str] = ['<div class="trace-timeline">']
-    for idx, nd in enumerate(nodes):
-        if nd.get("is_gap"):
-            rows.append(
-                f'<div class="tl-item tl-gap">'
-                f'<div class="tl-year">{_esc(nd.get("year") or "缺口")}</div>'
-                f'<div class="tl-dot"></div>'
-                f'<div class="tl-content"><div class="tl-changed"><strong>检索缺口：</strong>{_esc(nd.get("note") or nd.get("changed"))}</div></div>'
-                f'</div>'
-            )
-            continue
-        eid = _clean(nd.get("eid"))
-        ev = ev_map.get(eid, {})
-        year = _clean(nd.get("year")) or ev.get("year") or "未知"
-        is_frontier = bool(nd.get("frontier")) or (idx == len(nodes) - 1)
-        is_hub = is_onboard and bool(nd.get("is_hub"))
-        cls = "tl-item frontier" if is_frontier else "tl-item"
-        tags = []
-        if is_frontier:
-            tags.append("当前前沿")
-        if is_hub:
-            tags.append("★ 共现枢纽")
-        if nd.get("candidate"):
-            tags.append("候选前驱")
-        meta_parts = [_esc(t) for t in tags]
-        edge_lbl = _clean(nd.get("edge"))
-        if edge_lbl and idx < len(nodes) - 1:
-            meta_parts.append(f'演化过渡：{_esc(edge_lbl)}')
-        title_str = ev.get("title") or _clean(nd.get("title"))
-        au_str = ev.get("authors_year") or _clean(nd.get("authors_year"))
-        link_el = f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a> · ' if eid in ev_map else ""
-        meta_line = f'<div class="item-meta">{" · ".join(meta_parts)}</div>' if meta_parts else ""
+def _render_transparency_ledger(spec: dict[str, Any]) -> str:
+    queries = spec.get("queries") or []
+    rows = []
+    for q in queries:
+        mode = f' <span class="muted sm">({q["mode"]})</span>' if q.get("mode") else ""
         rows.append(
-            f'<div class="{cls}">'
-            f'<div class="tl-year">{_esc(year)}</div>'
-            f'<div class="tl-dot"></div>'
-            f'<div class="tl-content">'
-            f'<h3 class="tl-title">{_esc(nd.get("turning") or "演进节点")}</h3>'
-            f'{meta_line}'
-            f'<div class="tl-paper">{link_el}<strong>{_esc(au_str)}</strong> · {_esc(title_str)}</div>'
-            f'<div class="tl-changed">{_esc(nd.get("changed"))}</div>'
-            f'</div>'
-            f'</div>'
+            f'<tr><td><code>{_esc(q["id"])}</code></td><td>{_esc(q["label"])}</td>'
+            f'<td><code>{_esc(q["query"])}</code></td><td>{_esc(q["backend"])}{mode}</td>'
+            f'<td class="num">{q["result_count"]}</td><td class="num">{q["useful_count"]}</td>'
+            f'<td>{_esc(q["status"])}</td></tr>'
         )
-    rows.append("</div>")
-
-    cards_meta = [
-        ("贯穿问题", trace_data.get("core_question")),
-        ("开放边缘", trace_data.get("open_edge")),
-        ("检索缺口", trace_data.get("gap_summary") or "无已知缺口"),
-    ]
-    sum_html = "".join(
-        f'<div class="tri-cell"><h3>{_esc(k)}</h3><p>{_esc(v or "未见明确记录")}</p></div>'
-        for k, v in cards_meta
+    return (
+        '<section class="section"><details class="ledger-fold">'
+        f'<summary class="sec-h">检索透明度账本 ({len(queries)} 轮查询 · 原样可审计)</summary>'
+        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>方向</th><th>检索式</th><th>通道</th><th class="num">返回</th><th class="num">采用</th><th>状态</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
+        '</details></section>'
     )
-    return "\n".join(rows) + f'\n<div class="tri-band">{sum_html}</div>'
 
 
-def _render_signature_and_body(spec: dict[str, Any], synthesis_html: str = "") -> str:
+def _render_signature_and_body(
+    spec: dict[str, Any], synthesis_html: str = "", layout_errors: list[tuple[str, str]] | None = None
+) -> str:
     skill = spec["skill"]
     evidence = spec["evidence"]
     ev_map = {e["id"]: e for e in evidence}
     valid_eids = set(ev_map.keys())
+    folio_title = SKILL_THEMES[skill]["folio_title"]
 
     if skill == "bear-support":
-        rungs = []
-        for kind_val, kind_lbl in (("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")):
-            matched = [e for e in evidence if e["kind"] == kind_val]
-            chips = "、".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">此层级未检出文献</span>'
-            rungs.append(f'<div class="ladder-row"><div class="ladder-label">{kind_lbl} ({len(matched)})</div><div class="ladder-items">{chips}</div></div>')
-        unsup = spec.get("unsupported_claims") or []
-        unsup_html = ""
-        if unsup:
-            items = "".join(f'<li><strong>{_esc(u.get("claim_id") or "")}</strong> {_esc(u.get("text"))} ({_esc(u.get("advice"))})</li>' for u in unsup)
-            unsup_html = f'<div class="callout-warn"><strong>未获直接支持的主张：</strong><ul>{items}</ul></div>'
-        sec = (
-            f'<section class="section"><h2 class="section-title">证据阶梯</h2>'
-            f'<div class="figure-plate"><div class="evidence-ladder">{"".join(rungs)}</div>{unsup_html}</div></section>'
-        )
-        cards_sec = (
-            f'<section class="section"><h2 class="section-title">支持文献深度精读</h2>'
-            + _render_cards_with_filter(evidence, "cards-support", [("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")], valid_eids=valid_eids)
+        sig = (
+            '<section class="section"><h2 class="sec-h">证据阶梯</h2>'
+            + _render_support_ladder(evidence, spec.get("unsupported_claims") or [], valid_eids)
             + "</section>"
         )
-        return sec + synthesis_html + cards_sec
+        flt = [("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")]
+        if any(e["kind"] not in ("direct", "partial", "indirect") for e in evidence):
+            flt.append(("unclassified", "未分类"))
+        cards = _render_folio_section(spec, folio_title, "data-kind", flt, valid_eids, group_prefix="cards-support")
+        return sig + synthesis_html + cards
 
     if skill == "bear-counter":
-        matrix_rows = []
-        for cat_key, cat_lbl in COUNTER_AXES:
-            row_evs = [e for e in evidence if e["category"] == cat_key]
-            cells = []
-            for lv in (3, 2, 1):
-                matched = [e for e in row_evs if e["level"] == lv]
-                chips = "、".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">无</span>'
-                cells.append(f"<td>{chips}</td>")
-            status_txt = f"{len(row_evs)} 篇" if row_evs else '<span class="muted">未检索到反对文献</span>'
-            matrix_rows.append(f"<tr><th>{cat_lbl}</th>{''.join(cells)}<td>{status_txt}</td></tr>")
-        sec = (
-            f'<section class="section"><h2 class="section-title">五维挑战威胁矩阵</h2>'
-            f'<div class="table-wrap"><table class="data-table"><thead><tr><th>挑战方向</th><th>高威胁</th><th>中威胁</th><th>低威胁</th><th>检索状态</th></tr></thead>'
-            f'<tbody>{"".join(matrix_rows)}</tbody></table></div></section>'
-        )
-        cards_sec = (
-            f'<section class="section"><h2 class="section-title">反对文献深度精读</h2>'
-            + _render_cards_with_filter(evidence, "cards-counter", COUNTER_AXES, valid_eids=valid_eids, show_response=True)
-            + "</section>"
-        )
-        return sec + synthesis_html + cards_sec
+        sig = f'<section class="section"><h2 class="sec-h">五维挑战威胁矩阵</h2>{_render_counter_matrix(evidence)}</section>'
+        cards = _render_folio_section(spec, folio_title, "data-cat", COUNTER_AXES, valid_eids, show_response=True, group_prefix="cards-counter")
+        return sig + synthesis_html + cards
 
     if skill == "bear-scoop":
         scoop = spec.get("scoop") or {}
-        radar_svg = render_svg_radar(scoop, evidence)
+        radar = render_svg_radar(scoop, evidence, layout_errors=layout_errors)
+        scoop_tones = {"direct": "con", "method_twin": "obs", "problem_twin": "conj"}
         layer_rows = []
         for lkey, llbl in SCOOP_LAYERS:
             matched = [e for e in evidence if e["scoop_layer"] == lkey]
-            chips = "、".join(f'<a class="eref" href="#{e["id"]}">{e["id"]}</a>' for e in matched) or '<span class="muted">此层未检索到</span>'
-            layer_rows.append(f'<div class="scoop-layer-row"><span class="layer-name">{llbl} ({len(matched)})</span><div>{chips}</div></div>')
+            st = scoop_tones.get(lkey, "obs")
+            body = "".join(_tok(e["id"], level=e["level"], tone=st) for e in matched) if matched else _void("未检出")
+            layer_rows.append(f'<div class="scoop-l"><span class="scoop-lk">{_esc(llbl)} ({len(matched)})</span>{body}</div>')
         crowd = _esc(scoop.get("crowded_zone") or "未见明显拥挤区")
         quiet = _esc(scoop.get("quiet_zone") or "未见明确安静区")
-        sec = (
-            f'<section class="section"><h2 class="section-title">撞车极坐标雷达与空间分布</h2>'
-            f'<div class="figure-plate radar-grid"><div class="radar-box">{radar_svg}</div>'
-            f'<div class="radar-side">{"".join(layer_rows)}'
+        sig = (
+            '<section class="section"><h2 class="sec-h">撞车极坐标雷达与空间分布</h2>'
+            f'<div class="plate radar-grid">{radar}<div class="radar-side">{"".join(layer_rows)}'
             f'<div class="zone-box"><div><strong>拥挤区：</strong>{crowd}</div><div><strong>安静区：</strong>{quiet}</div></div>'
-            f'</div></div></section>'
+            '</div></div></section>'
         )
-        cards_sec = (
-            f'<section class="section"><h2 class="section-title">分层撞车候选深度精读</h2>'
-            + _render_cards_with_filter(evidence, "cards-scoop", SCOOP_LAYERS, valid_eids=valid_eids)
-            + "</section>"
-        )
-        return sec + synthesis_html + cards_sec
+        cards = _render_folio_section(spec, folio_title, "data-layer", SCOOP_LAYERS, valid_eids, group_prefix="cards-scoop")
+        return sig + synthesis_html + cards
 
     if skill == "bear-map":
         map_data = spec.get("map") or {}
-        svg = render_svg_constellation(map_data, evidence, is_onboard=False)
+        svg = render_svg_constellation(map_data, evidence, is_onboard=False, layout_errors=layout_errors)
         nb_cards = []
-        for i, nb in enumerate(map_data.get("neighbors") or [], start=1):
-            ref_links = "、".join(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>' for eid in (nb.get("eids") or []) if eid in valid_eids)
-            refs_html = f'<div class="ref-line">关联文献：{ref_links}</div>' if ref_links else ""
+        for idx, nb in enumerate(map_data.get("neighbors") or [], start=1):
+            toks = "".join(_tok(eid, level=ev_map[eid]["level"], tone="obs") for eid in (nb.get("eids") or []) if eid in ev_map)
             nb_cards.append(
-                f'<article id="N{i}" class="editorial-item">'
-                f'<h3>{_esc(nb.get("label"))}</h3>'
-                f'<div class="item-meta">{_esc(nb.get("relation"))}</div>'
+                f'<article id="N{idx}" class="cx-card">'
+                f'<div class="cx-ch"><span class="eid-chip obs">N{idx}</span><h3>{_esc(nb.get("label"))}</h3><span class="pill sm">{_esc(nb.get("relation"))}</span></div>'
                 f'<p><strong>是什么：</strong>{_inline_md_to_html(nb.get("what") or "", valid_eids)}</p>'
                 f'<p><strong>与中心连接：</strong>{_inline_md_to_html(nb.get("link") or "", valid_eids)}</p>'
-                f'{refs_html}</article>'
+                + (f'<div class="cx-refs">{toks}</div>' if toks else '<div class="cx-refs"><span class="pill conj sm">未锚定直接文献</span></div>')
+                + '</article>'
             )
-        sec = (
-            f'<section class="section"><h2 class="section-title">概念知识星图</h2>'
-            f'<div class="figure-plate svg-wrap">{svg}</div>'
-            f'<div class="editorial-grid">{"".join(nb_cards)}</div></section>'
+        sig = (
+            '<section class="section"><h2 class="sec-h">概念知识星图与邻域解析</h2>'
+            f'<div class="plate">{svg}</div><div class="cx-legend">{"".join(nb_cards)}</div></section>'
         )
-        cards_sec = (
-            f'<section class="section"><h2 class="section-title">邻域支撑文献深度精读</h2>'
-            + _render_cards_with_filter(evidence, "cards-map", [("direct", "核心定义"), ("partial", "邻居支撑")], valid_eids=valid_eids)
-            + "</section>"
-        )
-        return sec + synthesis_html + cards_sec
+        cards = _render_folio_section(spec, folio_title, "data-kind", [("direct", "核心定义"), ("partial", "邻居支撑")], valid_eids, group_prefix="cards-map")
+        return sig + synthesis_html + cards
 
     if skill == "bear-trace":
-        trace_data = spec.get("trace") or {}
-        tl_html = _render_timeline(trace_data, ev_map, is_onboard=False)
-        sec = f'<section class="section"><h2 class="section-title">研究演进传承时间轴</h2><div class="figure-plate">{tl_html}</div></section>'
-        cards_sec = (
-            f'<section class="section"><h2 class="section-title">节点文献深度精读</h2>'
-            + _render_cards_with_filter(evidence, "cards-trace", [("direct", "里程碑/前沿"), ("partial", "候选前驱")], valid_eids=valid_eids)
-            + "</section>"
-        )
-        return sec + synthesis_html + cards_sec
+        tr = spec.get("trace") or {}
+        sig = f'<section class="section"><h2 class="sec-h">演进脉络时间脊线</h2>{_render_timeline(tr, ev_map, is_onboard=False)}</section>'
+        cards = _render_folio_section(spec, folio_title, valid_eids=valid_eids, group_prefix="cards-trace")
+        return sig + synthesis_html + cards
 
     if skill == "bear-review":
-        sup_evs = [e for e in evidence if e.get("phase") == "support" or e.get("kind") in ("direct", "partial", "indirect") and not e.get("category")]
-        ctr_evs = [e for e in evidence if e.get("phase") == "counter" or e.get("category") in dict(COUNTER_AXES)]
-        s_cnt = [sum(1 for e in sup_evs if e["kind"] == k) for k in ("direct", "partial", "indirect")]
-        c_cnt = [sum(1 for e in ctr_evs if e["level"] == lv) for lv in (3, 2, 1)]
-        tot = max(1, sum(s_cnt) + sum(c_cnt))
-        tension_html = (
-            f'<div class="tension-wrap">'
-            f'<div class="tension-labels"><span>支持侧 {sum(s_cnt)} 篇（直接 {s_cnt[0]}）</span><span>反对侧 {sum(c_cnt)} 篇（高威胁 {c_cnt[0]}）</span></div>'
-            f'<div class="tension" role="img" aria-label="支持 {sum(s_cnt)} 篇对反对 {sum(c_cnt)} 篇">'
-            f'<div class="t-side t-support">'
-            f'<i class="s3" style="width:{s_cnt[0]*100/tot:.1f}%"></i>'
-            f'<i class="s2" style="width:{s_cnt[1]*100/tot:.1f}%"></i>'
-            f'<i class="s1" style="width:{s_cnt[2]*100/tot:.1f}%"></i>'
-            f'</div><div class="t-axis"></div><div class="t-side t-threat">'
-            f'<i class="h3" style="width:{c_cnt[0]*100/tot:.1f}%"></i>'
-            f'<i class="h2" style="width:{c_cnt[1]*100/tot:.1f}%"></i>'
-            f'<i class="h1" style="width:{c_cnt[2]*100/tot:.1f}%"></i>'
-            f'</div></div><div class="item-meta">注：条长编码本次检索收录篇数，不代表统计效应量或正确概率。</div></div>'
+        sig = f'<section class="section"><h2 class="sec-h">正反双方证据张力图</h2>{_render_review_bilateral(spec, valid_eids)}</section>'
+        cards = _render_folio_section(
+            spec,
+            folio_title,
+            "data-stance",
+            [("support", "支持方"), ("counter", "反对方 / 限制")],
+            valid_eids,
+            show_response=True,
+            group_prefix="cards-review",
         )
-        cross = spec.get("cross_analysis") or {}
-        sup_only = "".join(f'<li>{_inline_md_to_html(x, valid_eids)}</li>' for x in (cross.get("support_only") or ["未见仅支持无反对角度"]))
-        ctr_only = "".join(f'<li>{_inline_md_to_html(x, valid_eids)}</li>' for x in (cross.get("counter_only") or ["未见仅有反对无支持角度"]))
-        cross_html = (
-            f'<section class="section"><h2 class="section-title">正反证据张力与交叉分析</h2>'
-            f'<div class="figure-plate">{tension_html}<div class="editorial-grid" style="margin-top:24px">'
-            f'<div class="cross-col cross-sup"><h3>有支持 · 未见反对</h3><div class="item-meta">未见反对不等于无争议</div><ul>{sup_only}</ul></div>'
-            f'<div class="cross-col cross-ctr"><h3>有反对 · 缺乏支持（最脆弱处）</h3><ul>{ctr_only}</ul></div>'
-            f'</div></div></section>'
-        )
-        tabs_html = (
-            f'<section class="section" data-tabs>'
-            f'<h2 class="section-title">双侧文献深度精读</h2>'
-            f'<div class="tab-controls" role="tablist">'
-            f'<button type="button" role="tab" aria-selected="true" aria-controls="tab-rev-sup">支持侧 ({len(sup_evs)})</button>'
-            f'<button type="button" role="tab" aria-selected="false" aria-controls="tab-rev-ctr">反对侧 ({len(ctr_evs)})</button>'
-            f'</div>'
-            f'<div id="tab-rev-sup" class="tab-panel" role="tabpanel" data-phase="support"><h3 class="panel-heading">支持侧证据</h3>'
-            + _render_cards_with_filter(sup_evs, "cards-rev-sup", [("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")], valid_eids=valid_eids)
-            + f'</div><div id="tab-rev-ctr" class="tab-panel" role="tabpanel" data-phase="counter"><h3 class="panel-heading">反对侧证据</h3>'
-            + _render_cards_with_filter(ctr_evs, "cards-rev-ctr", COUNTER_AXES, valid_eids=valid_eids, show_response=True)
-            + '</div></section>'
-        )
-        return cross_html + synthesis_html + tabs_html
+        return sig + synthesis_html + cards
 
     if skill == "bear-onboard":
+        # Zero hiding tabs: coherent vertical flow Hubs -> Map -> Spine -> Filtered Folios
         hubs = spec.get("hubs") or []
-        hub_cards = "".join(
-            f'<article class="editorial-item">'
-            f'<h3>{_esc(h.get("name"))}</h3>'
-            f'<div class="item-meta">★ 共现枢纽节点</div>'
-            f'<p><strong>是什么：</strong>{_inline_md_to_html(h.get("what") or "", valid_eids)}</p>'
-            f'<p><strong>为什么是枢纽：</strong>{_inline_md_to_html(h.get("why_hub") or "", valid_eids)}</p>'
-            + (f'<div class="ref-line">支撑文献：{"、".join(f"<a class=eref href=#{_esc(eid)}>{_esc(eid)}</a>" for eid in (h.get("eids") or []) if eid in valid_eids)}</div>' if any(eid in valid_eids for eid in (h.get("eids") or [])) else "")
-            + '</article>'
-            for h in hubs
-        ) or '<div class="empty">本次检索未发现同时贯穿版图与脉络的明确枢纽节点，请分别从下两页签核心节点入门。</div>'
-        hub_sec = f'<section class="section"><h2 class="section-title">核心枢纽节点</h2><div class="editorial-grid">{hub_cards}</div></section>'
+        hub_cards = []
+        for idx, hb in enumerate(hubs, start=1):
+            toks = "".join(_tok(eid, level=ev_map[eid]["level"], tone="obs") for eid in (hb.get("eids") or []) if eid in ev_map)
+            h_name = _clean(hb.get("name") or hb.get("concept"))
+            h_what = _clean(hb.get("what"))
+            h_why = _clean(hb.get("why_hub") or hb.get("role"))
+            hub_cards.append(
+                f'<article class="hub-card"><div class="eyebrow">枢纽概念 {idx}</div>'
+                f'<h3>{_esc(h_name)}</h3>'
+                + (f'<p><strong>是什么：</strong>{_inline_md_to_html(h_what, valid_eids)}</p>' if h_what else "")
+                + (f'<p><strong>为何是枢纽：</strong>{_inline_md_to_html(h_why, valid_eids)}</p>' if h_why else "")
+                + (f'<div class="cx-refs">{toks}</div>' if toks else "")
+                + '</article>'
+            )
+        hubs_sec = f'<section class="section"><h2 class="sec-h">共享枢纽概念</h2><div class="hub-grid">{"".join(hub_cards)}</div></section>' if hub_cards else ""
 
         map_data = spec.get("map") or {}
-        trace_data = spec.get("trace") or {}
-        map_svg = render_svg_constellation(map_data, evidence, is_onboard=True)
-        tl_html = _render_timeline(trace_data, ev_map, is_onboard=True)
-        map_evs = [e for e in evidence if e.get("phase") != "trace"]
-        trace_evs = [e for e in evidence if e.get("phase") == "trace"] or evidence
+        svg = render_svg_constellation(map_data, evidence, is_onboard=True, layout_errors=layout_errors)
+        nb_cards = []
+        for idx, nb in enumerate(map_data.get("neighbors") or [], start=1):
+            toks = "".join(_tok(eid, level=ev_map[eid]["level"], tone="obs") for eid in (nb.get("eids") or []) if eid in ev_map)
+            nb_cards.append(
+                f'<article id="N{idx}" class="cx-card">'
+                f'<div class="cx-ch"><span class="eid-chip obs">N{idx}</span><h3>{_esc(nb.get("label"))}</h3><span class="pill sm">{_esc(nb.get("relation"))}</span></div>'
+                f'<p>{_inline_md_to_html(nb.get("what") or "", valid_eids)}</p>'
+                + (f'<div class="cx-refs">{toks}</div>' if toks else "")
+                + '</article>'
+            )
+        map_sec = f'<section class="section"><h2 class="sec-h">空间邻域星图</h2><div class="plate">{svg}</div><div class="cx-legend">{"".join(nb_cards)}</div></section>'
 
-        tabs_html = (
-            f'<section class="section" data-tabs>'
-            f'<h2 class="section-title">双维图谱与精读文献</h2>'
-            f'<div class="tab-controls" role="tablist">'
-            f'<button type="button" role="tab" aria-selected="true" aria-controls="tab-ob-map">概念版图</button>'
-            f'<button type="button" role="tab" aria-controls="tab-ob-trace">演化脉络</button>'
-            f'</div>'
-            f'<div id="tab-ob-map" class="tab-panel" role="tabpanel"><h3 class="panel-heading">概念版图</h3>'
-            f'<div class="figure-plate svg-wrap">{map_svg}</div>'
-            + _render_cards_with_filter(map_evs, "cards-ob-map", [("direct", "核心"), ("partial", "邻居")], valid_eids=valid_eids)
-            + f'</div><div id="tab-ob-trace" class="tab-panel" role="tabpanel"><h3 class="panel-heading">演化脉络</h3>'
-            f'<div class="figure-plate">{tl_html}</div>'
-            + _render_cards_with_filter(trace_evs, "cards-ob-trace", [("direct", "里程碑"), ("partial", "前驱")], valid_eids=valid_eids)
-            + '</div></section>'
+        tr = spec.get("trace") or {}
+        trace_sec = f'<section class="section"><h2 class="sec-h">历史演化脊线</h2>{_render_timeline(tr, ev_map, is_onboard=True)}</section>'
+
+        map_eids = {eid for nb in (map_data.get("neighbors") or []) for eid in (nb.get("eids") or [])}
+        trace_eids = {_clean(nd.get("eid")) for nd in (tr.get("nodes") or []) if _clean(nd.get("eid"))}
+        hub_eids = {eid for hb in hubs for eid in (hb.get("eids") or [])}
+
+        def _onboard_grp(ev_it: dict[str, Any]) -> str:
+            eid = ev_it["id"]
+            if eid in hub_eids:
+                return ' data-obgrp="hub"'
+            if eid in map_eids and eid not in trace_eids:
+                return ' data-obgrp="map"'
+            if eid in trace_eids:
+                return ' data-obgrp="trace"'
+            return ' data-obgrp="map"'
+
+        cards = _render_folio_section(
+            spec,
+            folio_title,
+            "data-obgrp",
+            [("hub", "枢纽核心"), ("map", "空间邻域"), ("trace", "演进脉络")],
+            valid_eids,
+            group_prefix="cards-onboard",
+            extra_attr_fn=_onboard_grp,
         )
-        return hub_sec + synthesis_html + tabs_html
+        return hubs_sec + map_sec + trace_sec + synthesis_html + cards
 
     if skill == "bear-propose":
+        # Non-tabbed vertical stress-test report with permanent 3-stage bar
         scoop = spec.get("scoop") or {}
-        quiet_angles = [int(x) for x in (scoop.get("quiet_angle_indices") or [])]
-        scoop_evs = [e for e in evidence if e.get("phase") == "scoop" or e.get("scoop_layer")]
-        sup_evs = [e for e in evidence if e.get("phase") == "support"]
-        ctr_evs = [e for e in evidence if e.get("phase") == "counter"]
-        radar_svg = render_svg_radar(scoop, scoop_evs, quiet_angles=quiet_angles)
+        quiet_indices = [int(x) for x in (scoop.get("quiet_angle_indices") or [])]
+        sup_evs = [e for e in evidence if e["phase"] == "support" or (not e["phase"] and e["stance"] == "support")]
+        con_evs = [e for e in evidence if e["phase"] == "counter" or (not e["phase"] and e["stance"] == "counter")]
+        s1_evs = [e for e in evidence if e["phase"] in ("scoop", "novelty") or (not e["phase"] and e not in sup_evs and e not in con_evs)]
 
-        tabs_html = (
-            f'<section class="section" data-tabs>'
-            f'<h2 class="section-title">三阶文献证据深度精读</h2>'
-            f'<div class="tab-controls" role="tablist">'
-            f'<button type="button" role="tab" aria-selected="true" aria-controls="tab-pr-scoop">撞车检测 ({len(scoop_evs)})</button>'
-            f'<button type="button" role="tab" aria-selected="false" aria-controls="tab-pr-sup">安静区支撑 ({len(sup_evs)})</button>'
-            f'<button type="button" role="tab" aria-selected="false" aria-controls="tab-pr-ctr">潜在挑战 ({len(ctr_evs)})</button>'
-            f'</div>'
-            f'<div id="tab-pr-scoop" class="tab-panel" role="tabpanel" data-phase="scoop"><h3 class="panel-heading">第一阶段：撞车检测</h3>'
-            f'<div class="figure-plate radar-grid"><div class="radar-box">{radar_svg}</div>'
-            f'<div class="radar-side">'
-            f'<div class="zone-box"><div><strong>拥挤红区：</strong>{_esc(scoop.get("crowded_zone") or "多角度扫描")}</div>'
-            f'<div><strong>安静切口：</strong>{_esc(scoop.get("quiet_zone") or "安静区差异化位置")}</div></div>'
-            f'</div></div>'
-            + _render_cards_with_filter(scoop_evs, "cards-pr-scoop", SCOOP_LAYERS, valid_eids=valid_eids)
-            + f'</div><div id="tab-pr-sup" class="tab-panel" role="tabpanel" data-phase="support"><h3 class="panel-heading">第二阶段：安静区支撑</h3>'
-            + _render_cards_with_filter(sup_evs, "cards-pr-sup", [("direct", "直接支撑"), ("partial", "部分支撑"), ("indirect", "间接相关")], valid_eids=valid_eids)
-            + f'</div><div id="tab-pr-ctr" class="tab-panel" role="tabpanel" data-phase="counter"><h3 class="panel-heading">第三阶段：潜在挑战</h3>'
-            + _render_cards_with_filter(ctr_evs, "cards-pr-ctr", COUNTER_AXES, valid_eids=valid_eids, show_response=True)
-            + '</div></section>'
+        stages_bar = (
+            '<div class="stages">'
+            f'<a href="#stage-1" class="stage obs"><span class="st-n">Stage 1</span><strong>查重雷达验证</strong><small>{len(s1_evs)} 篇候选重叠</small></a>'
+            f'<a href="#stage-2" class="stage tes"><span class="st-n">Stage 2</span><strong>理论与方法支撑</strong><small>{len(sup_evs)} 篇奠基支撑</small></a>'
+            f'<a href="#stage-3" class="stage con"><span class="st-n">Stage 3</span><strong>反证与脆弱性压测</strong><small>{len(con_evs)} 篇潜在挑战</small></a>'
+            '</div>'
         )
-        return synthesis_html + tabs_html
+        radar = render_svg_radar(scoop, s1_evs or evidence, quiet_angles=quiet_indices, layout_errors=layout_errors)
+        crowd = _esc(scoop.get("crowded_zone") or "未见明显拥挤区")
+        quiet = _esc(scoop.get("quiet_zone") or "未见明确安静区")
+        s1_sec = (
+            '<section id="stage-1" class="section"><h2 class="sec-h">Stage 1 · 撞车查重与安静区切入点</h2>'
+            f'<div class="plate radar-grid">{radar}<div class="radar-side">'
+            f'<div class="zone-box"><div><strong>拥挤区：</strong>{crowd}</div><div><strong>建议切入安静区：</strong>{quiet}</div></div>'
+            '</div></div></section>'
+        )
+        s2_sec = (
+            '<section id="stage-2" class="section"><h2 class="sec-h">Stage 2 · 前提支撑阶梯</h2>'
+            + _render_support_ladder(sup_evs, spec.get("unsupported_claims") or [], valid_eids)
+            + "</section>"
+        )
+        s3_sec = (
+            '<section id="stage-3" class="section"><h2 class="sec-h">Stage 3 · 反证五维压测矩阵</h2>'
+            + _render_counter_matrix(con_evs)
+            + "</section>"
+        )
 
-    return synthesis_html
+        def _prop_stage(ev_it: dict[str, Any]) -> str:
+            ph = ev_it["phase"]
+            if ph in ("scoop", "novelty"):
+                return ' data-pstage="s1"'
+            if ph == "support" or (not ph and ev_it in sup_evs):
+                return ' data-pstage="s2"'
+            if ph == "counter" or (not ph and ev_it in con_evs):
+                return ' data-pstage="s3"'
+            return ' data-pstage="s1"'
+
+        cards = _render_folio_section(
+            spec,
+            folio_title,
+            "data-pstage",
+            [("s1", "Stage 1 · 查重"), ("s2", "Stage 2 · 支撑"), ("s3", "Stage 3 · 反证")],
+            valid_eids,
+            show_response=True,
+            group_prefix="cards-propose",
+            extra_attr_fn=_prop_stage,
+        )
+        return stages_bar + s1_sec + s2_sec + s3_sec + synthesis_html + cards
+
+    if skill == "bear-paper-evolve":
+        models, today = _build_evolve_models(evidence, spec.get("date") or dt.date.today().isoformat())
+        lens_and_note = _render_evolve_lens_and_note(models)
+        psg_sec = f'<section class="section"><h2 class="sec-h">预印本至终版生命周期泳道</h2>{_render_evolve_passage(models, today)}</section>'
+        db_sec = f'<section class="section"><h2 class="sec-h">实测结构与引文指标偏移</h2>{_render_evolve_dumbbell(models)}</section>'
+        present_stages = [
+            (k, lbl) for k, lbl in EVOLVE_STAGES if any(m["stage"] == k for m in models)
+        ] + [
+            (k, lbl) for k, lbl in EVOLVE_STAGE_ALIASES.items() if any(m["stage"] == k for m in models)
+        ]
+        cards = _render_folio_section(
+            spec,
+            folio_title,
+            "data-kind" if present_stages else "",
+            present_stages or None,
+            valid_eids=valid_eids,
+            show_response=False,
+            group_prefix="cards-evolve",
+        )
+        ops_sec = _render_evolve_ops(spec)
+        return lens_and_note + psg_sec + db_sec + synthesis_html + cards + ops_sec
+
+    return synthesis_html + _render_folio_section(spec, folio_title, valid_eids=valid_eids, group_prefix="cards-default")
 
 
 # ---------------------------------------------------------------------------
-# Full HTML Document Builder (Offline, Print-Complete, Dual-Mode)
+# 7. Deterministic Stylesheet Generator & Interactive JS
 # ---------------------------------------------------------------------------
 
-BASE_CSS = r"""
-*, *::before, *::after { box-sizing: border-box; }
-:root {
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --text-heading: 1.25rem;
-  --text-body: 1rem;
-  --text-sm: 0.875rem;
-  --bg: #f3f5f8; --paper: #ffffff; --surface: #f4f6f9;
-  --surface-accent: color-mix(in srgb, var(--accent) 5%, var(--paper));
-  --border: #e2e8f0; --text: #111827; --muted: #4b5563;
-  --support: #16a34a; --support-ink: #15803d;
-  --threat: #dc2626; --threat-ink: #b91c1c; --danger: #dc2626;
-  --radius: 10px; --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-html[data-theme="dark"] {
-  --bg: #0b1120; --paper: #111827; --surface: #1a2333;
-  --surface-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
-  --border: #293548; --text: #f3f4f6; --muted: #9ca3af;
-  --accent-ink: var(--accent-ink-dark);
-  --support-ink: #4ade80; --threat-ink: #f87171;
-  --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-}
-@media (prefers-color-scheme: dark) {
-  html[data-theme="auto"] {
-    --bg: #0b1120; --paper: #111827; --surface: #1a2333;
-    --surface-accent: color-mix(in srgb, var(--accent) 10%, var(--paper));
-    --border: #293548; --text: #f3f4f6; --muted: #9ca3af;
-    --accent-ink: var(--accent-ink-dark);
-    --support-ink: #4ade80; --threat-ink: #f87171;
-    --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  }
-}
-[data-phase="support"] { --accent: #16a34a; --accent-ink: #15803d; --accent-ink-dark: #4ade80; }
-[data-phase="counter"] { --accent: #dc2626; --accent-ink: #b91c1c; --accent-ink-dark: #f87171; }
-[data-phase="scoop"]   { --accent: #2563eb; --accent-ink: #1d4ed8; --accent-ink-dark: #60a5fa; }
-[hidden] { display: none !important; }
-html { background: var(--bg); }
-body {
-  margin: 0; background: var(--bg); color: var(--text);
-  font: 400 var(--text-body)/1.75 var(--font-sans); padding: 32px 20px 64px;
-  font-variant-numeric: tabular-nums; overflow-x: hidden;
-}
-.container { max-width: 1040px; margin: 0 auto; min-width: 0; }
-.doc-sheet {
-  background: var(--paper); border: 1px solid var(--border);
-  border-radius: 12px; padding: 38px 48px 56px; box-shadow: var(--shadow); min-width: 0; max-width: 100%;
-}
-.section, .tab-panel, details.query-log { min-width: 0; max-width: 100%; }
-.radar-grid > *, .editorial-grid > *, .tri-band > * { min-width: 0; }
-.report-header { padding-bottom: 28px; border-bottom: 1.5px solid var(--border); }
-.header-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.tagline { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-.brand-mark { color: var(--accent-ink); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-.meta { color: var(--muted); font-size: var(--text-sm); }
-.theme-switch {
-  display: inline-flex; border: 1px solid var(--border); border-radius: 7px;
-  background: var(--surface); padding: 2px; gap: 2px;
-}
-.theme-switch button {
-  border: 0; border-radius: 5px; background: transparent; color: var(--muted); padding: 4px 10px;
-  font: 600 var(--text-sm) var(--font-sans); cursor: pointer;
-  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.theme-switch button[aria-pressed="true"] { background: var(--paper); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
-h1 { margin: 16px 0 12px; font-size: clamp(1.75rem, 3vw, 2.35rem); line-height: 1.24; letter-spacing: -0.025em; font-weight: 750; overflow-wrap: anywhere; }
-.doc-meta { margin: 0; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.verdict-callout {
-  margin-top: 32px; padding: 24px 28px;
-  background: var(--surface-accent); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
-}
-.verdict-title { margin: 0; font-size: var(--text-heading); line-height: 1.42; font-weight: 700; letter-spacing: -0.015em; color: var(--text); overflow-wrap: anywhere; }
-.verdict-note { margin: 10px 0 0; color: var(--muted); font-size: var(--text-body); line-height: 1.72; overflow-wrap: anywhere; }
-.tri-band {
-  margin-top: 32px; padding: 26px 28px; background: var(--surface); border-radius: 8px;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px;
-}
-.tri-cell + .tri-cell { border-left: 1px solid var(--border); padding-left: 28px; }
-.tri-cell h3 { margin: 0; font-size: var(--text-body); line-height: 1.48; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
-.tri-cell[data-phase="support"] h3 { color: var(--support-ink); }
-.tri-cell[data-phase="counter"] h3 { color: var(--threat-ink); }
-.tri-cell[data-phase="scoop"] h3 { color: var(--accent-ink); }
-.tri-cell p { margin: 8px 0 0; font-size: var(--text-body); line-height: 1.68; color: var(--muted); overflow-wrap: anywhere; }
-.section { margin-top: 64px; padding-top: 48px; border-top: 1.5px solid var(--border); }
-.section-title { margin: 0 0 26px; font-size: var(--text-heading); line-height: 1.35; font-weight: 700; letter-spacing: -0.015em; color: var(--text); }
-.figure-plate { background: var(--surface); border-radius: 8px; padding: 28px 32px; margin-bottom: 36px; }
-.evidence-item { padding: 32px 0; border-top: 1px solid var(--border); }
-.evidence-item:first-child { border-top: 0; padding-top: 10px; }
-.item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.item-title { margin: 0; font-weight: 700; font-size: var(--text-body); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
-.eid-label { font: 700 var(--text-sm) var(--font-mono); color: var(--accent-ink); margin-right: 6px; }
-.item-meta { color: var(--muted); font-size: var(--text-sm); line-height: 1.55; margin-top: 6px; overflow-wrap: anywhere; }
-.doi-link { color: var(--text); text-decoration: none; font-weight: 600; border-bottom: 1px solid var(--border); transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1); }
-.doi-link:hover { color: var(--accent-ink); border-bottom-color: var(--accent); }
-.insight { margin: 14px 0 0; font-size: var(--text-body); font-weight: 600; line-height: 1.72; color: var(--text); overflow-wrap: anywhere; }
-.response-box {
-  margin-top: 14px; padding: 12px 16px; border-radius: 6px;
-  background: var(--surface); border-left: 2px solid var(--accent); font-size: var(--text-body); line-height: 1.7;
-}
-.paper-breakdown { margin-top: 16px; display: grid; gap: 12px; }
-.pb-row { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 16px; align-items: start; font-size: var(--text-body); line-height: 1.72; }
-.pb-label { font-weight: 600; color: var(--muted); font-size: var(--text-sm); padding-top: 2px; }
-.pb-val { color: var(--text); overflow-wrap: anywhere; }
-.pb-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
-.synthesis-overview { display: grid; gap: 18px; font-size: var(--text-body); line-height: 1.78; margin-bottom: 38px; }
-.synthesis-overview p { margin: 0; overflow-wrap: anywhere; }
-.editorial-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 44px; }
-.editorial-grid > *:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.editorial-item { border-top: 1px solid var(--border); padding-top: 26px; display: flex; flex-direction: column; gap: 10px; }
-.editorial-item h3 { margin: 0; font-size: var(--text-body); line-height: 1.48; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
-.editorial-item p { margin: 0; font-size: var(--text-body); line-height: 1.75; color: var(--text); overflow-wrap: anywhere; }
-.theme-takeaways, .steps-list { margin: 4px 0 0; padding-left: 19px; font-size: var(--text-body); line-height: 1.72; color: var(--muted); display: grid; gap: 6px; }
-.dir-row { font-size: var(--text-body); line-height: 1.72; color: var(--muted); overflow-wrap: anywhere; }
-.dir-row strong, .ref-line strong { color: var(--text); }
-.ref-line { margin-top: 4px; font-size: var(--text-sm); line-height: 1.55; color: var(--muted); }
-.eref {
-  font: 600 var(--text-sm) var(--font-mono); color: var(--accent-ink);
-  text-decoration: none; border-bottom: 1px dotted currentColor; padding: 0 1px;
-}
-.eref:hover { border-bottom-style: solid; }
-details.abstract, details.query-log { margin-top: 16px; font-size: var(--text-sm); color: var(--muted); }
-details summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; font-size: var(--text-sm); }
-.abs-zh { margin-top: 8px; color: var(--text); font-size: var(--text-body); line-height: 1.72; overflow-wrap: anywhere; }
-.abs-en { margin-top: 6px; color: var(--muted); font-size: var(--text-sm); line-height: 1.65; overflow-wrap: anywhere; }
-.toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 26px; }
-.filter-bar { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; background: var(--surface); padding: 3px; border-radius: 8px; }
-.filter-btn {
-  border: 0; border-radius: 6px; padding: 5px 12px;
-  background: transparent; color: var(--muted); font: 500 var(--text-sm) var(--font-sans); cursor: pointer; white-space: nowrap;
-  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.filter-btn[aria-pressed="true"] {
-  background: var(--paper); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-}
-.tab-controls {
-  display: flex; flex-wrap: wrap; gap: 26px; align-items: center;
-  border-bottom: 1px solid var(--border); margin-bottom: 32px;
-}
-.tab-controls button {
-  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
-  padding: 8px 2px 12px; margin-bottom: -1px;
-  background: transparent; color: var(--muted); font: 600 var(--text-body) var(--font-sans); cursor: pointer; white-space: nowrap;
-  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.tab-controls button[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
-.toolbar-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.tool-button, .text-action {
-  border: 1px solid var(--border); border-radius: 7px; padding: 5px 12px;
-  background: var(--paper); color: var(--muted); font: 600 var(--text-sm) var(--font-sans); cursor: pointer; white-space: nowrap;
-  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.text-action { border: 0; background: transparent; padding: 2px 4px; color: var(--muted); }
-.tool-button:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--surface); }
-.text-action:hover { color: var(--accent-ink); text-decoration: underline; }
-.search-input {
-  border: 1px solid var(--border); border-radius: 7px; padding: 5px 12px;
-  background: var(--paper); color: var(--text); font: var(--text-sm) var(--font-sans); min-width: 190px;
-}
-.evidence-ladder { display: grid; gap: 10px; }
-.ladder-row { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--border); padding: 10px 0; align-items: baseline; }
-.ladder-row:last-child { border-bottom: 0; }
-.ladder-label { color: var(--text); font-weight: 700; font-size: var(--text-sm); }
-.ladder-items { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--text-body); }
-.callout-warn { margin-top: 14px; padding: 12px 16px; border-left: 3px solid #d97706; background: #fffbeb; color: #92400e; font-size: var(--text-body); }
-html[data-theme="dark"] .callout-warn { background: #292011; color: #fde68a; }
-.table-wrap { overflow-x: auto; max-width: 100%; }
-.data-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-.data-table th, .data-table td { border-bottom: 1px solid var(--border); padding: 11px 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.data-table td:first-child { white-space: nowrap; }
-.data-table th { color: var(--muted); font-weight: 700; background: var(--surface); }
-.radar-grid { display: grid; grid-template-columns: minmax(300px, 1.15fr) minmax(240px, 0.85fr); gap: 24px; align-items: center; }
-.radar-svg, .constellation-svg { width: 100%; height: auto; display: block; }
-.rband { stroke: var(--border); stroke-width: 1; }
-.rband-direct { fill: rgba(220, 38, 38, 0.14); }
-.rband-method { fill: rgba(37, 99, 235, 0.10); }
-.rband-problem { fill: rgba(37, 99, 235, 0.05); }
-.rband-neighbor { fill: rgba(148, 163, 184, 0.05); }
-.r-quiet-wedge { fill: rgba(22, 163, 74, 0.12); stroke: #16a34a; stroke-width: 1; stroke-dasharray: 4 3; }
-.r-spoke { stroke: var(--border); stroke-dasharray: 3 4; stroke-width: 1; }
-.r-angle-lbl { font: 600 13px var(--font-sans); fill: var(--muted); }
-.r-angle-lbl.quiet { fill: #15803d; font-weight: 700; }
-.r-ring-bg { fill: var(--paper); fill-opacity: 0.9; }
-.r-ring-tag { font: 600 12px var(--font-sans); fill: var(--muted); }
-.r-core { fill: var(--accent); }
-.r-core-txt { fill: #fff; font: 700 13px var(--font-sans); }
-.rdot { cursor: pointer; }
-.rdot circle, .rdot rect { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
-.rdot.lvl-direct circle, .rdot.lvl-direct rect { fill: #dc2626; }
-.rdot.lvl-method_twin circle, .rdot.lvl-method_twin rect { fill: #2563eb; }
-.rdot.lvl-problem_twin circle, .rdot.lvl-problem_twin rect { fill: #0891b2; }
-.rdot.lvl-neighbor circle, .rdot.lvl-neighbor rect { fill: #64748b; }
-.rdot text { fill: #fff; font: 700 11px var(--font-mono); pointer-events: none; }
-.scoop-layer-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
-.layer-name { font-weight: 700; font-size: var(--text-sm); white-space: nowrap; }
-.zone-box { margin-top: 14px; font-size: var(--text-sm); line-height: 1.65; color: var(--muted); display: grid; gap: 8px; }
-.zone-box strong { color: var(--text); }
-.orbit-guide { fill: none; stroke: var(--border); stroke-dasharray: 4 4; }
-.cmap-edge { fill: none; stroke: #64748b; stroke-opacity: 0.55; }
-.cmap-edge.single { stroke-dasharray: 5 4; }
-.cmap-edge-pill rect { fill: var(--paper); stroke: var(--border); stroke-width: 1; }
-.cmap-edge-pill text { font: 600 12px var(--font-sans); fill: var(--muted); }
-.cmap-center rect { fill: var(--accent); }
-.cmap-center text { fill: #fff; font: 700 15px var(--font-sans); }
-.cmap-node { cursor: pointer; }
-.cmap-node rect { fill: var(--paper); stroke: var(--accent); stroke-width: 1.8; }
-.cmap-node.cmap-hub rect { fill: #ecfeff; stroke-width: 2.2; stroke-dasharray: 5 3; }
-html[data-theme="dark"] .cmap-node.cmap-hub rect { fill: #164e63; }
-.cmap-node-lbl { fill: var(--text); font: 600 13px var(--font-sans); }
-.cmap-idx-bg { fill: var(--accent-ink); }
-.cmap-idx-txt { fill: #fff; font: 700 11px var(--font-mono); }
-.cmap-hub-star-bg { fill: #f59e0b; }
-.cmap-hub-star-txt { fill: #fff; font: 700 11px var(--font-sans); }
-.trace-timeline { position: relative; display: grid; gap: 22px; margin-bottom: 24px; }
-.trace-timeline::before {
-  content: ""; position: absolute; top: 18px; bottom: 18px; left: 91px; width: 2px;
-  background: var(--border);
-}
-.tl-item { display: grid; grid-template-columns: 72px 40px 1fr; align-items: start; }
-.tl-year { font: 700 var(--text-body)/1.3 var(--font-sans); text-align: right; color: var(--accent-ink); padding-top: 2px; }
-.tl-dot {
-  justify-self: center; margin-top: 6px; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--accent); box-shadow: 0 0 0 4px var(--surface); position: relative; z-index: 1;
-}
-.tl-item.frontier .tl-dot { width: 16px; height: 16px; margin-top: 4px; }
-.tl-item.tl-gap .tl-dot { background: var(--paper); border: 2px dashed #d97706; }
-.tl-content { padding-bottom: 18px; border-bottom: 1px solid var(--border); }
-.tl-item:last-child .tl-content { border-bottom: 0; padding-bottom: 0; }
-.tl-item.tl-gap .tl-content { color: var(--muted); }
-.tl-title { margin: 0; font-size: var(--text-body); font-weight: 700; color: var(--text); }
-.tl-paper { font-size: var(--text-sm); margin-top: 6px; color: var(--text); }
-.tl-changed { font-size: var(--text-body); color: var(--muted); margin-top: 4px; line-height: 1.7; }
-.tension-labels { display: flex; justify-content: space-between; font-size: var(--text-sm); font-weight: 700; margin-bottom: 8px; }
-.tension { display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; height: 20px; background: var(--paper); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
-.t-side { display: flex; height: 100%; }
-.t-support { justify-content: flex-end; }
-.t-axis { height: 100%; background: var(--text); }
-.s3 { background: #16a34a; } .s2 { background: #4ade80; } .s1 { background: #bbf7d0; }
-.h3 { background: #dc2626; } .h2 { background: #f87171; } .h1 { background: #fecaca; }
-.cross-col { padding-left: 16px; }
-.cross-col h3 { margin: 0 0 6px; font-size: var(--text-body); font-weight: 700; }
-.cross-col ul { margin: 8px 0 0; padding-left: 18px; font-size: var(--text-body); line-height: 1.72; display: grid; gap: 6px; }
-.cross-sup { border-left: 3px solid #16a34a; }
-.cross-ctr { border-left: 3px solid #dc2626; }
-.js .tab-panel > .panel-heading { display: none; }
-.tooltip {
-  position: fixed; z-index: 60; max-width: 340px; padding: 8px 12px; border-radius: 6px;
-  background: #111827; color: #f9fafb; font-size: var(--text-sm); line-height: 1.5; pointer-events: none;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-}
-:target { outline: 2px solid var(--accent); outline-offset: 6px; scroll-margin-top: 20px; }
-.muted { color: var(--muted); }
-.empty { color: var(--muted); background: var(--surface); border-radius: 8px; padding: 16px 20px; font-size: var(--text-body); }
-.footer { margin-top: 60px; padding-top: 24px; border-top: 1.5px solid var(--border); color: var(--muted); font-size: var(--text-sm); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-@media (max-width: 820px) {
-  .doc-sheet { padding: 28px 26px 40px; }
-  .tri-band, .radar-grid, .editorial-grid, .pb-row { grid-template-columns: minmax(0, 1fr); }
-  .tri-cell + .tri-cell { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 18px; }
-  .ladder-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .trace-timeline::before { left: 19px; }
-  .tl-item { grid-template-columns: 40px 1fr; }
-  .tl-year { grid-column: 2; text-align: left; padding-top: 0; }
-}
-@media (max-width: 600px) {
-  body { padding: 0; background: var(--paper); }
-  .doc-sheet { padding: 22px 18px 36px; border: 0; border-radius: 0; box-shadow: none; }
-  .figure-plate { padding: 18px 16px; }
-  .search-input { min-width: 0; flex: 1 1 150px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-}
-@media print {
-  :root, html[data-theme="dark"], html[data-theme="auto"] {
-    --bg: #ffffff; --paper: #ffffff; --surface: #f8fafc; --border: #cbd5e1; --text: #111827; --muted: #4b5563;
-  }
-  @page { size: A4; margin: 14mm; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { padding: 0; background: #fff; }
-  .doc-sheet { border: 0; padding: 0; box-shadow: none; }
-  .tab-panel[hidden], .evidence-card[hidden] { display: block !important; }
-  .js .tab-panel > .panel-heading { display: block !important; margin: 20px 0 12px; }
-  .tab-controls, .toolbar, .theme-switch, .tool-button, .text-action, .tooltip { display: none !important; }
-  .evidence-item, .tl-item { break-inside: avoid; }
-  a.doi-link[data-doi]:not([data-doi=""])::after { content: " (DOI:" attr(data-doi) ")"; font: 12px var(--font-mono); color: #4b5563; }
-}
+
+def _build_css() -> str:
+    def _var_lines(pal: dict[str, str]) -> str:
+        lines = [f"--{k}:{v};" for k, v in pal.items()]
+        lines.extend([
+            "--obs-t:color-mix(in srgb,var(--obs) 18%,var(--paper));",
+            "--tes-t:color-mix(in srgb,var(--tes) 18%,var(--paper));",
+            "--conj-t:color-mix(in srgb,var(--conj) 18%,var(--paper));",
+            "--con-t:color-mix(in srgb,var(--con) 18%,var(--paper));",
+            "--lac-t:color-mix(in srgb,var(--lac) 16%,var(--paper));",
+            "--hatch-ink:color-mix(in srgb,var(--lac) 42%,transparent);",
+            "--hatch-bg:color-mix(in srgb,var(--lac) 8%,var(--paper));",
+        ])
+        return "".join(lines)
+
+    light_vars = _var_lines(TOKENS["light"])
+    dark_vars = _var_lines(TOKENS["dark"])
+    skill_light = "".join(f'.sheet[data-skill="{sk}"]{{--skill:{m["tint_light"]};}}' for sk, m in SKILL_THEMES.items())
+    skill_dark = "".join(f'.sheet[data-skill="{sk}"]{{--skill:{m["tint_dark"]};}}' for sk, m in SKILL_THEMES.items())
+
+    return f"""
+:root{{{light_vars}--skill:{TOKENS["light"]["obs"]};}}
+{skill_light}
+html[data-theme="dark"]{{{dark_vars}}}
+html[data-theme="dark"] .sheet{{{skill_dark.replace(".sheet", "")}}}
+@media(prefers-color-scheme:dark){{html[data-theme="auto"]{{{dark_vars}}}{skill_dark}}}
+*{{box-sizing:border-box;}}
+html{{background:var(--canvas);color:var(--ink);scroll-behavior:smooth;}}
+body{{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.62;-webkit-font-smoothing:antialiased;}}
+a{{color:var(--obs);text-decoration:none;}}
+a:hover{{text-decoration:underline;}}
+code,.mono{{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.88em;}}
+.muted{{color:var(--ink-2);}}
+.sm{{font-size:12.5px;}}
+.hatch{{background-color:var(--hatch-bg);background-image:repeating-linear-gradient(45deg,transparent 0 4.5px,var(--hatch-ink) 4.5px 5.5px);}}
+.topbar{{position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 24px;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);}}
+.crumb{{font-size:12px;letter-spacing:.05em;color:var(--ink-2);font-weight:600;}}
+.bar-acts{{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}}
+.btn{{appearance:none;border:1px solid var(--rule-2);background:var(--paper);color:var(--ink);border-radius:7px;padding:6px 12px;font-size:12.5px;font-weight:500;cursor:pointer;line-height:1.2;}}
+.btn:hover{{border-color:var(--ink-2);}}
+.btn.pri{{background:var(--ink);color:var(--paper);border-color:var(--ink);}}
+.btn.sm{{padding:4px 9px;font-size:12px;}}
+.seg{{display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule-2);border-radius:7px;background:var(--surface);padding:2px;gap:2px;}}
+.seg button{{appearance:none;border:0;background:transparent;color:var(--ink-2);border-radius:5px;padding:4px 10px;font-size:12px;font-weight:500;cursor:pointer;}}
+.seg button[aria-pressed="true"]{{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08);}}
+.sheet{{max-width:1040px;margin:24px auto 64px;background:var(--paper);border:1px solid var(--rule);border-top:3px solid var(--skill);border-radius:10px;padding:32px 38px;}}
+.mast{{padding-bottom:20px;border-bottom:1px solid var(--rule);margin-bottom:24px;}}
+.mast-top{{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;}}
+.brand-lockup{{display:flex;align-items:center;gap:9px;}}
+.sigil{{width:24px;height:24px;fill:none;stroke:var(--skill);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;}}
+.kicker{{font-size:11.5px;letter-spacing:.08em;font-weight:700;color:var(--ink-2);}}
+.meta{{font-size:12.5px;color:var(--ink-2);}}
+.h1{{margin:0 0 4px;font-size:28px;line-height:1.25;letter-spacing:-.01em;font-weight:700;}}
+.subkicker{{margin:0;font-size:13px;color:var(--ink-2);}}
+.verdict{{display:grid;grid-template-columns:1fr;gap:20px;background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:20px 22px;margin-bottom:28px;}}
+.verdict.has-metrics{{grid-template-columns:minmax(0,1fr) 290px;align-items:start;}}
+.eyebrow-row{{display:flex;align-items:center;gap:10px;margin-bottom:6px;}}
+.eyebrow{{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase;}}
+.vsig{{display:inline-flex;align-items:flex-end;gap:2px;height:12px;}}
+.vsig i{{width:4px;background:var(--rule-2);border-radius:1px;}}
+.vsig i:nth-child(1){{height:5px;}}.vsig i:nth-child(2){{height:8px;}}.vsig i:nth-child(3){{height:12px;}}
+.vsig i.on{{background:var(--obs);}}
+.v-title{{font-size:19px;font-weight:700;line-height:1.35;margin-bottom:6px;}}
+.v-note{{margin:0;color:var(--ink-2);font-size:14px;}}
+.tri-grid{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}}
+.tri-card{{background:var(--paper);border:1px solid var(--rule);border-left:3px solid var(--obs);border-radius:7px;padding:12px 14px;}}
+.tri-card.tes{{border-left-color:var(--tes);}}.tri-card.conj{{border-left-color:var(--conj);border-left-style:dashed;}}.tri-card.con{{border-left-color:var(--con);}}
+.tri-t{{font-weight:700;font-size:14.5px;margin:4px 0;}}.tri-n{{margin:0;font-size:13px;color:var(--ink-2);}}
+.metrics-2x2{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}}
+.metric{{background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:10px 12px;}}
+.m-val{{font-size:18px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;}}
+.m-val.m-na{{color:var(--ink-3);}}.m-lbl{{font-size:11.5px;color:var(--ink-2);margin-top:2px;}}.m-sub{{font-size:11px;color:var(--ink-3);}}
+.section{{margin:30px 0 0;}}
+.sec-h{{margin:0 0 12px;font-size:17px;font-weight:700;padding-bottom:8px;border-bottom:1px solid var(--rule);}}
+.plate{{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:18px 20px;}}
+.cap{{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule);font-size:12px;color:var(--ink-2);}}
+.cap span{{display:inline-flex;align-items:center;gap:6px;}}
+.lg-dot{{display:inline-block;width:11px;height:11px;border-radius:3px;}}
+.tok{{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--rule-2);background:var(--paper);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:600;color:var(--ink);line-height:1.3;}}
+.tok-obs{{border-color:color-mix(in srgb,var(--obs) 45%,var(--rule));color:var(--obs);background:var(--obs-t);}}
+.tok-con{{border-color:color-mix(in srgb,var(--con) 45%,var(--rule));color:var(--con);background:var(--con-t);}}
+.tok-conj{{border:1px dashed var(--conj);color:var(--conj);background:var(--conj-t);}}
+.tbars{{display:inline-flex;align-items:flex-end;gap:1.5px;height:9px;}}
+.tbars i{{width:2.5px;height:9px;background:currentColor;border-radius:1px;opacity:.85;}}
+.tbars i:nth-child(1){{height:5px;}}.tbars i:nth-child(2){{height:7px;}}.tbars i.u{{height:5px;opacity:.35;border:1px solid currentColor;background:transparent;}}
+.void{{border:1px dashed var(--rule-2);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--ink-2);}}
+.pill{{display:inline-flex;align-items:center;border:1px solid var(--rule-2);background:var(--paper);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500;color:var(--ink-2);}}
+.pill.sm{{padding:1px 7px;font-size:11px;}}
+.pill.obs{{border-color:var(--obs);color:var(--obs);background:var(--obs-t);}}
+.pill.tes{{border:1px solid var(--tes);box-shadow:inset 0 0 0 1px var(--tes);color:var(--tes);background:var(--tes-t);}}
+.pill.conj{{border:1px dashed var(--conj);color:var(--conj);background:var(--conj-t);}}
+.pill.lac{{border-color:var(--lac);color:var(--lac);background:var(--lac-t);}}
+.pill.con{{border-color:var(--con);color:var(--con);background:var(--con-t);}}
+.eid-chip{{display:inline-block;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:700;background:var(--obs-t);color:var(--obs);border:1px solid color-mix(in srgb,var(--obs) 35%,transparent);}}
+.eid-chip.con{{background:var(--con-t);color:var(--con);border-color:color-mix(in srgb,var(--con) 35%,transparent);}}
+.eref{{display:inline-block;padding:0 5px;border-radius:4px;font-size:.9em;font-weight:600;background:var(--obs-t);color:var(--obs);}}
+.ladder{{display:flex;flex-direction:column;gap:10px;}}
+.rung{{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center;background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:10px 14px;}}
+.rung-k{{font-weight:600;font-size:13.5px;}}.rung-toks{{display:flex;flex-wrap:wrap;gap:6px;}}
+.claims-box{{margin-top:14px;padding-top:12px;border-top:1px dashed var(--rule);}}
+.claim{{border-left:3px dashed var(--conj);background:var(--paper);padding:8px 12px;border-radius:5px;margin-top:8px;font-size:13.5px;}}
+.claim-adv{{font-size:12.5px;color:var(--ink-2);margin-top:2px;}}
+.mx{{display:flex;flex-direction:column;gap:6px;}}
+.mx-row{{display:grid;grid-template-columns:138px repeat(3,minmax(0,1fr)) 74px;gap:8px;align-items:center;}}
+.mx-head{{font-size:12px;font-weight:700;color:var(--ink-2);padding:0 4px;}}
+.mx-ax{{font-weight:600;font-size:13.5px;padding:6px 4px;}}
+.mx-cell{{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;min-height:36px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;}}
+.cv{{width:100%;height:20px;border-radius:4px;border:1px solid var(--rule);}}
+.mx-st{{font-size:12px;color:var(--ink-2);text-align:center;}}.void-sm{{padding:2px 6px;border-radius:4px;border:1px dashed var(--rule-2);}}
+.radar-grid{{display:grid;grid-template-columns:minmax(0,390px) 1fr;gap:18px;align-items:center;}}
+.bear-svg{{width:100%;height:auto;display:block;}}.cx-num-only{{display:none;}}
+.radar-side{{display:flex;flex-direction:column;gap:10px;}}
+.scoop-l{{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:8px 12px;}}
+.scoop-lk{{font-size:13px;font-weight:600;min-width:110px;}}
+.zone-box{{background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px;}}
+.cx-legend{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;}}
+.cx-card{{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;font-size:13.5px;}}
+.cx-ch{{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;}}.cx-ch h3{{margin:0;font-size:15px;}}.cx-refs{{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}}
+.triad{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px;}}
+.triad-box{{background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:12px 14px;}}
+.triad-box p{{margin:4px 0 0;font-size:13.5px;}}
+.spine{{display:flex;flex-direction:column;gap:10px;}}
+.sp-item{{display:grid;grid-template-columns:58px 20px 1fr;gap:10px;align-items:stretch;}}
+.sp-yr{{font-weight:700;font-size:13px;color:var(--ink-2);text-align:right;padding-top:12px;font-variant-numeric:tabular-nums;}}
+.sp-track{{position:relative;display:flex;justify-content:center;}}
+.sp-track::before{{content:"";position:absolute;top:0;bottom:-10px;width:2px;background:var(--rule-2);}}
+.sp-item:last-child .sp-track::before{{bottom:50%;}}
+.sp-dot{{position:relative;z-index:1;margin-top:15px;width:11px;height:11px;border-radius:50%;background:var(--ink);border:2px solid var(--paper);}}
+.sp-dot.cand{{background:var(--paper);border:2px dashed var(--conj);}}.sp-dot.gap{{background:var(--lac);border-radius:2px;}}.sp-dot.front{{background:var(--obs);}}
+.sp-card{{background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:10px 14px;font-size:13.5px;}}
+.sp-card.is-hub{{border:2px solid var(--ink);}}
+.sp-head{{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:4px;}}.sp-edge{{margin-left:auto;font-size:12px;color:var(--ink-2);}}
+.bil{{display:grid;grid-template-columns:1fr 2px 1fr;gap:16px;align-items:start;}}
+.bil-axis{{background:var(--ink);align-self:stretch;border-radius:2px;}}
+.bil-left{{text-align:right;}}.bil-left .bil-toks{{justify-content:flex-end;}}
+.bil-toks{{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}}
+.cross{{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--rule);}}
+.cross-col{{background:var(--paper);border:1px solid var(--rule);border-left:3px solid var(--obs);border-radius:7px;padding:12px 14px;font-size:13.5px;}}
+.cross-col.con{{border-left-color:var(--con);}}.cross-col h5{{margin:0 0 6px;font-size:13px;}}.cross-col ul{{margin:0;padding-left:18px;}}
+.hub-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;}}
+.hub-card{{background:var(--surface);border:1px solid var(--rule);border-top:2.5px solid var(--ink);border-radius:8px;padding:14px 16px;font-size:13.5px;}}
+.hub-card h3{{margin:4px 0 6px;font-size:15.5px;}}
+.stages{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0;}}
+.stage{{display:block;background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--obs);border-radius:8px;padding:12px 14px;color:var(--ink);}}
+.stage.tes{{border-left-color:var(--tes);}}.stage.con{{border-left-color:var(--con);}}.st-n{{display:block;font-size:11px;font-weight:700;color:var(--ink-2);letter-spacing:.05em;}}.stage small{{display:block;color:var(--ink-2);font-size:12.5px;}}
+.lensbar{{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;}}
+.note-guard{{background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--obs);border-radius:7px;padding:10px 14px;font-size:13px;color:var(--ink-2);display:flex;flex-wrap:wrap;align-items:center;gap:6px;}}
+.psg-head{{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;}}
+.psg-ruler{{display:grid;grid-template-columns:56px minmax(150px,220px) 1fr 125px;gap:10px;margin-bottom:6px;}}
+.psg-axis{{grid-column:3;position:relative;height:18px;font-size:11px;color:var(--ink-3);border-bottom:1px solid var(--rule-2);}}
+.psg-axis span{{position:absolute;transform:translateX(-50%);white-space:nowrap;}}.psg-axis[hidden]{{display:none;}}
+.psg-list{{display:flex;flex-direction:column;gap:8px;}}
+.psg-row{{display:grid;grid-template-columns:56px minmax(150px,220px) 1fr 125px;gap:10px;align-items:center;background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:9px 12px;color:var(--ink);}}
+.psg-row:hover{{text-decoration:none;border-color:var(--obs);}}
+.psg-title{{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}}
+.psg-sub{{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;font-size:11.5px;color:var(--ink-2);}}
+.psg-track{{position:relative;height:22px;background:var(--surface);border-radius:4px;overflow:hidden;border:1px solid var(--rule);}}
+.psg-seg{{position:absolute;top:9px;height:4px;border-radius:2px;background:var(--obs);}}
+.psg-seg.dbl{{top:8px;height:6px;background:transparent;border-top:2px solid var(--tes);border-bottom:2px solid var(--tes);border-radius:0;}}
+.psg-undated{{inset:0;height:auto;border-radius:0;}}
+.psg-tag{{position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--paper);padding:1px 6px;border-radius:4px;font-size:11px;color:var(--ink-2);white-space:nowrap;}}
+.psg-dot{{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%);background:var(--obs);border:2px solid var(--paper);}}
+.psg-dot.tes{{background:var(--tes);width:11px;height:11px;}}.psg-dur{{font-size:12px;color:var(--ink-2);text-align:right;font-variant-numeric:tabular-nums;}}
+.db-list{{display:flex;flex-direction:column;gap:10px;}}
+.db-row{{background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:10px 14px;}}
+.db-head{{display:flex;align-items:center;gap:8px;margin-bottom:8px;}}.db-name{{font-weight:600;font-size:13.5px;}}
+.db-cols{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}}
+.db-cell{{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;font-size:12px;}}
+.db-line{{position:relative;height:14px;background:var(--surface);border-radius:4px;border:1px solid var(--rule);}}
+.db-rng{{position:absolute;top:5.5px;height:3px;background:var(--obs);border-radius:2px;}}
+.db-p0,.db-p1{{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);}}
+.db-p0{{background:var(--paper);border:2px solid var(--obs);}}.db-p1{{background:var(--obs);}}
+.db-bar-na{{height:14px;border-radius:4px;border:1px dashed var(--rule-2);}}
+.db-void{{grid-column:1 / -1;padding:6px 10px;border-radius:5px;border:1px dashed var(--rule-2);font-size:12px;color:var(--ink-2);}}
+.ov-box p{{margin:0 0 12px;}}.theme-grid,.act-grid,.dir-grid{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}}
+.theme-card,.act-card,.dir-card{{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:16px 18px;font-size:14px;}}
+.theme-h{{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:8px;}}
+.theme-n{{font-size:12px;font-weight:700;color:var(--obs);}}.theme-card h3,.act-card h3,.dir-card h3{{margin:0 0 6px;font-size:15.5px;}}
+.theme-ul,.act-ol{{margin:8px 0 0;padding-left:18px;}}.theme-refs{{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}}
+.act-h{{display:flex;align-items:center;gap:8px;margin-bottom:4px;}}.act-basis{{margin-top:8px;font-size:12.5px;color:var(--ink-2);}}.pitfall{{color:var(--ink-2);}}
+.folio-bar{{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;}}
+.folio-ops{{display:flex;align-items:center;gap:8px;}}.folio-list{{display:flex;flex-direction:column;gap:10px;}}
+.folio{{background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden;}}
+.folio[open]{{border-color:var(--rule-2);box-shadow:0 1px 4px rgba(0,0,0,.04);}}
+.f-sum{{list-style:none;display:flex;align-items:flex-start;gap:12px;padding:14px 16px;cursor:pointer;background:var(--surface);}}
+.f-sum::-webkit-details-marker{{display:none;}}
+.f-main{{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}}
+.f-title{{font-weight:700;font-size:15px;line-height:1.38;color:var(--ink);}}
+.f-meta{{font-size:12.5px;color:var(--ink-2);}}
+.chev{{margin-left:auto;color:var(--ink-3);transition:transform .16s ease;}}
+.folio[open] .chev{{transform:rotate(180deg);}}
+.f-body{{padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--rule);}}
+.fb-strip{{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px dashed var(--rule);font-size:13.5px;}}
+.fb-acts{{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}}
+.link-btn{{font-size:12.5px;font-weight:500;padding:3px 8px;border:1px solid var(--rule);border-radius:5px;background:var(--surface);}}
+.fb{{background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--rule-2);border-radius:6px;padding:10px 14px;font-size:13.5px;}}
+.fb.obs{{border-left-color:var(--obs);background:color-mix(in srgb,var(--obs-t) 38%,var(--surface));}}
+.fb.tes{{border-left:4px double var(--tes);background:color-mix(in srgb,var(--tes-t) 35%,var(--surface));}}
+.fb.conj{{border-left:3px dashed var(--conj);background:color-mix(in srgb,var(--conj-t) 38%,var(--surface));}}
+.fb.con{{border-left-color:var(--con);background:color-mix(in srgb,var(--con-t) 38%,var(--surface));}}
+.fb h5{{margin:0 0 5px;font-size:12.5px;font-weight:700;color:var(--ink-2);}}
+.fb p,.fb ul{{margin:0;}}.fb ul{{padding-left:18px;}}
+.ed-trace{{font-size:12.5px;margin-bottom:6px;}}.ed-list{{display:flex;flex-direction:column;gap:4px;}}.ed-row{{display:grid;grid-template-columns:72px 1fr;gap:8px;font-size:13px;}}.ed-k{{color:var(--ink-2);font-weight:600;}}
+.td-del{{background:var(--con-t);color:var(--con);text-decoration:line-through;padding:0 2px;border-radius:2px;}}
+.td-ins{{background:var(--tes-t);color:var(--tes);text-decoration:none;font-weight:600;padding:0 2px;border-radius:2px;}}
+.abs-fold summary{{cursor:pointer;font-size:12.5px;color:var(--ink-2);font-weight:600;}}.abs-body{{margin-top:6px;font-size:12.5px;color:var(--ink-2);}}
+.tbl-wrap{{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--paper);}}
+.tbl{{width:100%;border-collapse:collapse;font-size:13px;}}
+.tbl th,.tbl td{{text-align:left;padding:8px 11px;border-bottom:1px solid var(--rule);vertical-align:top;}}
+.tbl th{{background:var(--surface);font-weight:600;color:var(--ink-2);}}.tbl td.num,.tbl th.num{{text-align:right;font-variant-numeric:tabular-nums;}}
+.ledger-fold summary{{cursor:pointer;}}.paid-ledger{{margin-top:12px;text-align:right;}}
+.folio[hidden]{{display:none;}}
+@media(max-width:760px){{
+  .topbar{{padding:8px 14px;}}.sheet{{margin:0;border:0;border-top:3px solid var(--skill);border-radius:0;padding:20px 16px 40px;}}
+  .h1{{font-size:22px;}}.verdict.has-metrics,.radar-grid,.tri-grid,.cx-legend,.triad,.bil,.cross,.stages,.theme-grid,.act-grid,.dir-grid,.db-cols{{grid-template-columns:1fr;}}
+  .bil-axis{{height:2px;width:100%;}}.bil-left{{text-align:left;}}.bil-left .bil-toks{{justify-content:flex-start;}}
+  .rung,.mx-row,.psg-row{{grid-template-columns:1fr;gap:6px;}}.mx-head,.psg-ruler{{display:none;}}
+  .mx-cell{{flex-wrap:nowrap;}}.mx-cell::before{{content:attr(data-threat);font-size:11.5px;font-weight:600;color:var(--ink-2);min-width:44px;flex:none;}}
+  .psg-dur{{text-align:left;}}.ed-row{{grid-template-columns:1fr;gap:2px;}}
+}}
+@media(max-width:560px){{.cx-lbl,.cx-num,.cx-relpill{{display:none;}}.cx-num-only{{display:block;}}}}
+@media print{{
+  html{{background:#fff;color:#000;}}.topbar,.folio-bar,.lensbar,.btn{{display:none!important;}}
+  .sheet{{border:0;margin:0;padding:0;max-width:none;}}
+  .folio,.folio .f-body{{display:block!important;}}
+}}
 """
+
 
 INTERACTIVE_JS = r"""
 (() => {
-  const d = document;
-  d.documentElement.classList.add('js');
-
-  // Theme selector (light default for crisp PPT screenshots)
-  const themeBtns = [...d.querySelectorAll('[data-set-theme]')];
+  const root = document.documentElement;
   const setTheme = (mode) => {
-    d.documentElement.setAttribute('data-theme', mode);
-    themeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.setTheme === mode)));
+    root.setAttribute("data-theme", mode);
+    document.querySelectorAll("[data-theme-btn]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.themeBtn === mode));
+    });
+    try { localStorage.setItem("bear_theme", mode); } catch (_) {}
   };
-  themeBtns.forEach(b => b.addEventListener('click', () => setTheme(b.dataset.setTheme)));
+  try {
+    const saved = localStorage.getItem("bear_theme");
+    if (saved && ["light", "auto", "dark"].includes(saved)) setTheme(saved);
+  } catch (_) {}
 
-  // Progressive-enhancement Tabs
-  d.querySelectorAll('[data-tabs]').forEach(box => {
-    const tabs = [...box.querySelectorAll('[role="tab"]')];
-    const show = (tab) => tabs.forEach(t => {
-      const on = t === tab;
-      t.setAttribute('aria-selected', String(on));
-      const panel = d.getElementById(t.getAttribute('aria-controls'));
-      if (panel) panel.hidden = !on;
-    });
-    tabs.forEach(t => t.addEventListener('click', () => show(t)));
-    show(tabs.find(t => t.getAttribute('aria-selected') === 'true') || tabs[0]);
-  });
-
-  // Category filter + text search per scope
-  const applyFilters = (scopeId) => {
-    const scope = d.getElementById(scopeId);
-    if (!scope) return;
-    const bar = d.querySelector(`[data-filter-group="${scopeId}"]`);
-    const activeBtn = bar ? bar.querySelector('[aria-pressed="true"]') : null;
-    const kind = activeBtn ? activeBtn.dataset.filter : 'all';
-    const inp = d.querySelector(`[data-search="${scopeId}"]`);
-    const q = inp ? inp.value.trim().toLowerCase() : '';
-    scope.querySelectorAll('.evidence-card').forEach(card => {
-      const kindOk = (kind === 'all' || card.dataset.kind === kind);
-      const qOk = (!q || card.textContent.toLowerCase().includes(q));
-      card.hidden = !(kindOk && qOk);
-    });
+  const readJson = (id) => {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    try { return JSON.parse(el.textContent || "{}"); } catch (_) { return null; }
   };
-  d.querySelectorAll('[data-filter-group]').forEach(bar => {
-    bar.addEventListener('click', e => {
-      const btn = e.target.closest('[data-filter]');
-      if (!btn) return;
-      bar.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-      applyFilters(bar.dataset.filterGroup);
-    });
-  });
-  d.querySelectorAll('[data-search]').forEach(inp => {
-    inp.addEventListener('input', () => applyFilters(inp.dataset.search));
-  });
+  const bibData = readJson("bear-bib-data") || {};
+  const mdData = readJson("bear-md-data");
 
-  // Expand / collapse all abstracts in scope
-  d.querySelectorAll('[data-expand]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const scope = d.getElementById(btn.dataset.expand);
-      if (!scope) return;
-      const ds = [...scope.querySelectorAll('details.abstract')];
-      const open = ds.some(x => !x.open);
-      ds.forEach(x => { x.open = open; });
-      btn.textContent = open ? '收起全部原文摘要' : '展开全部原文摘要';
-    });
-  });
+  const downloadFile = (name, text, mime) => {
+    const blob = new Blob([text], { type: mime + ";charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  };
 
-  // Clipboard copy with file:// fallback
-  const copyText = async (txt) => {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(txt);
-        return true;
-      }
-    } catch (_) {}
-    try {
-      const ta = d.createElement('textarea');
-      ta.value = txt;
-      ta.style.cssText = 'position:fixed;opacity:0;left:-9999px';
-      d.body.appendChild(ta);
-      ta.select();
-      const ok = d.execCommand('copy');
-      ta.remove();
-      return ok;
-    } catch (_) {
-      return false;
+  let activeFilter = { targetId: null, attr: "", val: "all" };
+  let activeLens = "all";
+
+  const syncListVisibility = (listId) => {
+    const list = document.getElementById(listId);
+    if (!list) return;
+    let vis = 0, tot = 0;
+    list.querySelectorAll(":scope > .folio").forEach((el) => {
+      tot++;
+      const okFilter =
+        activeFilter.targetId !== listId ||
+        activeFilter.val === "all" ||
+        (el.getAttribute(activeFilter.attr) || "") === activeFilter.val;
+      const okLens =
+        listId !== "cards-evolve" ||
+        activeLens === "all" ||
+        el.getAttribute("data-" + activeLens) === "1";
+      const hit = okFilter && okLens;
+      el.hidden = !hit;
+      if (hit) vis++;
+    });
+    const cnt = document.querySelector(`[data-flt-count="${listId}"]`);
+    if (cnt) cnt.textContent = vis === tot ? `共 ${tot} 篇` : `显示 ${vis} / ${tot} 篇`;
+    if (listId === "cards-evolve") {
+      const lcnt = document.getElementById("ev-lens-cnt");
+      if (lcnt) lcnt.textContent = `当前显示 ${vis} / ${tot} 篇`;
     }
   };
-  d.addEventListener('click', async e => {
-    const btn = e.target.closest('[data-copy]');
-    if (!btn) return;
-    const src = d.getElementById(btn.dataset.copy);
-    if (!src) return;
-    const orig = btn.textContent;
-    const ok = await copyText(src.value || src.textContent || '');
-    btn.textContent = ok ? '已复制' : '请手动全选复制';
-    setTimeout(() => { btn.textContent = orig; }, 1600);
-  });
 
-  // Accessible SVG / element tooltip
-  const tip = d.getElementById('tip');
-  const placeTip = (el, x, y) => {
-    if (!tip) return;
-    tip.textContent = el.dataset.tip || '';
-    tip.hidden = false;
-    const r = tip.getBoundingClientRect();
-    tip.style.left = Math.max(8, Math.min(x + 12, window.innerWidth - r.width - 8)) + 'px';
-    tip.style.top = Math.max(8, y - r.height - 12) + 'px';
+  const applyFilter = (targetId, attr, val) => {
+    activeFilter = { targetId, attr, val };
+    syncListVisibility(targetId);
   };
-  d.querySelectorAll('[data-tip]').forEach(el => {
-    el.addEventListener('pointermove', e => placeTip(el, e.clientX, e.clientY));
-    el.addEventListener('pointerdown', e => placeTip(el, e.clientX, e.clientY));
-    el.addEventListener('pointerleave', () => { if (tip) tip.hidden = true; });
-    el.addEventListener('blur', () => { if (tip) tip.hidden = true; });
-    el.addEventListener('focus', () => {
-      const r = el.getBoundingClientRect();
-      placeTip(el, r.right, r.top);
-    });
-  });
 
-  // Cross-tab anchor reveal for #E1 links
-  const revealHash = () => {
-    const rawHash = location.hash ? location.hash.slice(1) : '';
-    if (!rawHash) return;
-    const target = d.getElementById(decodeURIComponent(rawHash));
+  const applyLens = (mode) => {
+    activeLens = mode;
+    syncListVisibility("cards-evolve");
+  };
+
+  const revealHash = (id) => {
+    const target = document.getElementById(id.replace(/^#/, ""));
     if (!target) return;
-    const panel = target.closest('[role="tabpanel"]');
-    if (panel) {
-      const tab = d.querySelector(`[aria-controls="${panel.id}"]`);
-      if (tab) tab.click();
+    if (target.matches(".folio")) {
+      target.hidden = false;
+      target.open = true;
     }
-    target.hidden = false;
-    const det = target.querySelector('details.abstract');
-    if (det) det.open = true;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  window.addEventListener('hashchange', revealHash);
-  revealHash();
 
-  // Print completeness
-  window.addEventListener('beforeprint', () => {
-    d.querySelectorAll('details.abstract, details.query-log').forEach(x => {
-      x.dataset.wasOpen = String(x.open);
-      x.open = true;
+  document.addEventListener("click", async (e) => {
+    const thBtn = e.target.closest("[data-theme-btn]");
+    if (thBtn) { setTheme(thBtn.dataset.themeBtn); return; }
+
+    const foldBtn = e.target.closest("[data-fold-target]");
+    if (foldBtn) {
+      const open = foldBtn.dataset.foldAct === "open";
+      const list = document.getElementById(foldBtn.dataset.foldTarget);
+      if (list) list.querySelectorAll(":scope > .folio").forEach((f) => { f.open = open; });
+      return;
+    }
+
+    const fltBtn = e.target.closest("[data-flt-val]");
+    if (fltBtn) {
+      const grp = fltBtn.closest("[data-flt-target]");
+      if (!grp) return;
+      grp.querySelectorAll("[data-flt-val]").forEach((b) => b.setAttribute("aria-pressed", String(b === fltBtn)));
+      applyFilter(grp.dataset.fltTarget, grp.dataset.fltAttr, fltBtn.dataset.fltVal);
+      return;
+    }
+
+    const lensBtn = e.target.closest("[data-lens]");
+    if (lensBtn) {
+      const grp = lensBtn.closest(".seg");
+      if (grp) grp.querySelectorAll("[data-lens]").forEach((b) => b.setAttribute("aria-pressed", String(b === lensBtn)));
+      applyLens(lensBtn.dataset.lens);
+      return;
+    }
+
+    const psgBtn = e.target.closest("[data-psg-set]");
+    if (psgBtn) {
+      const mode = psgBtn.dataset.psgSet;
+      const psg = psgBtn.closest(".psg");
+      if (!psg) return;
+      psgBtn.closest(".seg").querySelectorAll("[data-psg-set]").forEach((b) => b.setAttribute("aria-pressed", String(b === psgBtn)));
+      const ar = psg.querySelector(".axis-rel"), ac = psg.querySelector(".axis-cal");
+      if (ar && ac) { ar.hidden = mode !== "rel"; ac.hidden = mode !== "cal"; }
+      psg.querySelectorAll(".psg-span").forEach((s) => {
+        s.style.left = (s.getAttribute("data-" + mode + "-l") || "0") + "%";
+        s.style.width = (s.getAttribute("data-" + mode + "-w") || "1") + "%";
+      });
+      psg.querySelectorAll(".psg-pos").forEach((d) => {
+        d.style.left = (d.getAttribute("data-" + mode) || "0") + "%";
+      });
+      return;
+    }
+
+    const copyBtn = e.target.closest("[data-copy-bib]");
+    if (copyBtn) {
+      const text = bibData[copyBtn.dataset.copyBib] || "";
+      if (!text) return;
+      try { await navigator.clipboard.writeText(text); } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      const orig = copyBtn.textContent;
+      copyBtn.textContent = "已复制";
+      setTimeout(() => { copyBtn.textContent = orig; }, 1400);
+      return;
+    }
+
+    if (e.target.closest("[data-dl-bib]") && bibData.ALL) {
+      downloadFile("references.bib", bibData.ALL, "application/x-bibtex");
+      return;
+    }
+    if (e.target.closest("[data-dl-md]") && mdData) {
+      downloadFile("report.md", mdData, "text/markdown");
+      return;
+    }
+
+    const anchor = e.target.closest('a[href^="#E"], a[href^="#N"], a[href^="#stage-"]');
+    if (anchor) {
+      e.preventDefault();
+      revealHash(anchor.getAttribute("href"));
+    }
+  });
+
+  if (location.hash) revealHash(location.hash);
+
+  let prePrintState = [];
+  window.addEventListener("beforeprint", () => {
+    prePrintState = [];
+    document.querySelectorAll(".folio").forEach((f) => {
+      prePrintState.push([f, f.open]);
+      f.open = true;
     });
   });
-  window.addEventListener('afterprint', () => {
-    d.querySelectorAll('details.abstract, details.query-log').forEach(x => {
-      x.open = x.dataset.wasOpen === 'true';
-    });
+  window.addEventListener("afterprint", () => {
+    prePrintState.forEach(([f, wasOpen]) => { f.open = wasOpen; });
+    prePrintState = [];
   });
 })();
 """
 
 
-def render_html_report(spec: dict[str, Any], bib_all_text: str) -> str:
-    theme = SKILL_THEMES[spec["skill"]]
-    evidence = spec["evidence"]
-    queries = spec["queries"]
-    valid_eids = {e["id"] for e in evidence}
-    backends_str = " / ".join(spec["search_backends"])
-
-    # Metrics strip
-    metrics = spec.get("metrics")
-    if not metrics:
-        empty_q = sum(1 for q in queries if q["result_count"] == 0)
-        metrics = [
-            {"value": len(evidence), "label": "采纳文献"},
-            {"value": len(queries), "label": "检索方向"},
-            {"value": _clean((spec.get("verdict") or {}).get("signal")) or "结构化评估", "label": "总体信号"},
-            {"value": empty_q, "label": "空结果查询"},
-        ]
-    metric_cells = "".join(
-        f'<div class="metric"><div class="metric-value">{_esc(m.get("value"))}</div><div class="metric-label">{_esc(m.get("label"))}</div></div>'
-        for m in metrics
-    )
-
-    verdict = spec.get("verdict") or {}
-    if spec["skill"] in ("bear-review", "bear-propose") and isinstance(verdict.get("tri"), list) and len(verdict["tri"]) == 3:
-        tri_html = "".join(
-            f'<div class="tri-cell" data-phase="{_esc(card.get("phase") or "")}">'
-            f'<h3>{_inline_md_to_html(card.get("title") or "", valid_eids)}</h3>'
-            + (f'<div class="item-meta">{_esc(card["eyebrow"])}</div>' if card.get("eyebrow") else "")
-            + f'<p>{_inline_md_to_html(card.get("note") or "", valid_eids)}</p>'
-            f'</div>'
-            for card in verdict["tri"]
-        )
-        verdict_html = f'<section class="tri-band">{tri_html}</section>'
-    else:
-        verdict_html = (
-            f'<section class="verdict-callout">'
-            f'<h2 class="verdict-title">{_inline_md_to_html(verdict.get("title") or "", valid_eids)}</h2>'
-            f'<p class="verdict-note">{_inline_md_to_html(verdict.get("note") or "", valid_eids)}</p>'
-            f'</section>'
-        )
-
-    synthesis_html = _render_synthesis_section(spec, valid_eids)
-    body_html = _render_signature_and_body(spec, synthesis_html=synthesis_html)
-    actions_html = _render_actions_section(spec, valid_eids)
-    directions_html = _render_directions_section(spec, valid_eids)
-
-    # Search transparency & coverage
-    q_rows = "".join(
-        f'<tr><td><span class="eid-label">{_esc(q["id"])}</span></td>'
-        f'<td>{_esc(q["label"])}</td>'
-        f'<td><code>{_esc(q["query"])}</code>'
-        + (f'<div class="muted" style="font-size:var(--text-sm)">原输入：{_esc(q["query_original"])}</div>' if q.get("query_original") else "")
-        + f'</td><td>{_esc(q["backend"])} ({_esc(q["mode"])})</td>'
-        f'<td>{q["result_count"]} / {q["useful_count"]}</td>'
-        f'<td>{_esc(q["status"])}{(" · " + _esc(q["note"])) if q.get("note") else ""}</td></tr>'
-        for q in queries
-    )
-    transparency_html = (
-        f'<section class="section"><h2 class="section-title">检索透明度与覆盖面</h2>'
-        f'<div class="toolbar" style="margin-bottom:14px">'
-        f'<span class="muted" style="font-size:var(--text-sm)">本次实际检索 {len(queries)} 个方向 · 底层通道 <strong>{_esc(backends_str)}</strong></span>'
-        f'<button type="button" class="tool-button" data-copy="bib-all">复制全部 BibTeX ({len(evidence)})</button>'
-        f'</div>'
-        f'<details class="query-log" open><summary>检索查询账本与空结果记录</summary>'
-        f'<div class="table-wrap" style="margin-top:12px"><table class="data-table">'
-        f'<thead><tr><th>ID</th><th>方向</th><th>实际检索式</th><th>通道与模式</th><th>返回 / 采用</th><th>状态</th></tr></thead>'
-        f'<tbody>{q_rows}</tbody></table></div></details>'
-        f'<textarea hidden readonly id="bib-all">{_esc(bib_all_text)}</textarea>'
-        f'</section>'
-    )
-
-    metrics = spec.get("metrics") or []
-    summary_bits = [f'{m.get("label")}：{m.get("value")}' for m in metrics[:3] if m.get("value") is not None]
-    if not summary_bits:
-        summary_bits = [f'采纳文献 {len(evidence)} 篇', f'检索方向 {len(queries)} 个']
-    doc_meta_line = " · ".join(summary_bits) + f' · 底层通道 {backends_str} · 未检索到的内容绝不补写'
-
-    css_vars = (
-        f":root {{ --accent: {theme['fill']}; --accent-ink: {theme['ink_light']}; --accent-ink-dark: {theme['ink_dark']}; }}\n"
-        + BASE_CSS
+def _render_svg_sprite() -> str:
+    symbols = "".join(
+        f'<symbol id="sg-{_esc(sk)}" viewBox="0 0 24 24">{m["sigil"]}</symbol>'
+        for sk, m in SKILL_THEMES.items()
     )
     return (
-        f'<!DOCTYPE html>\n'
-        f'<html lang="zh-CN" data-theme="light">\n'
-        f'<head>\n'
-        f'<meta charset="UTF-8">\n'
-        f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f'<meta name="color-scheme" content="light dark">\n'
-        f'<title>{_esc(spec["skill"])} · {_esc(spec["topic"])}</title>\n'
-        f'<style>{css_vars}</style>\n'
-        f'</head>\n'
-        f'<body>\n'
-        f'<main class="container doc-sheet">\n'
-        f'  <header class="report-header">\n'
-        f'    <div class="header-bar">\n'
-        f'      <div class="tagline">\n'
-        f'        <span class="brand-mark">{_esc(spec["skill"])} · {_esc(theme["label"])}</span>\n'
-        f'        <span class="meta">{_esc(spec["date"])}</span>\n'
-        f'      </div>\n'
-        f'      <div class="theme-switch" role="group" aria-label="配色模式">\n'
-        f'        <button type="button" data-set-theme="light" aria-pressed="true">浅色</button>\n'
-        f'        <button type="button" data-set-theme="auto" aria-pressed="false">系统</button>\n'
-        f'        <button type="button" data-set-theme="dark" aria-pressed="false">深色</button>\n'
-        f'      </div>\n'
-        f'    </div>\n'
-        f'    <h1>{_esc(spec["topic"])}</h1>\n'
-        f'    <p class="doc-meta">{_esc(doc_meta_line)}</p>\n'
-        f'  </header>\n'
-        f'  {verdict_html}\n'
-        f'  {body_html}\n'
-        f'  {actions_html}\n'
-        f'  {directions_html}\n'
-        f'  {transparency_html}\n'
-        f'  <footer class="footer"><span>由 {_esc(spec["skill"])} · bear-research-skills v{BEAR_VERSION} 生成</span><span>底层检索：{_esc(backends_str)}</span></footer>\n'
-        f'</main>\n'
-        f'<div id="tip" class="tooltip" role="tooltip" hidden></div>\n'
-        f'<script>{INTERACTIVE_JS}</script>\n'
-        f'</body>\n'
-        f'</html>\n'
+        '<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">'
+        '<defs>'
+        '<pattern id="bear-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+        '<line x1="0" y1="0" x2="0" y2="7" stroke="var(--hatch-ink)" stroke-width="1.35"/>'
+        '</pattern>'
+        f'{symbols}</defs></svg>'
     )
+
+
+def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: list[tuple[str, str]] | None = None) -> str:
+    skill = spec["skill"]
+    meta = SKILL_THEMES[skill]
+    valid_eids = {e["id"] for e in spec["evidence"]}
+
+    synthesis_html = _render_synthesis_section(spec, valid_eids)
+    body_html = _render_signature_and_body(spec, synthesis_html=synthesis_html, layout_errors=layout_errors)
+    actions_html = _render_actions_section(spec, valid_eids)
+    dirs_html = _render_directions_section(spec, valid_eids)
+    ledger_html = _render_transparency_ledger(spec)
+
+    bib_map = {e["id"]: e["bib"] for e in spec["evidence"] if e.get("bib")}
+    bib_map["ALL"] = bib_all_text
+    bib_json = json.dumps(bib_map, ensure_ascii=False).replace("</", "<\\/")
+    md_json = json.dumps(render_markdown_report(spec), ensure_ascii=False).replace("</", "<\\/")
+
+    dl_bib_btn = '<button type="button" class="btn" data-dl-bib>下载 BibTeX</button>' if bib_all_text else ""
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{_esc(spec["topic"])} · {_esc(meta["name"])}</title>
+<style>{_build_css()}</style>
+</head>
+<body>
+{_render_svg_sprite()}
+<nav class="topbar" aria-label="报告工具栏">
+  <div class="crumb">BEAR · {_esc(skill.upper())} · {_esc(meta["name"])}</div>
+  <div class="bar-acts">
+    {dl_bib_btn}
+    <button type="button" class="btn pri" data-dl-md>导出 Markdown</button>
+    <div class="seg" role="group" aria-label="配色模式">
+      <button type="button" data-theme-btn="light" aria-pressed="false">浅色</button>
+      <button type="button" data-theme-btn="auto" aria-pressed="true">自动</button>
+      <button type="button" data-theme-btn="dark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+</nav>
+<main class="sheet" data-skill="{_esc(skill)}">
+  {_render_masthead(spec)}
+  {_render_verdict(spec, valid_eids)}
+  {body_html}
+  {actions_html}
+  {dirs_html}
+  {ledger_html}
+</main>
+<script type="application/json" id="bear-bib-data">{bib_json}</script>
+<script type="application/json" id="bear-md-data">{md_json}</script>
+<script>{INTERACTIVE_JS}</script>
+</body>
+</html>"""
+
+
+# ---------------------------------------------------------------------------
+# 8. Deterministic Markdown & TUI Renderers
+# ---------------------------------------------------------------------------
 
 
 def render_markdown_report(spec: dict[str, Any]) -> str:
@@ -1989,7 +3461,7 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         md.append("| 邻居概念 | 关系 | 支撑文献 | 是什么 | 与中心连接 |")
         md.append("|---|---|---|---|---|")
         for nb in map_data.get("neighbors") or []:
-            md.append(f'| {nb.get("label")} | {nb.get("relation")} | {", ".join(nb.get("eids") or [])} | {nb.get("what")} | {nb.get("link")} |')
+            md.append(f'| {nb.get("label")} | {nb.get("relation")} | {", ".join(nb.get("eids") or []) or "▨ 未锚定"} | {nb.get("what")} | {nb.get("link")} |')
         md.append("")
     if spec["skill"] in ("bear-trace", "bear-onboard") and spec.get("trace"):
         tr = spec["trace"]
@@ -1999,7 +3471,7 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         md.append("|---:|---|---|---|---|")
         for nd in (tr.get("nodes") or []):
             if nd.get("is_gap"):
-                md.append(f'| {nd.get("year") or "缺口"} | — | 检索缺口 | {nd.get("note") or nd.get("changed")} | — |')
+                md.append(f'| {nd.get("year") or "缺口"} | ▨ | 检索缺口 | {nd.get("note") or nd.get("changed")} | — |')
             else:
                 md.append(f'| {nd.get("year") or ""} | {nd.get("eid") or ""} | {nd.get("turning") or ""} | {nd.get("changed") or ""} | {nd.get("edge") or ""} |')
         md.append("")
@@ -2014,13 +3486,31 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         md.append("")
     if spec["skill"] in ("bear-scoop", "bear-propose") and spec.get("scoop"):
         sc = spec["scoop"]
-        md.append(f'- **拥挤区**：{sc.get("crowded_zone") or "—"}')
-        md.append(f'- **安静区**：{sc.get("quiet_zone") or "—"}\n')
-    if spec["skill"] not in ("bear-map", "bear-trace", "bear-onboard"):
+        md.append(f'- **拥挤区**：{sc.get("crowded_zone") or "▨ 未见明显拥挤区"}')
+        md.append(f'- **安静区**：{sc.get("quiet_zone") or "▨ 未见明确安静区"}\n')
+    if spec["skill"] == "bear-paper-evolve":
+        models_md, _ = _build_evolve_models(evidence, spec.get("date") or dt.date.today().isoformat())
+        md.append("| 文献 ID | 生命周期状态 | 版本跃迁 | 跨度 (测量锚点) | 对比深度 | 审稿证据等级 | 正式出处 / DOI |")
+        md.append("|---|---|---|---|---|---|---|")
+        stage_zh_map = dict(EVOLVE_STAGES)
+        stage_zh_map.update(EVOLVE_STAGE_ALIASES)
+        for m_row in models_md:
+            e = m_row["card"]
+            evo = m_row["evo"]
+            st_lbl = stage_zh_map.get(m_row["stage"], m_row["stage"] or "—")
+            ver_s = f'v1→{m_row["latest_v"]}' if m_row["vc"] >= 2 else (m_row["latest_v"] or "—")
+            if m_row["undated_cnt"] > 0:
+                ver_s += f' (+{m_row["undated_cnt"]} 无日期)'
+            dt_lbl = EVOLVE_DIFF_LABELS.get(evo.get("diff_tier"), evo.get("diff_tier") or "—")
+            rt_lbl = {"verified_review_record": "公开审稿实录", "inferred_from_diff": "Diff 推演", "none": "单版/无差异"}.get(evo.get("review_evidence_tier"), "—")
+            f_doi = evo.get("formal_doi") or (f'arXiv:{e["arxiv_id"]} (无会议DOI)' if e.get("arxiv_id") else "无DOI")
+            md.append(f'| {e["id"]} | {st_lbl} | {ver_s} | {m_row["span_label"]} | {dt_lbl} | {rt_lbl} | {e["venue"]} ({f_doi}) |')
+        md.append("")
+    if spec["skill"] not in ("bear-map", "bear-trace", "bear-onboard", "bear-paper-evolve"):
         md.append("| 文献 ID | 分类 | 强度/等级 | 核心定位说明 |")
         md.append("|---|---|---|---|")
         for e in evidence:
-            cat = e.get("scoop_layer") or e.get("category") or e.get("kind")
+            cat = e.get("scoop_layer") if e.get("scoop_layer") != "unclassified" else (e.get("category") or e.get("kind"))
             md.append(f'| {e["id"]} | {cat} | {e["level_label"]} | {e["relation"]} |')
         md.append("")
 
@@ -2038,7 +3528,7 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
             if a.get("basis"):
                 md.append(f'- **文献依据**：{a["basis"]}\n')
     else:
-        md.append("- 优先精读排序靠前且带有直接支撑/高威胁标记的文献。\n")
+        md.append("▨ 未提供结构化研究行动方案。\n")
 
     md.append("## 5. 潜在研究方向与开放课题\n")
     for idx_d, d_item in enumerate(spec.get("research_directions") or [], start=1):
@@ -2056,8 +3546,8 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     md.append("| ID | 分类 | 等级 | 作者年份 | 标题 | DOI | Query |")
     md.append("|---|---|---|---|---|---|---|")
     for e in evidence:
-        cat = e.get("scoop_layer") or e.get("category") or e.get("kind")
-        md.append(f'| {e["id"]} | {cat} | {e["level_label"]} | {e["authors_year"]} | {e["title"]} | {e["doi"]} | {e["query_id"]} |')
+        cat = e.get("scoop_layer") if e.get("scoop_layer") != "unclassified" else (e.get("category") or e.get("kind"))
+        md.append(f'| {e["id"]} | {cat} | {e["level_label"]} | {e["authors_year"]} | {e["title"]} | {e["doi"]} | {e["query_id"] or "▨ 未记录"} |')
     md.append("")
 
     for e in evidence:
@@ -2066,7 +3556,7 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         ppr_s = " · [预印本]" if e.get("is_preprint") else ""
         md.append(f'### {e["id"]}. {e["authors_year"]}\n')
         md.append(f'**标题**：{title_md}')
-        md.append(f'**出处与分级**：{e["venue"] or e["source"]}{ppr_s}{cites_s} · {e["level_label"]} · BibTeX Key `{e["bib_key"]}` · Query `{e["query_id"]}`')
+        md.append(f'**出处与分级**：{e["venue"] or e["source"]}{ppr_s}{cites_s} · {e["level_label"]} · BibTeX Key `{e["bib_key"]}` · Query `{e["query_id"] or "未记录"}`')
         md.append(f'**核心定位**：{e["relation"]}')
         if e.get("study_design"):
             md.append(f'**研究设计与对象**：{e["study_design"]}')
@@ -2076,6 +3566,31 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
                 md.append(f"- {kf}")
         if e.get("implication"):
             md.append(f'**对本主题的启示与边界**：{e["implication"]}')
+        if e.get("evolve"):
+            evo = e["evolve"]
+            d = evo.get("diff") or {}
+            md.append(f'**版本溯源**：`{evo.get("preprint_id") or "—"}` ({evo.get("preprint_v1_date") or "?"}) → `{evo.get("preprint_latest_version") or "—"}` → **{evo.get("formal_venue") or e["venue"]}** ({evo.get("formal_year") or e["year"]})')
+            md.append(f'**实测客观改动 [{EVOLVE_DIFF_LABELS.get(evo.get("diff_tier"), evo.get("diff_tier"))}]**：')
+            if d.get("title_changed") and evo.get("preprint_v1_title"):
+                md.append(f'- 标题演变："{evo["preprint_v1_title"]}" → "{e["title"]}"')
+            for snip in (d.get("abstract_diff_snippets") or [])[:3]:
+                md.append(f'- 摘要变动：{snip}')
+            if d.get("sections_added"):
+                md.append(f'- 新增章节：{"、".join(d["sections_added"][:8])}')
+            if d.get("captions_added"):
+                md.append(f'- 图表变化：v1 {d.get("captions_v1_count", 0)} → 终版 {d.get("captions_final_count", 0)}（新增：{"；".join(d["captions_added"][:3])}）')
+            if d.get("added_references"):
+                md.append(f'- 新增引用 ({len(d["added_references"])})：{"；".join(d["added_references"][:5])}')
+            if evo.get("observed_summary"):
+                md.append(f'- 演化综述：{evo["observed_summary"]}')
+            if evo.get("review_evidence_tier") == "verified_review_record" and (evo.get("verified_review_points") or evo.get("verified_review_excerpts")):
+                md.append(f'**公开审稿实录 ({evo.get("review_transport") or "OpenReview"})**：')
+                for vp in (evo.get("verified_review_points") or evo.get("verified_review_excerpts"))[:4]:
+                    md.append(f'- {vp}')
+            if evo.get("inferred_reviewer_pushback"):
+                md.append('**审稿反馈推演（基于实测改动，非审稿原文）**：')
+                for ip in evo["inferred_reviewer_pushback"]:
+                    md.append(f'- {ip}')
         if e.get("response"):
             md.append(f'**审稿回应与实验预案**：{e["response"]}')
         if e.get("abstract_en") or e.get("tldr_en") or e.get("abstract_zh"):
@@ -2125,8 +3640,9 @@ def render_tui_summary(spec: dict[str, Any], out_dir: Path) -> str:
         f'有效文献：{len(spec["evidence"])} 篇 · 检索方向：{len(spec["queries"])} 个 · 通道：{" / ".join(spec["search_backends"])}',
         "─────────────────────────────────────",
     ]
+    bars = {3: "████████░░", 2: "█████░░░░░", 1: "███░░░░░░░", 0: "░░░░░░░░░░"}
     for e in spec["evidence"][:5]:
-        bar = {3: "████████░░", 2: "█████░░░░░", 1: "███░░░░░░░"}[e["level"]]
+        bar = bars.get(e["level"], "░░░░░░░░░░")
         lines.append(f'▸ [{e["id"]}] {e["authors_year"]} — "{e["title"][:68]}"')
         lines.append(f'  等级 {bar} {e["level_label"]} · → {e["relation"]}')
     if len(spec["evidence"]) > 5:
@@ -2145,7 +3661,7 @@ def main() -> int:
     parser.add_argument("--spec", default="", help="Path to report_spec.json (optional if passed positionally).")
     parser.add_argument("--raw-dir", default="", help="Directory containing raw *.json search outputs (defaults to spec parent dir).")
     parser.add_argument("--out-dir", default="", help="Target report output directory (defaults to parent of .raw, or spec parent dir).")
-    parser.add_argument("--lint", action="store_true", help="Validate spec against raw files only without writing outputs.")
+    parser.add_argument("--lint", action="store_true", help="Validate spec against raw files + check token contrast & SVG collisions without writing outputs.")
     parser.add_argument("--allow-minimal", action="store_true", help="Skip richness gates for legacy minimal report specs.")
     args = parser.parse_args()
 
@@ -2163,20 +3679,36 @@ def main() -> int:
         return 4
 
     hydrated, errors = validate_and_hydrate(spec, raw_dir, allow_minimal=args.allow_minimal)
+    errors.extend(_verify_token_contrasts())
+
+    bib_all = "\n\n".join(e["bib"] for e in hydrated["evidence"] if e.get("bib")) + ("\n" if hydrated["evidence"] else "")
+    layout_errors: list[tuple[str, str]] = []
+    html_text = render_html_report(hydrated, bib_all, layout_errors=layout_errors) if not errors else ""
+    for a_tag, b_tag in layout_errors:
+        errors.append({
+            "field": "svg_layout",
+            "error": f"SVG bounding box collision between '{a_tag}' and '{b_tag}'",
+            "fix": "Shorten node/angle labels or adjust distribution",
+        })
+
     if errors:
-        print(json.dumps({"ok": False, "errors": errors}, ensure_ascii=False, indent=2))
+        print(json.dumps({"ok": False, "errors": errors, "warnings": hydrated.get("_warnings") or []}, ensure_ascii=False, indent=2))
         return 4
 
     if args.lint:
-        print(json.dumps({"ok": True, "skill": hydrated["skill"], "evidence_count": len(hydrated["evidence"]), "query_count": len(hydrated["queries"])}, ensure_ascii=False, indent=2))
+        print(json.dumps({
+            "ok": True,
+            "skill": hydrated["skill"],
+            "evidence_count": len(hydrated["evidence"]),
+            "query_count": len(hydrated["queries"]),
+            "warnings": hydrated.get("_warnings") or [],
+        }, ensure_ascii=False, indent=2))
         return 0
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    bib_all = "\n\n".join(e["bib"] for e in hydrated["evidence"] if e.get("bib")) + ("\n" if hydrated["evidence"] else "")
-
     (out_dir / "references.bib").write_text(bib_all, encoding="utf-8")
     (out_dir / "report.md").write_text(render_markdown_report(hydrated), encoding="utf-8")
-    (out_dir / "report.html").write_text(render_html_report(hydrated, bib_all), encoding="utf-8")
+    (out_dir / "report.html").write_text(html_text, encoding="utf-8")
 
     print(render_tui_summary(hydrated, out_dir))
     return 0

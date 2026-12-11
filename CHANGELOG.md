@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.0 (2026-12-11)
+
+- **New Skill `bear-paper-evolve` (`shared/scripts/bear_evolve.py`)**: Added bidirectional preprint↔published lineage tracking, multi-version full-text structural diffing (`arXiv HTML/e-print LaTeX`, `bioRxiv JATS <-> PMC XML`), topic-level peer-review evolution sampling (`--from-raw`), key-preserving `.bib` upgrades (`--bib`), and incremental snapshot tracking (`--watchlist --refresh`).
+- **Paid API Boost & Budget Controls**: Added optional `EXA_API_KEY` / `PARALLEL_API_KEY` (and `BEAR_*` key-pool aliases) support in `bear_search.py` and `bear_evolve.py` for non-OpenReview conference schedule discovery, OA full-text extraction, and verified public OpenReview review record extraction, guarded by strict per-run call caps and automatic keyless fallback.
+- **Bear Editorial System v2 (`shared/scripts/bear_render.py`)**: Unified all 9 skills under a crisp white / neutral cool light-gray surface system (`#ffffff` / `#f7f8fa`, with `data-theme="auto"` dark-mode token parity `#0d1016` / `#131720` and WCAG AA >= 4.5:1 verification), two orthogonal visual channels (hue strictly reserved for 5 semantic evidence roles + `24×24` skill SVG sigil & 3px masthead top accent), unified `<details class="folio">` dossier cards (removing nested summary buttons, auto-expanding in print), HTML Grid / percentage linear visuals (zero-overflow on `390px` mobile, `Since v1 ↔ Calendar` Passage, Cobalt bidirectional Dumbbell, 5×3 hatched Counter matrix, bilateral Review tension, 3-stage Propose bar), `_SvgLayout`-guarded polar radar & constellation, and honest missing-state rendering without fabricated defaults.
+- **Chinese-Default & STE Plain-Chinese `--lint` Gate (`shared/scripts/bear_render.py`, `shared/references/output-system.md`)**: Enforces Simplified Chinese narrative output by default even on English paper titles/DOIs/keywords (unless `"lang": "en"` is explicitly set), blocks corporate buzzwords, internal engineering slang, zero-info clichés, typos, and >95-character run-on sentences.
+- **Formal Venue Metadata Priority (`shared/scripts/bear_search.py`)**: Deduplication automatically pairs preprint and formal records and lets published conference/journal metadata override preprint `venue`, `year`, `doi`, `url`, and `@inproceedings`/`@article` BibTeX while stripping arXiv/bioRxiv preprint DOIs from formal entries.
+
 ## v1.1.0 (2026-12-07)
 
 - **Retrieval Backend Migration**: Migrated the primary recommended CLI from legacy `scimaster-cli` (`sci`) to **Bohr-CLI** (`@dptech-corp/bohr-cli`, <https://www.bohrium.com/bohr-cli/intro>), while keeping legacy `sci` CLI compatibility as Tier 2 for existing users.

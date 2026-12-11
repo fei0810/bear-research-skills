@@ -6,9 +6,9 @@
   "plugins": [
     {
       "name": "bear-research",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "source": "./",
-      "description": "八个英文文献调研技能（5 个基础技能 + 3 个组合工作流），优先通过玻尔 CLI（bohr-cli）检索并无缝兜底八大开源及预印本英文引擎（含 bioRxiv / medRxiv），确定性输出 report.md / report.html / references.bib。"
+      "description": "九个英文文献调研技能（6 个基础/专题技能 + 3 个组合工作流），支持玻尔 CLI、八大开源学术引擎及可选 Exa/Parallel 增强，涵盖证据支撑、反证、撞车排查、版图、演进溯源与 bear-paper-evolve 双向版本/审稿解剖。"
     }
   ]
 }

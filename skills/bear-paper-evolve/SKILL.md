@@ -1,0 +1,68 @@
+---
+name: bear-paper-evolve
+description: >
+  Track bidirectional paper lifecycle between preprints (arXiv, bioRxiv, medRxiv) and peer-reviewed
+  conferences/journals (NeurIPS, ICLR, CVPR, ACL, nature/OA journals), diff full-text revisions
+  (v1 vs vN or OA XML) to surface peer-review pushback and topic-level acceptance bars, upgrade
+  .bib files preserving citation keys, and refresh watchlists. Use when the user asks "这篇预印本发到哪个会了",
+  "从NeurIPS/顶会反查预印本", "对比初版和正式版改了什么/审稿人提了什么意见", "分析这个方向的过审门槛",
+  "更新bib里的预印本", or "追踪论文进度". Do not use for static concept landscaping (bear-map).
+license: CC-BY-NC-SA-4.0
+compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli, EXA_API_KEY, PARALLEL_API_KEY for latest conference pages & public peer-review extraction."
+metadata:
+  author: 熊言熊语
+  version: "1.2.0"
+---
+
+# bear-paper-evolve — 论文双向溯源、版本演化与审稿解剖
+
+双向关联「早期预印本 ⇄ 正式会议/期刊」，对开放全文进行多版本结构化 Diff，还原同行评议真实改造轨迹，并支持 `.bib` 保 Key 升级与 `watchlist.json` 增量追更。
+
+## 运行约定
+
+先读取并遵守本技能目录的两份共享规范：
+- 执行 Step 0 环境检测与检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py) 与 [scripts/bear_evolve.py](scripts/bear_evolve.py)：支持 `EXA_API_KEY` / `PARALLEL_API_KEY` 付费加速与单次硬预算上限，无 Key 自动降级免费公开源）。
+- 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`bear-paper-evolve` 专属字段与防伪造审稿意见 `--lint` 门禁）。
+- **默认中文与说人话文风**：即使输入只是英文论文标题（如 `A multi-agent system...`）、DOI 或 arXiv ID，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文；仅用户明确要求英文输出时才设 `"lang": "en"`）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
+
+> 铁律：严禁把通过 Diff 推演的审稿意图写成“公开审稿原话”——只有 `review_evidence_tier == "verified_review_record"` 时才可填写 `verified_review_points`；无早期对照稿（`diff_tier == "single_snapshot"`）严禁编造版本演化与 `modified_axes`。不覆盖 CMT/HotCRP 等闭源双盲在审状态。
+
+## 三大工作流模式
+
+### 模式 A：单篇 / 多篇双向溯源与审稿解剖
+1. 运行 `python3 "$SKILL_DIR/scripts/bear_search.py" --check` 检测通道与密钥状态（若有 `first_run` 提示一次性透出且不阻塞）。
+2. 调用 [scripts/bear_evolve.py](scripts/bear_evolve.py) 解析目标（支持 arXiv ID、DOI、OpenReview URL、会议/期刊论文标题或 `--papers-file`）：
+   ```bash
+   python3 "$SKILL_DIR/scripts/bear_evolve.py" <targets...> --out "./<slug>/.raw" --prefix evolve
+   ```
+   - 正向（预印本 → 会议/期刊）：批量联查 `arXiv (v1..vN + comment)`、`OpenAlex`、`S2`（自动校准会议年份）、`Crossref`、`OpenReview` 与 `bioRxiv/medRxiv`；未决条目按需动用 `Parallel / Exa` 查最新会议日程与 GitHub 录用页。
+   - 反向（会议/期刊 → 预印本）：支持从 NeurIPS 2026 等最新会议反查早期 `arXiv v1..vN` 或 `bioRxiv` 初版。
+   - 开放全文结构化 Diff：`arXiv HTML / e-print TeX` 与 `bioRxiv JATS ↔ PMC XML / OA Extract` 提取标题收敛、摘要逐词变动、新增章节/图表与新增对比引用。
+3. 必要时用 `--show ev:1 ...` 核对完整 Diff 与公开审稿摘录，撰写 `./<slug>/.raw/report_spec.json`（`"skill": "bear-paper-evolve"`），执行 `--lint` 与渲染：
+   ```bash
+   python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+   python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
+   ```
+
+### 模式 B：研究话题「过审演进与隐性审稿门槛」深度调研
+当用户输入一个研究话题（而非指定论文）并想了解“该方向论文在审稿前后普遍改了什么、过审门槛在哪里”时：
+1. 先用 `bear_search.py` 按多轮英文学术关键词检索该话题近期代表作与含预印本配对的论文，保存到 `./<slug>/.raw/`。
+2. 运行 `--from-raw` 自动抽取高配对价值代表作并执行双版本全文 Diff 与公开审稿提取：
+   ```bash
+   python3 "$SKILL_DIR/scripts/bear_evolve.py" --from-raw "./<slug>/.raw" --limit 6 --out "./<slug>/.raw" --prefix topic_evolve
+   ```
+3. 综合共性演进规律写入 `report_spec.json` 渲染输出领域「过审演进研报」。
+
+### 模式 C：手稿 `.bib` 保 Key 升级与 `watchlist.json` 增量巡检
+- **`.bib` 转正升级**：仅对确证 `published_confirmed`（或显式加 `--include-accepted`）条目升级为 `@inproceedings`/`@article`，**100% 保留原始 Citation Key**：
+  ```bash
+  python3 "$SKILL_DIR/scripts/bear_evolve.py" --bib "./references.bib" --out "./<slug>/.raw"
+  ```
+- **持续追踪增量刷新**：维护本地快照账本，跳过已归档终态条目，仅刷新活跃预印本并输出状态变更 Diff：
+  ```bash
+  python3 "$SKILL_DIR/scripts/bear_evolve.py" <targets...> --watchlist "./<slug>/watchlist.json" --refresh --out "./<slug>/.raw"
+  ```
+
+## 边界与产出
+- 无法探测闭源审稿系统内部阶段（如未公开审稿中的 Under Review / Rebuttal）。
+- 产出：终端 TUI 摘要 + `./<slug>/report.md`、`report.html`、`references.bib`（以及 `.bib` 模式下 `references_upgraded.bib` / `bib_upgrade_report.md` 或追踪模式下 `watchlist.json`）。

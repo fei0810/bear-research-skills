@@ -53,7 +53,7 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check
    - 详细介绍见 <https://www.bohrium.com/bohr-cli/intro>。当 `bohr.ready == true` 时优先使用，支持 `ultra_low` / `low` / `mid` / `high` 模式；若未配置可从 <https://www.bohrium.com/settings/account> 获取 AccessKey 后执行 `bohr auth login --ak "<AccessKey>"`。
 2. **兼容通道：老版本 `sci` CLI（自动向后兼容）**
    - 若本机尚未迁移至 `bohr-cli`，但保留了旧版可运行的 `sci` CLI 登录态，脚本会自动作为第二顺位兼容承接；若旧版接口报错或不可达，则自动无缝滑落至第三顺位开源引擎，不中断检索。
-3. **兜底与预印本专线通道：八大开源与免费额度英文引擎（零配置可用，有 Key 自动提速）**
+3. **开源与预印本备选通道：八大开源与免费额度英文引擎（零配置可用，有 Key 自动提速）**
    - 统一涵盖 `pubmed`、`europepmc`、`openalex`、`crossref`、`arxiv`、**`biorxiv`**、**`medrxiv`**、`s2`（Semantic Scholar）八个开源/公开学术引擎。
    - **近两年预印本融合机制**：在 `--backend auto` 主力走 `bohr-cli` 且携带 `--recent-years`（如 `-r` 近 2 年抢发排查）时，脚本会自动追加一轮 **`biorxiv + medrxiv + arxiv` 预印本并发扫库**并与主通道按 DOI/标题去重融合，避免遗漏刚上线尚未被常规索引收录的生物医学预印本。
    - **有 Key 提速，无 Key 走免费额度**：脚本主动探测 `~/.bear-research/.env`、`~/.env` 及环境变量中是否配置了 `OPENALEX_API_KEY`、`NCBI_API_KEY`、`S2_API_KEY`、`CROSSREF_MAILTO`；已配置则自动切换高配额/专属通道，未配置时默认走免 Key 免费额度（若 `bohr-cli` 未配置，用 1 句话轻量提示，绝不阻塞任务）。
@@ -64,6 +64,13 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check
 - **计算机 / AI / 物理 / 数学**：`--sources openalex,crossref,arxiv,s2`
 - **材料 / 化学 / 工程 / 交叉学科**：`--sources openalex,crossref,arxiv,europepmc,s2`
 - **近两年抢发 / 预印本专线（`-r`）**：加 `--recent-years 2 --sort date`（`auto` 模式下会自动融合 `biorxiv,medrxiv,arxiv`；也可单独指定 `--backend open --sources biorxiv,medrxiv,arxiv --recent-years 2 --sort date`；`bear-scoop` 建议加 `--include-no-abstract`）
+
+### 可选付费增强通道（`EXA_API_KEY` / `PARALLEL_API_KEY`）
+
+- 供 `bear-paper-evolve`（`scripts/bear_evolve.py`）在免费开放学术源（arXiv / OpenAlex / S2 / Crossref / OpenReview / bioRxiv）遇盲区时**按需补充**：
+  1. 穿透非 OpenReview 最新顶会日程页（如 `neurips.cc/virtual`、`openaccess.thecvf.com`、`aclanthology.org`）与官方 GitHub 录用声明；
+  2. 提取公开 OpenReview 论坛同行评议意见与出版社 OA 网页正文 Markdown。
+- **零阻塞与硬预算上限**：未配置 `EXA_API_KEY` / `PARALLEL_API_KEY`（或传入 `--no-paid`）时，自动降级为纯免费公开学术源完成溯源与结构化 Diff；单次调用默认硬封顶 `--max-paid-searches 10`、`--max-paid-extracts 6`，且仅在免费强 ID 未能闭环时触发。
 
 ---
 
@@ -79,7 +86,7 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check
 > **核心理念：同轮靠 `queries_rN.json` 批量并发提速，跨轮靠看懂首轮结果后的「术语雪球校准＋`bohr-cli` 阶梯升档」提质。**  
 > 除非用户只是随口核对一个极窄的单一事实且首轮已获多篇强直接证据，否则**严禁只靠 1–2 条粗粒度查询一轮收尾**（常规任务建议 **2–3 轮、累计 6–15+ 条英文查询，封顶 4 轮**）。
 
-1. **分轮落盘、自动跨轮聚合**
+1. **分轮保存、自动跨轮聚合**
    - 第 1 轮写入 `./<slug>/.raw/queries_r1.json`（查询 ID 标 `r1_q1`, `r1_q2`…），第 2 轮写入 `queries_r2.json`（`r2_q1`…），第 3 轮写入 `queries_r3.json`（`r3_q1`…），**所有轮次均传入同一个 `--out "./<slug>/.raw"`**。
    - `bear_render.py` 会自动扫描 `.raw/*.json` 进行跨轮关联、全球 DOI/PMID/标题去重并在检索透明度账本保留每轮真实查询与 `mode` 记录。
 2. **三轮递进标准动作**

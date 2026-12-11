@@ -1,7 +1,7 @@
 {
   "name": "bear-research",
-  "version": "1.1.0",
-  "description": "科研文献调研技能集（5 个基础技能 + 3 个组合工作流）：优先通过玻尔 CLI（bohr-cli）检索，并自动兼容旧版 CLI 与八大开源/预印本英文学术引擎（含 bioRxiv / medRxiv），结合确定性 SVG/HTML 渲染器生成可追溯报告。",
+  "version": "1.2.0",
+  "description": "科研文献调研技能集（6 个基础/专题技能 + 3 个组合工作流）：优先通过玻尔 CLI（bohr-cli）检索，并自动兼容旧版 CLI 与八大开源/预印本英文学术引擎及可选 Exa/Parallel 增强，新增 bear-paper-evolve 支持预印本↔会议/期刊双向溯源、开放全文版本 Diff、审稿解剖与 .bib 保 Key 升级。",
   "author": {
     "name": "熊言熊语"
   },
@@ -21,6 +21,8 @@
     "biorxiv",
     "medrxiv",
     "semantic-scholar",
+    "openreview",
+    "preprint-tracking",
     "research",
     "bear"
   ],

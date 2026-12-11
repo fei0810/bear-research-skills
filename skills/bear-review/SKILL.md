@@ -10,7 +10,7 @@ license: CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # bear-review — 正反双侧文献审视工作流
@@ -22,6 +22,7 @@ metadata:
 先读取并遵守本技能目录的两份共享规范：
 - 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check` 探测与首次运行引导、强制 ≥2 轮渐进深挖、`ultra_low → low → mid` 与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约、`verdict.tri` 三栏判决与 `cross_analysis`）。
+- **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
 > 首次运行引导：若 Step 0 `--check` 返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接进入 Round 1 并发初筛。
 

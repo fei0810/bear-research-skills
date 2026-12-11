@@ -1,6 +1,6 @@
 # Bear Research Skills
 
-一套给科研与学术写作 AI Agent（Claude Code、Codex、Cursor 等）使用的开源英文文献调研技能集（**5 个基础技能 + 3 个组合工作流**）。  
+一套给科研与学术写作 AI Agent（Claude Code、Codex、Cursor 等）使用的开源英文文献调研技能集（**6 个基础/专题技能 + 3 个组合工作流**）。  
 核心原则：**只引用真实检索返回的英文文献、作者、年份与 DOI，由确定性脚本统一生成结构化报告与可交互 SVG 可视化，绝不编造参考。**
 
 ---
@@ -55,7 +55,7 @@ npm install -g @dptech-corp/bohr-cli
 bohr auth login --ak "<AccessKey>"
 ```
 
-若本机尚未安装或未登录 `bohr-cli`，**无论你先运行 8 个中的哪一个技能，首次运行时都会自动检测到当前环境与密钥缺失状况**，在 `~/.bear-research/.env` 生成模板并清晰提示安装引导、`BOHR_ACCESS_KEY` / 各开源引擎 Key 配置路径，同时**自动切换公开免费英文学术引擎继续检索**（附带检索深度与重排质量折扣说明），不会阻塞任务。
+若本机尚未安装或未登录 `bohr-cli`，**无论你先运行 9 个中的哪一个技能，首次运行时都会自动检测到当前环境与密钥缺失状况**，在 `~/.bear-research/.env` 生成模板并清晰提示安装引导、`BOHR_ACCESS_KEY` / 各开源引擎 Key 配置路径，同时**自动切换公开免费英文学术引擎继续检索**（附带检索深度与重排质量折扣说明），不会阻塞任务。
 
 若你已在 `~/.bear-research/.env` 填入 `BOHR_ACCESS_KEY=<你的AccessKey>`，脚本也会在检测到未登录时自动桥接完成 `bohr auth login`。
 
@@ -63,7 +63,7 @@ bohr auth login --ak "<AccessKey>"
 
 若你的环境尚未迁移到 `bohr-cli`，但仍保留旧版且可正常认证的 `sci` CLI 本地配置，新版本会自动识别其作为第二顺位兼容通道；一旦旧版命令不可达或返回错误，也会立刻平滑回落至下方的开源学术引擎。
 
-### 3. 自动兜底与提速：八大开源与预印本英文学术引擎
+### 3. 自动降级与提速：八大开源与预印本英文学术引擎
 
 当首选 CLI 不可用（或显式使用 `--backend open`）时，技能自动并发调度八个公开英文学术与预印本数据库（其中携带 `-r` / `--recent-years` 执行近两年抢发检测时，即使主通道走 `bohr-cli`，脚本也会自动融汇 `biorxiv`、`medrxiv`、`arxiv` 预印本扫库结果）。**所有公开引擎均支持零 Key 默认免费额度；若你申请并配置了个人免费 API Key / 邮箱，脚本会自动检测并切换高配额加速通道（不配置也完全不限制使用）：**
 
@@ -116,9 +116,9 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 
 ---
 
-## 8 个技能与统一交付结构
+## 9 个技能与统一交付结构
 
-### 5 个基础原子技能
+### 6 个基础与专题技能
 
 | 技能 | 定位 | 核心输出与可视化特色 |
 | :--- | :--- | :--- |
@@ -127,6 +127,7 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 | **`bear-scoop`** | 撞车查重（支持 `-r` 近 2 年抢发） | 四轴撞车判别（direct/twin/neighbor）+ 极坐标防重叠雷达图 |
 | **`bear-map`** | 核心概念周边科研版图测绘 | 椭圆胶囊防重叠 SVG 星图 + 合规 Mermaid 版图 |
 | **`bear-trace`** | 研究问题历史脉络与范式演进 | 贯通时间脊线图 + 空白年代诚实断层标记 |
+| **`bear-paper-evolve`** | 预印本⇄正式发表双向溯源、版本 Diff 与审稿解剖 | 生命周期泳道（`Since v1 ↔ 日历轴`）与结构偏移哑铃图 + `.bib` 保 Key 升级 + `watchlist.json` 增量追更 |
 
 ### 3 个组合工作流
 
@@ -158,6 +159,19 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 ---
 
 ## 版本更新说明
+
+### v1.2.0 (2026-12-11)
+- **新增专题技能 `bear-paper-evolve`（双向版本溯源与审稿解剖）**：新增 `shared/scripts/bear_evolve.py` 与 `skills/bear-paper-evolve/SKILL.md`，支持：
+  - **双向追更**：预印本（arXiv / bioRxiv / medRxiv）→ 正式会议/期刊（含最新 OpenReview 放榜 & 会议日程页），以及正式会议/期刊（如 NeurIPS 2026）→ 早期预印本历次版本反查与会议年份自动校准；
+  - **开放全文结构化 Diff**：纯标准库直读 `arXiv HTML / e-print LaTeX` 与 `bioRxiv JATS ↔ PMC XML`，提取标题降调、摘要逐词变动、新增章节/图表与新增对比引用；
+  - **可选付费加速（`EXA_API_KEY` / `PARALLEL_API_KEY`）**：按需穿透非 OpenReview 最新顶会日程/官方仓库与公开 OpenReview 论坛审稿记录（`verified_review_record`），与 Diff 推演物理分栏并受单次调用硬预算约束；
+  - **手稿 `.bib` 保 Key 升级 & `watchlist.json` 增量刷新**：仅对确证发表条目升级 BibTeX 且 100% 保留原 Citation Key。
+- **全套 9 技能统一视觉语言（Bear Editorial System v2）**：在 `shared/scripts/bear_render.py` 完成 9 个技能的视觉、交互与无障碍统一：
+  - 采用纯白/中性冷灰纸面基底（支持 `data-theme="auto"` 自动暗色适配与 WCAG AA 对比度自动校验），色相仅编码 5 类语义角色，技能差异通过 `24×24` 线性 SVG 徽记与刊头 3px 低彩度指示线表达；
+  - 统一 `<details class="folio">` 精读档案卡、HTML Grid/百分比线性图表（`390px` 移动端零溢出）与 `_SvgLayout` 防碰撞极坐标雷达/星图。
+- **正式出处优先覆盖 ＋ 默认中文 STE 说人话文风门禁**：
+  - `bear_search.py` 去重时自动配对预印本与正式出版物，并以正式会议/期刊的出处、年份、DOI 与 URL 覆盖预印本条目（`@inproceedings` / `@article` 自动剔除 arXiv 预印本 DOI）；
+  - `bear_render.py --lint` 默认强制简体中文正文输出（输入英文论文标题/DOI 时同样默认中文，仅显式 `"lang": "en"` 放行英文），并拦截汇报黑话、工程俚语、零信息套话、错词与超 95 字长难句。
 
 ### v1.1.0 (2026-12-07)
 - **渐进式多轮深挖与阶梯升档**：在 [search-backends.md](shared/references/search-backends.md) 与 8 份 `SKILL.md` 中重建多轮渐进检索协议（`queries_r1.json → queries_r2.json → queries_r3.json`），支持术语雪球校准、`bohr-cli` `ultra_low → low → mid` 阶梯升档、重点文献 `--show` 全文摘要核验，以及 `bear-propose`/`bear-onboard`/`bear-review` 因果分轮执行。

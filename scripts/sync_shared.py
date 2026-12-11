@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize shared scripts/references across all 8 bear-* skills and validate repo invariants."""
+"""Synchronize shared scripts/references across all 9 bear-* skills and validate repo invariants."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ SKILL_NAMES = [
     "bear-review",
     "bear-onboard",
     "bear-propose",
+    "bear-paper-evolve",
 ]
 MANIFEST_PAIRS = [
     (ROOT / "plugin.json", ROOT / ".claude-plugin" / "plugin.json"),
@@ -193,7 +194,7 @@ def check_all() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sync shared assets and verify bear-research-skills parity.")
-    parser.add_argument("--sync", action="store_true", help="Copy shared assets to all 8 skills and sync plugin manifests.")
+    parser.add_argument("--sync", action="store_true", help="Copy shared assets to all 9 skills and sync plugin manifests.")
     parser.add_argument("--check", action="store_true", help="Verify parity, JSON syntax, and documentation constraints.")
     args = parser.parse_args()
     if not args.sync and not args.check:

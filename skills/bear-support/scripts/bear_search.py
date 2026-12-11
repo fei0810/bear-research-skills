@@ -51,7 +51,7 @@ from pathlib import Path
 from typing import Any
 
 
-BEAR_VERSION = "1.1.0"
+BEAR_VERSION = "1.2.0"
 ALL_OPEN_SOURCES = ["pubmed", "europepmc", "openalex", "crossref", "arxiv", "biorxiv", "medrxiv", "s2"]
 DEFAULT_OPEN_SOURCES = list(ALL_OPEN_SOURCES)
 VALID_MODES = ("ultra_low", "low", "mid", "high")
@@ -66,6 +66,13 @@ MANAGED_ENV_KEYS = (
     "CROSSREF_MAILTO",
     "NCBI_EMAIL",
     "USER_EMAIL",
+    "EXA_API_KEY",
+    "BEAR_EXA_API_KEYS",
+    "PARALLEL_API_KEY",
+    "PARALLEL_API_KEYS",
+    "BEAR_PARALLEL_API_KEYS",
+    "FIRECRAWL_API_KEY",
+    "BEAR_FIRECRAWL_API_KEYS",
 )
 SECRET_ENV_KEYS = (
     "BOHR_ACCESS_KEY",
@@ -73,6 +80,13 @@ SECRET_ENV_KEYS = (
     "NCBI_API_KEY",
     "S2_API_KEY",
     "SEMANTIC_SCHOLAR_API_KEY",
+    "EXA_API_KEY",
+    "BEAR_EXA_API_KEYS",
+    "PARALLEL_API_KEY",
+    "PARALLEL_API_KEYS",
+    "BEAR_PARALLEL_API_KEYS",
+    "FIRECRAWL_API_KEY",
+    "BEAR_FIRECRAWL_API_KEYS",
 )
 
 STOPWORDS_EN = {
@@ -261,6 +275,16 @@ def _bear_state_dir() -> Path:
     return Path.home() / ".bear-research"
 
 
+def _register_secret(val: str) -> None:
+    if not val:
+        return
+    _LOADED_SECRETS.add(val)
+    for part in val.split(","):
+        tok = part.strip()
+        if len(tok) >= 4:
+            _LOADED_SECRETS.add(tok)
+
+
 def load_credentials(explicit_env_file: str | None = None) -> list[str]:
     """Load credentials without overriding exported shell env vars."""
     for k in MANAGED_ENV_KEYS:
@@ -268,7 +292,7 @@ def load_credentials(explicit_env_file: str | None = None) -> list[str]:
         if val:
             _CREDENTIAL_SOURCES[k] = "process_env"
             if k in SECRET_ENV_KEYS:
-                _LOADED_SECRETS.add(val)
+                _register_secret(val)
 
     candidate_files: list[Path] = []
     if explicit_env_file:
@@ -296,7 +320,7 @@ def load_credentials(explicit_env_file: str | None = None) -> list[str]:
                 os.environ[k] = v
                 _CREDENTIAL_SOURCES[k] = _display_path(path)
                 if k in SECRET_ENV_KEYS:
-                    _LOADED_SECRETS.add(v)
+                    _register_secret(v)
     return loaded_files
 
 
@@ -310,6 +334,8 @@ def init_env_file(target_path: Path | None = None) -> dict[str, Any]:
         ("NCBI_API_KEY", "Optional: Raises PubMed rate limit to 10 req/s at https://www.ncbi.nlm.nih.gov/account/settings/"),
         ("S2_API_KEY", "Optional: Dedicated 1 req/s quota at https://www.semanticscholar.org/product/api#api-key-form"),
         ("CROSSREF_MAILTO", "Optional: Your email address (e.g. name@uni.edu) to enter Crossref 50 req/s Polite Pool"),
+        ("EXA_API_KEY", "Optional paid boost (bear-paper-evolve): Exa search & OA page extraction"),
+        ("PARALLEL_API_KEY", "Optional paid boost (bear-paper-evolve): Parallel web discovery, conference schedules & OpenReview extraction"),
     ]
     existing_text = env_path.read_text(encoding="utf-8-sig", errors="replace") if env_path.is_file() else ""
     existing_keys = set(_parse_dotenv_file(env_path).keys())
@@ -341,6 +367,34 @@ def init_env_file(target_path: Path | None = None) -> dict[str, Any]:
     }
 
 
+def _get_key_pool(env_names: tuple[str, ...]) -> tuple[list[str], str]:
+    keys: list[str] = []
+    src = ""
+    for name in env_names:
+        raw = os.environ.get(name, "").strip()
+        if not raw:
+            continue
+        if not src:
+            src = _CREDENTIAL_SOURCES.get(name, "process_env")
+        for part in raw.split(","):
+            tok = part.strip()
+            if tok and tok not in keys:
+                keys.append(tok)
+    return keys, src
+
+
+def get_exa_keys() -> tuple[list[str], str]:
+    return _get_key_pool(("BEAR_EXA_API_KEYS", "EXA_API_KEY"))
+
+
+def get_parallel_keys() -> tuple[list[str], str]:
+    return _get_key_pool(("BEAR_PARALLEL_API_KEYS", "PARALLEL_API_KEYS", "PARALLEL_API_KEY"))
+
+
+def get_firecrawl_keys() -> tuple[list[str], str]:
+    return _get_key_pool(("BEAR_FIRECRAWL_API_KEYS", "FIRECRAWL_API_KEY"))
+
+
 def _get_s2_key() -> tuple[str, str]:
     for name in ("S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"):
         val = os.environ.get(name, "").strip()
@@ -366,6 +420,9 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
     mailto_set = bool(mailto_val)
     bohr_ak_set = bool(os.environ.get("BOHR_ACCESS_KEY", "").strip())
     sci_ready = bool((sci_probe or {}).get("ready"))
+    exa_keys, exa_src = get_exa_keys()
+    par_keys, par_src = get_parallel_keys()
+    fc_keys, fc_src = get_firecrawl_keys()
 
     providers = {
         "bohr": {
@@ -428,6 +485,26 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
             "configured": True,
             "tier": "free_keyless",
             "rate_limit": "Free keyless clinical/medical preprints (Europe PMC PPR + CSHL DOI + OpenAlex failover)",
+        },
+        "exa": {
+            "configured": bool(exa_keys),
+            "pool_size": len(exa_keys),
+            "source": exa_src if exa_keys else None,
+            "tier": "paid_keyed" if exa_keys else "free_mcp_fallback",
+            "rate_limit": "Paid Exa REST /search & /contents" if exa_keys else "Hosted MCP fallback (rate-limited)",
+        },
+        "parallel": {
+            "configured": bool(par_keys),
+            "pool_size": len(par_keys),
+            "source": par_src if par_keys else None,
+            "tier": "paid_keyed" if par_keys else "free_mcp_fallback",
+            "rate_limit": "Paid Parallel REST /v1/search & /v1beta/extract" if par_keys else "Hosted MCP fallback (rate-limited)",
+        },
+        "firecrawl": {
+            "configured": bool(fc_keys),
+            "pool_size": len(fc_keys),
+            "source": fc_src if fc_keys else None,
+            "tier": "paid_keyed" if fc_keys else "not_configured",
         },
     }
 
@@ -564,7 +641,7 @@ def evaluate_first_run_onboarding(
                 lines.append("- 已检测到老版本 sci CLI 可用，当前将优先走兼容通道；仍建议尽早升级至 bohr-cli。")
             else:
                 lines.append(
-                    "- 免配置自动兜底提示：若暂不安装玻尔 CLI 或暂不配置任何 API Key，"
+                    "- 免配置自动降级提示：若暂不安装玻尔 CLI 或暂不配置任何 API Key，"
                     "本次与后续检索仍将通过公开免费的英文学术引擎（PubMed、Europe PMC、OpenAlex、Crossref、arXiv、bioRxiv、medRxiv 等）自动完成，不会阻塞使用；"
                     "但相比玻尔 CLI，检索深度、语义重排精度与并发配额会有一定折扣。"
                 )
@@ -777,18 +854,87 @@ def _escape_bib(text: str, protect_acronyms: bool = False) -> str:
     return s
 
 
+_CONF_VENUE_HINTS = (
+    "neurips", "iclr", "icml", "cvpr", "iccv", "eccv", "acl", "emnlp", "naacl",
+    "coling", "aaai", "ijcai", "kdd", "sigir", "www", "mlsys", "osdi", "sosp",
+    "usenix", "chi", "uist", "colm", "proceedings", "conference", "symposium", "workshop",
+)
+_PREPRINT_DOI_PREFIXES = (
+    "10.48550/arxiv.",
+    "10.1101/",
+    "10.26434/chemrxiv",
+    "10.21203/rs.",
+    "10.20944/preprints",
+    "10.31219/osf.io",
+    "10.31234/osf.io",
+    "10.2139/ssrn.",
+)
+_PREPRINT_VENUES = {"arxiv", "biorxiv", "medrxiv", "chemrxiv", "corr", "preprint", "research square", "ssrn"}
+
+
+def _is_preprint_doi(doi: str) -> bool:
+    d = _normalize_doi(doi)
+    return bool(d) and d.startswith(_PREPRINT_DOI_PREFIXES)
+
+
+def _is_preprint_venue(venue: str) -> bool:
+    v = _clean_text(venue).lower()
+    if not v or v in _PREPRINT_VENUES:
+        return True
+    return v.startswith(("arxiv", "biorxiv", "medrxiv", "corr"))
+
+
+def _is_preprint_url(url: str) -> bool:
+    u = _clean_text(url).lower()
+    if not u:
+        return True
+    return any(tok in u for tok in ("arxiv.org", "biorxiv.org", "medrxiv.org", "chemrxiv.org", "10.48550/arxiv.", "10.1101/"))
+
+
+def _is_formal_record(item: dict[str, Any]) -> bool:
+    if bool(item.get("is_preprint")):
+        return False
+    return not _is_preprint_venue(item.get("venue", ""))
+
+
+def _first_author_surname(item: dict[str, Any]) -> str:
+    raw = _clean_text(item.get("authors"))
+    if not raw:
+        return ""
+    first = re.split(r"[;,]| and ", raw, maxsplit=1)[0].strip()
+    if "," in raw and not re.search(r"[;]| and ", raw):
+        # e.g. "Dao, Tri" or "Liu, Nelson F.; ..."
+        first = raw.split(";")[0].split(",")[0].strip()
+    elif "," in first:
+        first = first.split(",")[0].strip()
+    else:
+        toks = first.split()
+        first = toks[-1] if toks else ""
+    return re.sub(r"[^a-z0-9\u4e00-\u9fff]", "", first.lower())
+
+
 def _synthesize_bib(item: dict[str, Any], key: str) -> str:
     title = _escape_bib(item.get("title", ""), protect_acronyms=True)
     authors = _escape_bib(item.get("authors", ""))
     year = _clean_text(item.get("year"))
-    venue = _escape_bib(item.get("venue", ""))
+    raw_venue = _clean_text(item.get("venue", ""))
+    venue_clean = re.sub(r"\s*\((?:Oral|Spotlight|Poster|Notable|Award)\)\s*$", "", raw_venue, flags=re.IGNORECASE).strip()
+    venue = _escape_bib(venue_clean)
     doi = _clean_text(item.get("doi"))
     url = _clean_text(item.get("url"))
     arxiv_id = _clean_text(item.get("arxiv_id"))
     primary_class = _clean_text(item.get("primary_class"))
-    is_preprint = bool(item.get("is_preprint")) or (bool(arxiv_id) and not venue)
+    is_preprint = bool(item.get("is_preprint")) or _is_preprint_venue(venue_clean)
 
-    entry_type = "misc" if (is_preprint or not venue) else "article"
+    if is_preprint or not venue_clean:
+        entry_type = "misc"
+    elif any(k in venue_clean.lower() for k in _CONF_VENUE_HINTS):
+        entry_type = "inproceedings"
+    else:
+        entry_type = "article"
+
+    doi_for_entry = "" if (entry_type != "misc" and _is_preprint_doi(doi)) else doi
+
     lines = [f"@{entry_type}{{{key},"]
     if title:
         lines.append(f"  title = {{{title}}},")
@@ -796,12 +942,14 @@ def _synthesize_bib(item: dict[str, Any], key: str) -> str:
         lines.append(f"  author = {{{authors}}},")
     if year:
         lines.append(f"  year = {{{year}}},")
-    if venue and entry_type == "article":
+    if entry_type == "inproceedings" and venue:
+        lines.append(f"  booktitle = {{{venue}}},")
+    elif entry_type == "article" and venue:
         lines.append(f"  journal = {{{venue}}},")
-    elif venue and entry_type == "misc":
+    elif venue:
         lines.append(f"  howpublished = {{{venue}}},")
-    if doi:
-        lines.append(f"  doi = {{{doi}}},")
+    if doi_for_entry:
+        lines.append(f"  doi = {{{doi_for_entry}}},")
     if arxiv_id:
         lines.append(f"  eprint = {{{arxiv_id}}},")
         lines.append("  archivePrefix = {arXiv},")
@@ -1460,7 +1608,7 @@ def search_openalex(
         "search": query,
         "filter": ",".join(filter_parts),
         "per-page": max(1, min(50, limit)),
-        "select": "id,doi,ids,title,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count,type",
+        "select": "id,doi,ids,title,publication_year,publication_date,authorships,primary_location,locations,biblio,abstract_inverted_index,cited_by_count,type",
     }
     if sort == "citations":
         params["sort"] = "cited_by_count:desc"
@@ -1505,17 +1653,36 @@ def search_openalex(
         oa_id = _clean_text(row.get("id"))
         url = f"https://doi.org/{doi}" if doi else oa_id
         raw_cites = row.get("cited_by_count")
+        arxiv_id = ""
+        has_submitted = False
+        has_published = False
+        for loc in (row.get("locations") or []):
+            if not isinstance(loc, dict):
+                continue
+            ver = _clean_text(loc.get("version")).lower()
+            if ver == "submittedversion":
+                has_submitted = True
+            elif ver == "publishedversion":
+                has_published = True
+            lurl = _clean_text(loc.get("landing_page_url") or "")
+            am = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5}|[a-z-]+/\d{7})(?:v\d+)?", lurl, re.IGNORECASE)
+            if am and not arxiv_id:
+                arxiv_id = am.group(1)
+        if not arxiv_id and doi and doi.startswith("10.48550/arxiv."):
+            arxiv_id = doi[len("10.48550/arxiv."):]
         items.append({
             "title": title,
             "authors": authors,
             "year": _extract_year(row.get("publication_year")),
+            "publication_date": _clean_text(row.get("publication_date"))[:10],
             "venue": venue,
             "doi": doi,
             "pmid": pmid,
             "pmcid": pmcid,
-            "arxiv_id": "",
+            "arxiv_id": arxiv_id,
             "primary_class": "",
             "is_preprint": force_preprint if force_preprint is not None else (_clean_text(row.get("type")).lower() == "preprint"),
+            "has_preprint_pair": bool((has_submitted or arxiv_id) and has_published),
             "url": url,
             "abstract": abstract,
             "abstract_truncated": idx_trunc,
@@ -1781,9 +1948,12 @@ def search_arxiv(query: str, limit: int = 15, sort: str = "relevance", recent_ye
             title = _clean_text(entry.findtext("atom:title", default="", namespaces=ns))
             if not title or "/api/errors" in entry_id or title.lower() == "error":
                 continue
-            year = _extract_year(entry.findtext("atom:published", default="", namespaces=ns))
-            arxiv_m = re.search(r"arxiv\.org/abs/(.+?)(?:v\d+)?$", entry_id)
+            published_raw = _clean_text(entry.findtext("atom:published", default="", namespaces=ns))
+            updated_raw = _clean_text(entry.findtext("atom:updated", default="", namespaces=ns))
+            year = _extract_year(published_raw)
+            arxiv_m = re.search(r"arxiv\.org/abs/(.+?)(v\d+)?$", entry_id)
             arxiv_id = arxiv_m.group(1) if arxiv_m else ""
+            arxiv_version = (arxiv_m.group(2) or "") if arxiv_m else ""
             doi = _normalize_doi(entry.findtext("arxiv:doi", default="", namespaces=ns))
             authors = " and ".join(
                 _clean_text(au.findtext("atom:name", default="", namespaces=ns))
@@ -1791,6 +1961,7 @@ def search_arxiv(query: str, limit: int = 15, sort: str = "relevance", recent_ye
                 if _clean_text(au.findtext("atom:name", default="", namespaces=ns))
             )
             journal_ref = _clean_text(entry.findtext("arxiv:journal_ref", default="", namespaces=ns))
+            arxiv_comment = _clean_text(entry.findtext("arxiv:comment", default="", namespaces=ns))
             primary_cat_el = entry.find("arxiv:primary_category", ns)
             cat = primary_cat_el.get("term", "") if primary_cat_el is not None else ""
             abstract = _clean_text(entry.findtext("atom:summary", default="", namespaces=ns))
@@ -1799,11 +1970,15 @@ def search_arxiv(query: str, limit: int = 15, sort: str = "relevance", recent_ye
                 "title": title,
                 "authors": authors,
                 "year": year,
+                "published_date": published_raw[:10],
+                "updated_date": updated_raw[:10],
                 "venue": journal_ref,
                 "doi": doi,
                 "pmid": "",
                 "pmcid": "",
                 "arxiv_id": arxiv_id,
+                "arxiv_version": arxiv_version,
+                "arxiv_comment": arxiv_comment,
                 "primary_class": cat,
                 "is_preprint": not bool(journal_ref),
                 "url": url,
@@ -1939,12 +2114,21 @@ def search_medrxiv(query: str, limit: int = 15, sort: str = "relevance", recent_
 
 
 def _has_strong_id_conflict(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    """Prevent merging distinct papers with colliding titles but different DOIs/PMIDs/arXiv IDs."""
-    for field, norm_fn in (("doi", _normalize_doi), ("pmid", _clean_text), ("arxiv_id", lambda x: _clean_text(x).lower())):
+    """Prevent merging distinct papers with colliding titles but allow preprint-DOI + formal-DOI pairing."""
+    for field, norm_fn in (("pmid", _clean_text), ("arxiv_id", lambda x: _clean_text(x).lower())):
         va = norm_fn(a.get(field))
         vb = norm_fn(b.get(field))
         if va and vb and va != vb:
             return True
+    da = _normalize_doi(a.get("doi"))
+    db = _normalize_doi(b.get("doi"))
+    if da and db and da != db:
+        if _is_preprint_doi(da) != _is_preprint_doi(db):
+            sa = _first_author_surname(a)
+            sb = _first_author_surname(b)
+            if not sa or not sb or sa == sb:
+                return False
+        return True
     return False
 
 
@@ -1980,9 +2164,53 @@ def _deduplicate_items(
 
         if match_idx is not None:
             existing = merged[match_idx]
-            for field in ("abstract", "tldr", "doi", "pmid", "pmcid", "arxiv_id", "primary_class", "venue", "authors", "year", "url", "bib"):
+            ex_formal = _is_formal_record(existing)
+            it_formal = _is_formal_record(item)
+            it_is_preprint_doi = _is_preprint_doi(item.get("doi", ""))
+
+            for field in (
+                "abstract", "tldr", "pmid", "pmcid", "arxiv_id",
+                "arxiv_version", "arxiv_comment", "published_date", "updated_date",
+                "publication_date", "primary_class", "venue", "authors", "year", "url", "bib",
+            ):
                 if not existing.get(field) and item.get(field):
                     existing[field] = item[field]
+            if not existing.get("doi") and item.get("doi") and not (ex_formal and it_is_preprint_doi):
+                existing["doi"] = _normalize_doi(item["doi"])
+
+            if not ex_formal and it_formal:
+                if _is_preprint_doi(existing.get("doi", "")):
+                    existing["preprint_doi"] = _normalize_doi(existing["doi"])
+                existing["has_preprint_pair"] = True
+                existing["is_preprint"] = False
+                existing["venue"] = item["venue"]
+                if item.get("year"):
+                    existing["year"] = item["year"]
+                if item.get("publication_date"):
+                    existing["publication_date"] = item["publication_date"]
+                if item.get("doi") and not it_is_preprint_doi:
+                    existing["doi"] = _normalize_doi(item["doi"])
+                elif _is_preprint_doi(existing.get("doi", "")):
+                    existing["doi"] = ""
+                if item.get("url") and not _is_preprint_url(item["url"]):
+                    existing["url"] = item["url"]
+                elif existing.get("doi") and not _is_preprint_doi(existing["doi"]):
+                    existing["url"] = f"https://doi.org/{existing['doi']}"
+                it_bib = _clean_text(item.get("bib"))
+                existing["bib"] = item["bib"] if (it_bib.startswith("@") and not it_bib.lower().startswith("@misc")) else ""
+            elif ex_formal and not it_formal:
+                existing["has_preprint_pair"] = True
+                existing["is_preprint"] = False
+                if it_is_preprint_doi and not existing.get("preprint_doi"):
+                    existing["preprint_doi"] = _normalize_doi(item["doi"])
+                if item.get("arxiv_id") and existing.get("bib") and "eprint" not in existing["bib"].lower():
+                    existing["bib"] = ""
+            else:
+                if item.get("has_preprint_pair"):
+                    existing["has_preprint_pair"] = True
+                if "is_preprint" in item:
+                    existing["is_preprint"] = bool(existing.get("is_preprint") and item.get("is_preprint"))
+
             if item.get("abstract") and len(item["abstract"]) > len(existing.get("abstract") or ""):
                 existing["abstract"] = item["abstract"]
                 existing["abstract_truncated"] = bool(item.get("abstract_truncated"))
@@ -1992,9 +2220,11 @@ def _deduplicate_items(
                 existing["citations"] = int(c_new)
             if item.get("source") and item["source"] not in existing["source"].split("+"):
                 existing["source"] = f"{existing['source']}+{item['source']}"
-            if "is_preprint" in item:
-                existing["is_preprint"] = bool(existing.get("is_preprint") and item.get("is_preprint"))
+
             # Backfill strong-ID indexes on merge
+            ex_doi = _normalize_doi(existing.get("doi"))
+            if ex_doi and ex_doi not in seen_doi:
+                seen_doi[ex_doi] = match_idx
             if doi and doi not in seen_doi:
                 seen_doi[doi] = match_idx
             if pmid and pmid not in seen_pmid:
