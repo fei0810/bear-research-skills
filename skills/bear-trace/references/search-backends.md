@@ -29,25 +29,29 @@
   python3 "$SKILL_DIR/scripts/bear_search.py" ...
   # Windows PowerShell 若无 python3，可依次改用 py -3 或 python
   ```
-- **产物目录**：为本次任务在当前研究目录下创建 `./<ascii-slug>/`（如存在同名目录可按需追加日期），原始检索产物统一写入 **`./<ascii-slug>/.raw`**，不要向用户项目根目录创建 `out/`。
+- **产物目录优先级**：原始检索输出 `*.json` 与运行账本 `run_ledger.json` 按 `--out` > `BEAR_OUTPUT_DIR` > `BEAR_RUN_DIR` > 临时目录 `<tmp>/bear-research-runs/<run_id>/.raw` 解析；常规技能运行建议显式传 `--out "./<ascii-slug>/.raw"`，不要向项目根目录创建 `out/`。
+- **原始结果 Schema 与隔离**：`bear_search.py` 与 `bear_evolve.py` 写出的原始 JSON 均带 `record_type`（`bear_search_result` / `bear_evolve_result`）与唯一 `attempt_id`（如 `q1#1`），彻底与 `report_spec.json`、`run_ledger.json`、`evolve_checkpoint.json` 隔离。
 - 若宿主的技能目录路径未知，可先用一行命令在 `~/.claude/skills`、`~/.agents/skills`、`~/.claude/plugins` 或当前工作区 `.agents/skills` / `.claude/skills` 定位 `bear_search.py`。
 
 ---
 
 ## 三级渐进式检索架构与 Step 0 探测及首次运行引导
 
-### Step 0：前置探测与首次引导（每次运行必做）
+### Step 0：前置探测（严格只读，零副作用）
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_search.py" --check
 ```
 
-该命令会自动检测环境并安全读取（或首次创建空模板）`~/.bear-research/.env`、`~/.env` 与进程环境变量（**绝不打印任何明文密钥**）：
+该命令为**严格只读探测**（不写入 `~/.bear-research/.env`、不写缓存、不自动触发登录或网络刷新，仅输出脱敏后的环境变量与工具状态），探测本地 `~/.bear-research/.env`、`~/.env`、进程环境变量及 `bohr-cli` / `sci` / 开源引擎 Key（**绝不打印明文密钥**）。如需首次安全生成或补齐 `~/.bear-research/.env` 空配置模板（不覆盖已有 Key），单独显式执行 `--init-env`（禁止与 `--check` 混用）：
 
-- **首次运行环境引导（`first_run == true` 或返回 `onboarding_notice`）**：不管用户安装了 8 个中的哪一个技能，首次运行时脚本会自动生成 `~/.bear-research/.env` 空配置模板（不覆盖已有内容）并检测本地 `bohr-cli` 与各公开引擎 Key 状态。
-  - 若 `onboarding_notice` 非空（尤其是未检测到 `bohr-cli` 或未登录时），Agent **应在汇报进展时一次性完整透出该提示**（含 `bohr-cli` 介绍 <https://www.bohrium.com/bohr-cli/intro>、安装命令 `npm install -g @dptech-corp/bohr-cli`、AccessKey 获取 <https://www.bohrium.com/settings/account>、设置路径 `~/.bear-research/.env` 中的 `BOHR_ACCESS_KEY` 或 `bohr auth login --ak`、公开引擎可选提速 Key 清单，以及**“若暂不配置将自动采用公开免费引擎检索，但深度与重排质量会有折扣”**的说明）。
-  - **零阻塞继续**：给出该提示后**立即继续执行 Round 1 检索，严禁停步等待用户安装完才开工**。
-  - 非首次运行可通过 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --onboarding` 手动重看完整配置指引。
+```bash
+python3 "$SKILL_DIR/scripts/bear_search.py" --init-env
+```
+
+- **首次运行环境引导（`first_run == true` 或返回 `onboarding_notice`）**：若 `--check` 返回 `onboarding_notice` 非空（例如未检测到 `bohr-cli` 或未登录），Agent **应在汇报进展时一次性完整透出该提示**（含 `bohr-cli` 介绍 <https://www.bohrium.com/bohr-cli/intro>、安装命令 `npm install -g @dptech-corp/bohr-cli`、AccessKey 获取 <https://www.bohrium.com/settings/account>、`--init-env` 配置说明、公开引擎可选提速 Key 清单，以及**“若暂不配置将自动采用公开免费引擎检索，但深度与重排质量会有折扣”**的说明）。
+- **零阻塞继续**：给出该提示后**立即继续执行 Round 1 检索，严禁停步等待用户安装完才开工**。
+- 非首次运行可通过 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --onboarding` 重看完整配置指引。
 
 1. **首选通道：`bohr-cli`（玻尔命令行工具）**
    - 详细介绍见 <https://www.bohrium.com/bohr-cli/intro>。当 `bohr.ready == true` 时优先使用，支持 `ultra_low` / `low` / `mid` / `high` 模式；若未配置可从 <https://www.bohrium.com/settings/account> 获取 AccessKey 后执行 `bohr auth login --ak "<AccessKey>"`。
@@ -76,15 +80,16 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check
 
 ## 检索词构造协议（英文学术检索硬约束）
 
-1. **仅检索英文学术文献，必须使用英文检索词**：本技能套件专注国际英文学术文献检索，不支持中文论文库检索。无论用户输入中文还是英文，传给 `bear_search.py` 的 `<query>` 必须提炼为 **3–6 个标准英文学术关键词 / MeSH 术语 / 常见缩写**（如 `"cfDNA methylation early cancer detection"`），严禁直接发送中文自然语言段落。
-2. 若用户以中文提问，请在检索透明度账本中同时记录 `query_original`（原始中文主题）与 `query`（实际英文检索式）。
+1. **仅检索英文学术文献，必须使用英文检索词（前置硬拦截）**：本技能套件专注国际英文学术文献检索，不支持中文论文库检索。无论用户输入中文还是英文，传给 `bear_search.py` 的 `<query>` 必须提炼为 **3–6 个标准英文学术关键词 / MeSH 术语 / 常见缩写**（如 `"cfDNA methylation early cancer detection"`）；传入含中文字符的检索词会在探测/联网前立即报错（退出码 `2`），仅在专名验证等极端场景才允许显式附加 `--allow-cjk`。
+2. **近期预印本统一时间窗口**：启用 `-r` / `--recent-years` 时，所有通道（`bohr`、旧版 `sci`、`open`、bioRxiv DOI 直查与预印本融合）统一执行严格日期过滤，剔除无有效发表日期且无合法 `arXiv YYMM.xxxxx` ID 的条目，避免远古未标日期文献混入近两年列表。
+3. 若用户以中文提问，请在检索透明度账本中同时记录 `query_original`（原始中文主题）与 `query`（实际英文检索式）。
 
 ---
 
 ## 渐进式多轮深挖协议（广度覆盖 × 跨轮迭代）
 
-> **核心理念：同轮靠 `queries_rN.json` 批量并发提速，跨轮靠看懂首轮结果后的「术语雪球校准＋`bohr-cli` 阶梯升档」提质。**  
-> 除非用户只是随口核对一个极窄的单一事实且首轮已获多篇强直接证据，否则**严禁只靠 1–2 条粗粒度查询一轮收尾**（常规任务建议 **2–3 轮、累计 6–15+ 条英文查询，封顶 4 轮**）。
+> **核心理念：同轮靠 `queries_rN.json` 批量并发提速，跨轮靠看懂首轮结果后的「术语雪球校准＋`bohr-cli` 阶梯升档」提质，同时受单轮与跨轮硬预算护栏约束。**  
+> 除非用户只是随口核对一个极窄的单一事实且首轮已获多篇强直接证据，否则**严禁只靠 1–2 条粗粒度查询一轮收尾**；常规技能建议 **≤ 2 轮**、默认单批上限 `--max-queries 8 --time-budget 180 --workers 3`，跨轮通过 `.raw/run_ledger.json` 强制累计封顶 `--max-total-queries 10 --max-total-time 360`（`bear-propose` 按 `R1=5 / R2=4 / R3=1`，`bear-review` 首轮 `≤ 8`）。超出单批预算的未执行查询如实标为 `status: "budget_exceeded"` / `"skipped_max_queries"` 与 `count: null`。
 
 1. **分轮保存、自动跨轮聚合**
    - 第 1 轮写入 `./<slug>/.raw/queries_r1.json`（查询 ID 标 `r1_q1`, `r1_q2`…），第 2 轮写入 `queries_r2.json`（`r2_q1`…），第 3 轮写入 `queries_r3.json`（`r3_q1`…），**所有轮次均传入同一个 `--out "./<slug>/.raw"`**。

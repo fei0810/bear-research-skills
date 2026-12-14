@@ -7,11 +7,11 @@ description: >
   .bib files preserving citation keys, and refresh watchlists. Use when the user asks "这篇预印本发到哪个会了",
   "从NeurIPS/顶会反查预印本", "对比初版和正式版改了什么/审稿人提了什么意见", "分析这个方向的过审门槛",
   "更新bib里的预印本", or "追踪论文进度". Do not use for static concept landscaping (bear-map).
-license: CC-BY-NC-SA-4.0
+license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli, EXA_API_KEY, PARALLEL_API_KEY for latest conference pages & public peer-review extraction."
 metadata:
   author: 熊言熊语
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # bear-paper-evolve — 论文双向溯源、版本演化与审稿解剖
@@ -25,7 +25,7 @@ metadata:
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`bear-paper-evolve` 专属字段与防伪造审稿意见 `--lint` 门禁）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题（如 `A multi-agent system...`）、DOI 或 arXiv ID，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文；仅用户明确要求英文输出时才设 `"lang": "en"`）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
-> 铁律：严禁把通过 Diff 推演的审稿意图写成“公开审稿原话”——只有 `review_evidence_tier == "verified_review_record"` 时才可填写 `verified_review_points`；无早期对照稿（`diff_tier == "single_snapshot"`）严禁编造版本演化与 `modified_axes`。不覆盖 CMT/HotCRP 等闭源双盲在审状态。
+> 铁律：严禁把通过 Diff 推演的审稿意图写成“公开审稿原话”——只有 `review_evidence_tier == "verified_review_record"` 时才可填写 `verified_review_points`；无早期对照稿（`diff_tier == "single_snapshot"` 或 `"metadata_only"`）严禁编造版本演化与 `modified_axes`；`modified_axes` 键值均受严格枚举校验。默认单次批处理上限 `--max-targets 20 --time-budget 300 --workers 3`，中断后可加 `--resume` 断点续跑并防止付费 API 重复计费；不覆盖 CMT/HotCRP 等闭源双盲在审状态。
 
 ## 三大工作流模式
 

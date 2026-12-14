@@ -196,6 +196,12 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 
 ## 版本更新说明
 
+### v1.3.0 (2026-12-15)
+- **强预算护栏与进程级超时守卫（`bear_search.py` / `bear_evolve.py`）**：新增进程组超时强杀（`--time-budget 180` / `300`）、单批上限（`--max-queries 8` / `--max-targets 20`）、并发上限 `--workers 3` 与跨轮账本 `.raw/run_ledger.json`（默认累计封顶 10 条查询 / 360 秒）；`--check` 改为严格只读且中文检索词前置拦截提前至任何探测/联网之前。
+- **可恢复与防重复计费（`bear_evolve.py`）**：新增线程与文件双锁付费预算账本 `paid_budget_ledger.json` 与断点续跑 `--resume`；1:1 槽位隔离网络失败/预算不足与真实未命中，彻底杜绝全源失败时伪造 `preprint_only` 与 BibTeX。
+- **9 技能门禁、分段装配与两阶段原子发布（`bear_render.py`）**：新增 `--init-spec` / `--merge-spec` / `--stdin` / `--draft` / `--partial`，强制校验原始 `record_type`、引用防歧义、Union-Find BibTeX 去重、9 技能专属结构与 `[eid]` 引用完整性，并通过 `.releases/<id>/` + `.current_release.json` + `--verify-output` / `--recover-output` 保障发布一致性。
+- **单过 `_escape_bib` 修复与离线测试套件**：修复 LaTeX 反斜杠双重转义，统一 10 份 `SKILL.md` 与包清单为 `MIT AND CC-BY-NC-SA-4.0`（v1.3.0），并新增纯标准库 `tests/` 离线回归测试与产物清洁门禁。
+
 ### v1.2.0 (2026-12-11)
 - **新增专题技能 `bear-paper-evolve`（双向版本溯源与审稿解剖）**：新增 `shared/scripts/bear_evolve.py` 与 `skills/bear-paper-evolve/SKILL.md`，支持：
   - **双向追更**：预印本（arXiv / bioRxiv / medRxiv）→ 正式会议/期刊（含最新 OpenReview 放榜 & 会议日程页），以及正式会议/期刊（如 NeurIPS 2026）→ 早期预印本历次版本反查与会议年份自动校准；

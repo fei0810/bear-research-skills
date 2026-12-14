@@ -5,6 +5,7 @@
 # Skill run outputs
 out/
 bear-research-output/
+bear-evolve-output/
 **/.raw/
 */report.md
 */report.html

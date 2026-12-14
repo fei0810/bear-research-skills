@@ -7,11 +7,11 @@ description: >
   environment diagnostics, or multi-skill plans. Do not use when intent unambiguously matches a
   single specialized skill—defer directly to bear-support, bear-counter, bear-scoop, bear-map,
   bear-trace, bear-review, bear-onboard, bear-propose, or bear-paper-evolve.
-license: CC-BY-NC-SA-4.0
+license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access when dispatching to execution skills. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # bear-research — 文献调研分诊路由与路径规划入口
@@ -82,7 +82,9 @@ python3 "$SKILL_ROOT/bear-support/scripts/bear_search.py" --check
 python3 "$SKILL_ROOT/bear-support/scripts/bear_search.py" --init-env
 ```
 
-说明：`--check` 只输出脱敏状态（绝不打印明文密钥），自动检测 `bohr-cli`、老版 `sci` 兼容通道、八大开源/预印本引擎 Key（`OPENALEX_API_KEY`、`NCBI_API_KEY`、`S2_API_KEY`、`CROSSREF_MAILTO`）以及 `EXA_API_KEY` / `PARALLEL_API_KEY`。未配置 Key 时也可直接走公开免费额度运行，不阻塞后续任务。
+说明：`--check` 为严格只读体检（不写入 `~/.bear-research/.env` 或缓存文件，仅输出脱敏状态），自动检测 `bohr-cli`、老版 `sci` 兼容通道、八大开源/预印本引擎 Key（`OPENALEX_API_KEY`、`NCBI_API_KEY`、`S2_API_KEY`、`CROSSREF_MAILTO`）以及 `EXA_API_KEY` / `PARALLEL_API_KEY`。未配置 Key 时也可直接走公开免费额度运行，不阻塞后续任务；如需写入环境模板再显式加 `--init-env`。
+
+> 默认执行预算上限：常规技能每轮不超过 8 条查询 / 180 秒，跨轮累计不超过 10 条查询 / 360 秒（`bear_search.py` 自动维护 `.raw/run_ledger.json` 防超支）；报告默认简体中文产出，支持 `bear_render.py --init-spec` / `--merge-spec` 分阶段装配与 `--partial` 部分结果标注。
 
 ## 跨宿主兼容交接协议
 

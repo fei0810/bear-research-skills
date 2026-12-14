@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.3.0 (2026-12-15)
+
+- **Hard Execution Budgets, Process Supervision & Read-Only `--check` (`shared/scripts/bear_search.py`, `shared/scripts/bear_evolve.py`)**:
+  - Added OS process-group wall-clock supervisors (`Popen(..., start_new_session=True)` / `CREATE_NEW_PROCESS_GROUP` + tree teardown) with inner cooperative `deadline` propagation, global source semaphore (`_GLOBAL_SOURCE_SEM`), and per-round/cross-round limits (`--max-queries 8`, `--time-budget 180.0`, `--workers 3`, `--max-total-queries 10`, `--max-total-time 360.0` via file-locked `.raw/run_ledger.json`).
+  - Made `bear_search.py --check` strictly read-only (`use_cache=False`, `allow_auto_login=False`, `read_only=True`; conflicts with `--init-env`/`--reset-onboarding`).
+  - Moved CJK query validation before probe/network I/O (`exit 2`, unless `--allow-cjk`) and unified `--recent-years` filtering across `bohr`, `sci_legacy`, `open_sources`, bioRxiv DOI direct lookup, and post-preprint merges (dropping undated records unless a valid non-future arXiv `YYMM.xxxxx` ID exists).
+  - Replaced `_escape_bib` with a single-pass regex translator eliminating `\textbackslash\{\}` double-escaping.
+- **`bear_evolve.py` Reliability, Paid Ledger & No-Fabrication Guarantees**:
+  - Thread-safe + file-locked `PaidBudgetTracker` (`paid_budget_ledger.json`) reserving budget BEFORE every HTTP POST (including failover attempts) and deduplicating across `--resume`.
+  - Refactored `resolve_papers` to 1:1 indexed slots (`verified` / `not_found` / `unverified_network_failed` / `budget_exceeded` / `skipped_max_targets`), atomic checkpoints (`evolve_checkpoint.json`), strict status precedence (`all_failed` exit 3 > `budget_exceeded` > `partial` > `ok`), and zero fabrication of `preprint_only`/BibTeX when all metadata sources failed.
+  - Preserved original `.bib` and watchlist snapshot/`last_checked_at` when refresh targets fail or hit limits.
+- **Strict 9-Skill Rendering Gates, Spec Scaffolding & Two-Phase Atomic Release (`shared/scripts/bear_render.py`)**:
+  - Enforced raw record isolation (`record_type: "bear_search_result" | "bear_evolve_result"`), ambiguous reference blocking (`_AMBIGUOUS_REF` with conflicting `item_id`s), strict `angle_index` type validation, full query ledger union preserving `result_count: None`, Union-Find BibTeX deduplication, `[eid]` citation integrity, and all 9 skill structural gates (with explicit `zero_evidence_reason`, `empty_phase_reason`, `empty_stance_reason`, and `bear-map` `unanchored_hypothesis`).
+  - Upgraded `——` in prose to a hard lint error in default `final` mode while keeping warning level in `--partial` mode.
+  - Added `--init-spec`, `--merge-spec`, `--merge-stdin`, `--stdin`, `--draft`, `--partial`, two-phase `.releases/<id>/` + `.current_release.json` atomic publishing under `.publish.lock`, `--verify-output`, and `--recover-output`.
+- **Packaging, Licensing & Automated Verification (`scripts/sync_shared.py`, `tests/`)**:
+  - Unified SPDX declaration to `MIT AND CC-BY-NC-SA-4.0` and version `1.3.0` across `plugin.json`, `marketplace.json`, all 10 `SKILL.md`s, and Python entrypoints, with cleanliness checks banning stray files, `__pycache__`, and `.DS_Store` under `shared/` and `skills/`.
+  - Added pure-stdlib offline `unittest` suite under `tests/` with fixtures for all 9 skills.
+
+### Migration Notes (v1.2.0 → v1.3.0)
+- `bear_search.py --check` no longer writes `~/.bear-research/.env` or cache files; run `bear_search.py --init-env` explicitly to scaffold `.env`.
+- Legacy minimal `report_spec.json` files must pass `--allow-minimal`; default `final` mode now blocks missing 9-skill structural fields, dangling `[eid]` citations, ambiguous refs, invalid `modified_axes`/`diff_tier`, and `——` dashes in prose.
+- `.gitignore` now ignores `bear-evolve-output/`.
+
 ## v1.2.0 (2026-12-11)
 
 - **New Skill `bear-paper-evolve` (`shared/scripts/bear_evolve.py`)**: Added bidirectional preprint↔published lineage tracking, multi-version full-text structural diffing (`arXiv HTML/e-print LaTeX`, `bioRxiv JATS <-> PMC XML`), topic-level peer-review evolution sampling (`--from-raw`), key-preserving `.bib` upgrades (`--bib`), and incremental snapshot tracking (`--watchlist --refresh`).

@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "bear-research",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "source": "./",
       "description": "英文文献调研技能集（bear-research 智能路由入口 + 6 个基础/专题技能 + 3 个组合工作流），支持玻尔 CLI、八大开源学术引擎及可选 Exa/Parallel 增强，涵盖证据支撑、反证、撞车排查、版图、演进溯源与 bear-paper-evolve 双向版本/审稿解剖。"
     }

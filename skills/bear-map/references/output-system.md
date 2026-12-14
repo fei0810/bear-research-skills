@@ -40,20 +40,41 @@
 
 ---
 
-## 执行渲染两步走
+## 执行渲染与发布校验流程
 
-### 1. 编写 `./<slug>/.raw/report_spec.json` 并执行严格 `--lint` 校验
+### 1. 骨架初始化与分段装配（推荐多阶段工作流使用）
+
+```bash
+# 1) 初始化对应技能的合法骨架 report_spec.json
+python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec \
+  --skill <skill> --topic "<主题>" --out-spec "./<slug>/.raw/report_spec.json"
+
+# 2) 按阶段/轮次合并增量补丁（--merge-spec 或 --merge-stdin，也支持渲染时 --stdin）
+python3 "$SKILL_DIR/scripts/bear_render.py" --spec "./<slug>/.raw/report_spec.json" \
+  --merge-spec "./<slug>/.raw/patch_r1.json"
+```
+
+### 2. 编写 `./<slug>/.raw/report_spec.json` 并执行严格 `--lint` 校验
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
 ```
 
-`--lint` 会同步校验真实文献绑定与报告丰富度门禁（`synthesis.overview >= 2 段`、`themes >= 2`、每篇 `study_design / key_findings >= 2 / implication`、`actions >= 2`、`research_directions >= 2`）。若退出码为 `4`，按返回的 JSON `errors` 补全对应字段后重跑。（历史极简格式可附加 `--allow-minimal` 跳过丰富度校验。）
+- **模式区分**：
+  - 默认严格模式（终稿）：强制 9 技能专属契约、全部 `[eid]` 引用完整性、`synthesis/actions/research_directions` 丰富度、全文字段简体中文 STE 文风，且正文中文破折号 `——` 会直接阻断（exit `4`）。
+  - `--partial`（部分结果模式）：保留 9 技能契约与引用完整性校验，将 `——` 降为警告，并在 HTML/MD 顶部插入显著「部分结果范围说明」横幅；未执行查询 `result_count: null` 在表格中诚实显示为 `—` / `—（未执行/超时）`。
+  - `--draft`（草稿模式）：跳过丰富度、文风与完整结构门禁，仅校验原始文献 `ref` 绑定与真实元数据回填，便于中途预览。
+  - `--allow-minimal`：仅用于历史极简报告兼容。
+- **原始 Schema 与引用防歧义**：`bear_render.py` 仅读取带 `record_type` (`bear_search_result` / `bear_evolve_result`) 或含 `items`/`results` 的原始结果 JSON；显式 `ref` 绝不静默降级 `doi`；若同一标题或 DOI 对应多篇不同原始条目会直接报错（exit `4`）提示改用精确 `item_id`；`references.bib` 基于 DOI / arXiv / PMID Union-Find 去重。
 
-### 2. 生成全部交付物
+### 3. 两阶段原子发布与一致性核验
 
 ```bash
+# 1) 渲染并通过原子快照切换发布 report.md / report.html / references.bib
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
+
+# 2) 校验 .current_release.json 与顶层 3 件套 SHA-256 一致性（异常时可用 --recover-output 自愈恢复）
+python3 "$SKILL_DIR/scripts/bear_render.py" --verify-output "./<slug>"
 ```
 
 ---
@@ -147,7 +168,7 @@ python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 1. **`bear-support`**：可选 `unsupported_claims: [{ "claim_id": "C3", "text": "...", "advice": "..." }]`。
 2. **`bear-counter`**：必须尽量覆盖五类 `category`；高威胁反证必须填具体可执行 `response`。
 3. **`bear-scoop`**：每条 `evidence[]` 必填 `"angle_index": 0..5` 与四轴 `"axes": { "problem": 0..2, "method": 0..2, "conclusion": 0..2, "setting": 0..2 }`；顶层填 `"scoop": { "angles": [...], "crowded_zone": "...", "quiet_zone": "..." }`。
-4. **`bear-map`**：顶层填 `"map": { "center": { "label": "..." }, "neighbors": [{ "label": "...", "relation": "...", "what": "2-3句原理", "link": "1句联系", "eids": ["E1"] }] }`。
+4. **`bear-map`**：顶层填 `"map": { "center": { "label": "..." }, "neighbors": [{ "label": "...", "relation": "...", "what": "2-3句原理", "link": "1句联系", "eids": ["E1"], "unanchored_hypothesis": false, "hypothesis_rationale": "仅无直接文献锚定假设填写" }] }`（最多 8 个邻居）。
 5. **`bear-trace`**：顶层填 `"trace": { "core_question": "...", "open_edge": "...", "gap_summary": "...", "nodes": [{ "eid": "E1", "year": "2018", "turning": "...", "changed": "...", "edge": "...", "candidate": false }, { "is_gap": true, "year": "2019–2021", "note": "..." }] }`。
 6. **`bear-review`**：`verdict` 用三栏 `"tri"`；顶层填 `"cross_analysis": { "support_only": [...], "counter_only": [...] }`；`evidence[]` 标 `"phase": "support" | "counter"`。
 7. **`bear-onboard`**：顶层同时包含 `"map"`、`"trace"`（枢纽标 `"is_hub": true`）与 `"hubs": [{ "name": "...", "what": "...", "why_hub": "...", "eids": [...] }]`；`evidence[]` 标 `"phase": "map" | "trace"`。

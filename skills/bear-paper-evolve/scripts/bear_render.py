@@ -33,9 +33,16 @@ import re
 import sys
 from typing import Any
 from urllib.parse import urlparse
+import uuid
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import bear_search as bs  # noqa: E402
 
 
-BEAR_VERSION = "1.2.0"
+BEAR_VERSION = bs.BEAR_VERSION
 
 # ---------------------------------------------------------------------------
 # 1. Design Tokens, Skill Registry, SVG Sigils & WCAG Contrast Verification
@@ -354,20 +361,30 @@ def _inline_md_to_html(text: str, valid_eids: set[str]) -> str:
 
     def _repl_eid(m: re.Match[str]) -> str:
         eid = m.group(1)
-        return _stash(f'<a class="eref" href="#{eid}">{eid}</a>') if eid in valid_eids else m.group(0)
+        return _stash(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>') if eid in valid_eids else m.group(0)
 
     def _repl_code(m: re.Match[str]) -> str:
         return _stash(f"<code>{_esc(m.group(1))}</code>")
 
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _repl_link, raw)
     s = re.sub(r"`([^`]+)`", _repl_code, s)
-    s = re.sub(r"\[?(E\d+)\]?", _repl_eid, s)
+    if valid_eids:
+        sorted_eids = sorted((re.escape(e) for e in valid_eids if e), key=len, reverse=True)
+        eid_alt = "|".join(sorted_eids)
+        s = re.sub(rf"\[({eid_alt})\]|(?<![A-Za-z0-9_-])({eid_alt})(?![A-Za-z0-9_-])", lambda m: _repl_eid_group(m, valid_eids, _stash), s)
     s = _esc(s)
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"\*(.+?)\*", r"<em>\1</em>", s)
     for idx, frag in enumerate(tokens):
         s = s.replace(f"\x00T{idx}T\x00", frag)
     return s
+
+
+def _repl_eid_group(m: re.Match[str], valid_eids: set[str], stash_fn: Any) -> str:
+    eid = m.group(1) or m.group(2) or ""
+    if eid in valid_eids:
+        return stash_fn(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>')
+    return m.group(0)
 
 
 def _split_authors(authors: str) -> list[str]:
@@ -408,84 +425,30 @@ def _short_authors(authors: str) -> str:
     return f"{surname} et al."
 
 
-def _escape_bib(text: str) -> str:
-    return (
-        _clean(text)
-        .replace("\\", "\\\\")
-        .replace("{", "\\{")
-        .replace("}", "\\}")
-        .replace("&", "\\&")
-        .replace("%", "\\%")
-    )
+_escape_bib = bs._escape_bib
+_PREPRINT_DOI_PREFIXES = bs._PREPRINT_DOI_PREFIXES
+_is_preprint_doi = bs._is_preprint_doi
+_AMBIGUOUS_REF = "__AMBIGUOUS_REF__"
 
 
-_PREPRINT_DOI_PREFIXES = (
-    "10.48550/arxiv.",
-    "10.1101/",
-    "10.26434/chemrxiv",
-    "10.21203/rs.",
-    "10.20944/preprints",
-    "10.31219/osf.io",
-    "10.31234/osf.io",
-    "10.2139/ssrn.",
-)
-
-
-def _is_preprint_doi(val: str) -> bool:
-    d = _norm_doi(val)
-    return bool(d) and d.startswith(_PREPRINT_DOI_PREFIXES)
+def _raw_paper_signature(item: dict[str, Any]) -> str:
+    doi = _norm_doi(item.get("doi"))
+    if doi:
+        return f"doi:{doi}"
+    arx = _clean(item.get("arxiv_id")).lower()
+    if arx:
+        return f"arxiv:{re.sub(r'v[0-9]+$', '', arx)}"
+    pmid = _clean(item.get("pmid"))
+    if pmid:
+        return f"pmid:{pmid}"
+    return f"title:{_norm_title(item.get('title'))}|{_clean(item.get('year'))}"
 
 
 def _build_bib_entry(raw_item: dict[str, Any], key: str) -> str:
     existing = _clean(raw_item.get("bib") or raw_item.get("bibtex"))
     if existing and existing.startswith("@"):
         return re.sub(r"^(@\w+\{)[^,]+,", rf"\1{key},", existing, count=1)
-
-    title = _clean(raw_item.get("title"))
-    authors = _clean(raw_item.get("authors"))
-    year = _clean(raw_item.get("year"))
-    raw_venue = _clean(raw_item.get("venue"))
-    venue = re.sub(r"\s*\((?:Oral|Spotlight|Poster|Notable|Award)\)\s*$", "", raw_venue, flags=re.IGNORECASE).strip()
-    doi = _norm_doi(raw_item.get("doi"))
-    url = _safe_url(raw_item.get("url"))
-    arxiv_id = _clean(raw_item.get("arxiv_id"))
-
-    v_low = venue.lower()
-    is_preprint = bool(raw_item.get("is_preprint")) or not venue or v_low in {"arxiv", "biorxiv", "medrxiv", "chemrxiv", "corr", "preprint"} or v_low.startswith(("arxiv", "biorxiv", "medrxiv"))
-    if is_preprint:
-        entry_type = "misc"
-    elif any(k in v_low for k in ("proceedings", "conference", "neurips", "icml", "iclr", "cvpr", "iccv", "eccv", "acl", "emnlp", "aaai", "ijcai", "kdd", "sigir", "colm", "mlsys", "workshop", "symposium")):
-        entry_type = "inproceedings"
-    else:
-        entry_type = "article"
-
-    doi_for_entry = "" if (entry_type != "misc" and _is_preprint_doi(doi)) else doi
-
-    lines = [f"@{entry_type}{{{key},"]
-    if title:
-        lines.append(f"  title = {{{_escape_bib(title)}}},")
-    if authors:
-        a_parts = _split_authors(authors)
-        lines.append(f"  author = {{{_escape_bib(' and '.join(a_parts) if a_parts else authors)}}},")
-    if year:
-        lines.append(f"  year = {{{_escape_bib(year)}}},")
-    if entry_type == "inproceedings" and venue:
-        lines.append(f"  booktitle = {{{_escape_bib(venue)}}},")
-    elif entry_type == "article" and venue:
-        lines.append(f"  journal = {{{_escape_bib(venue)}}},")
-    elif venue:
-        lines.append(f"  howpublished = {{{_escape_bib(venue)}}},")
-    if doi_for_entry:
-        lines.append(f"  doi = {{{doi_for_entry}}},")
-    if arxiv_id:
-        lines.append(f"  eprint = {{{_escape_bib(arxiv_id)}}},")
-        lines.append("  archivePrefix = {arXiv},")
-    if url:
-        lines.append(f"  url = {{{url}}},")
-    if len(lines) > 1 and lines[-1].endswith(","):
-        lines[-1] = lines[-1][:-1]
-    lines.append("}")
-    return "\n".join(lines)
+    return bs._synthesize_bib(raw_item, key)
 
 
 def _unique_bib_key(raw_item: dict[str, Any], used_keys: set[str], idx: int) -> str:
@@ -506,30 +469,60 @@ def _unique_bib_key(raw_item: dict[str, Any], used_keys: set[str], idx: int) -> 
     return key
 
 
+def _register_raw_ref(
+    by_ref: dict[str, Any],
+    ref_key: str,
+    item: dict[str, Any],
+) -> None:
+    if not ref_key:
+        return
+    sig = _raw_paper_signature(item)
+    iid = _clean(item.get("item_id"))
+    existing = by_ref.get(ref_key)
+    if existing is None:
+        by_ref[ref_key] = item
+        return
+    if isinstance(existing, dict) and existing.get(_AMBIGUOUS_REF):
+        if iid and iid not in existing["item_ids"]:
+            existing["item_ids"].append(iid)
+        return
+    if _raw_paper_signature(existing) != sig:
+        by_ref[ref_key] = {
+            _AMBIGUOUS_REF: True,
+            "item_ids": [x for x in (_clean(existing.get("item_id")), iid) if x],
+        }
+
+
 def load_raw_index(raw_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     by_ref: dict[str, dict[str, Any]] = {}
     queries_meta: dict[str, dict[str, Any]] = {}
     if not raw_dir.exists():
         return by_ref, queries_meta
 
-    for path in sorted(raw_dir.glob("*.json")):
-        if path.name == "report_spec.json":
-            continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
-            continue
+    for path, data in bs.load_raw_records(raw_dir):
         if isinstance(data, dict) and ("items" in data or "results" in data):
             raw_items = data.get("items") if "items" in data else (data.get("results") or [])
             qid = _clean(data.get("query_id")) or path.stem
-            queries_meta[qid] = {
+            attempt_id = _clean(data.get("attempt_id")) or qid
+            if attempt_id in queries_meta:
+                attempt_id = f"{attempt_id}@{path.stem}"
+            raw_cnt = data.get("count")
+            if raw_cnt is None and _clean(data.get("status")) in ("budget_exceeded", "skipped_max_queries"):
+                count_val: int | None = None
+            elif raw_cnt is None:
+                count_val = len(raw_items or []) if raw_items else None
+            else:
+                count_val = int(raw_cnt)
+            queries_meta[attempt_id] = {
+                "attempt_id": attempt_id,
                 "query_id": qid,
                 "query": _clean(data.get("query")),
                 "backend_used": _clean(data.get("backend_used") or data.get("backend")),
                 "mode": _clean(data.get("mode")),
-                "count": int(data.get("count") or len(raw_items or [])),
+                "count": count_val,
                 "status": _clean(data.get("status") or "ok"),
                 "retrieved_at": _clean(data.get("retrieved_at")),
+                "phase": _clean(data.get("phase")),
                 "paid_usage": data.get("paid_usage") if isinstance(data.get("paid_usage"), dict) else None,
                 "extra_meta": data.get("extra_meta") if isinstance(data.get("extra_meta"), dict) else None,
             }
@@ -544,17 +537,80 @@ def load_raw_index(raw_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, 
                 continue
             item_id = _clean(item.get("item_id")) or f"{path.stem}:{idx}"
             item.setdefault("item_id", item_id)
-            by_ref[item_id] = item
+            _register_raw_ref(by_ref, item_id, item)
+            if "#" in item_id:
+                short_id = re.sub(r"#\d+(?=:)", "", item_id)
+                _register_raw_ref(by_ref, short_id, item)
             doi = _norm_doi(item.get("doi"))
             if doi:
-                by_ref[doi] = item
+                _register_raw_ref(by_ref, doi, item)
             arx = _clean(item.get("arxiv_id")).lower()
             if arx:
-                by_ref[f"arxiv:{arx}"] = item
+                _register_raw_ref(by_ref, f"arxiv:{arx}", item)
             nt = _norm_title(item.get("title"))
             if nt:
-                by_ref[f"title:{nt}"] = item
+                _register_raw_ref(by_ref, f"title:{nt}", item)
     return by_ref, queries_meta
+
+
+def _cluster_paper_identities(evidence: list[dict[str, Any]]) -> tuple[list[int], list[dict[str, str]]]:
+    """Union-Find clustering across shared strong IDs (DOI, arXiv ID, PMID) with conflict warnings."""
+    n = len(evidence)
+    parent = list(range(n))
+    warnings: list[dict[str, str]] = []
+
+    def _find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _union(a: int, b: int) -> None:
+        ra, rb = _find(a), _find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    by_doi: dict[str, int] = {}
+    by_arxiv: dict[str, int] = {}
+    by_pmid: dict[str, int] = {}
+    by_title_yr: dict[str, int] = {}
+
+    for i, ev in enumerate(evidence):
+        doi = _norm_doi(ev.get("doi"))
+        arx = re.sub(r"v\d+$", "", _clean(ev.get("arxiv_id")).lower())
+        pmid = _clean(ev.get("pmid"))
+        if doi:
+            if doi in by_doi:
+                _union(i, by_doi[doi])
+            else:
+                by_doi[doi] = i
+        if arx:
+            if arx in by_arxiv:
+                _union(i, by_arxiv[arx])
+            else:
+                by_arxiv[arx] = i
+        if pmid:
+            if pmid in by_pmid:
+                prev_i = by_pmid[pmid]
+                prev_doi = _norm_doi(evidence[prev_i].get("doi"))
+                if doi and prev_doi and doi != prev_doi and not (_is_preprint_doi(doi) or _is_preprint_doi(prev_doi)):
+                    warnings.append({
+                        "field": f"evidence[{i + 1}].pmid",
+                        "warning": f"PMID '{pmid}' appears on two distinct formal DOIs ({prev_doi} vs {doi})",
+                    })
+                _union(i, prev_i)
+            else:
+                by_pmid[pmid] = i
+        if not (doi or arx or pmid):
+            ty = f"{_norm_title(ev.get('title'))}|{_clean(ev.get('year'))}"
+            if ty != "|":
+                if ty in by_title_yr:
+                    _union(i, by_title_yr[ty])
+                else:
+                    by_title_yr[ty] = i
+
+    roots = [_find(i) for i in range(n)]
+    return roots, warnings
 
 
 def classify_scoop_axes(axes: dict[str, Any]) -> str:
@@ -605,11 +661,73 @@ def _normalize_stance(ev: dict[str, Any], kind: str, cat: str) -> str:
     return "unclassified"
 
 
+ALLOWED_MODIFIED_AXIS_KEYS = {k for k, _ in EVOLVE_REVIEW_AXES}
+ALLOWED_MODIFIED_AXIS_VALUES = {"verified", "observed", "inferred"}
+ALLOWED_DIFF_TIERS = set(EVOLVE_DIFF_LABELS.keys())
+_YEAR_4_RE = re.compile(r"\b((?:19|20)\d{2})\b")
+_EID_CITE_RE = re.compile(r"\[((?:E|sc-|sp-|ct-|ev-|sup-|con-)\d+)\]")
+_VALID_EXEMPTION_PHASES = ("map", "trace", "hubs", "scoop", "support", "counter")
+
+
+def _parse_year_int(val: Any) -> int | None:
+    m = _YEAR_4_RE.search(_clean(val))
+    return int(m.group(1)) if m else None
+
+
+def _is_strict_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def build_dedup_bibtex(evidence: list[dict[str, Any]]) -> str:
+    """Build BibTeX text deduplicating entries sharing canonical bib_key."""
+    blocks: list[str] = []
+    seen_keys: set[str] = set()
+    for e in evidence:
+        bkey = _clean(e.get("bib_key"))
+        bib = _clean(e.get("bib"))
+        if not bib:
+            continue
+        if bkey and bkey in seen_keys:
+            continue
+        if bkey:
+            seen_keys.add(bkey)
+        blocks.append(e["bib"].strip())
+    return ("\n\n".join(blocks) + "\n") if blocks else ""
+
+
+def _check_citation_refs(
+    text: str,
+    seen_eids: set[str],
+    field_path: str,
+    errors: list[dict[str, str]],
+) -> None:
+    if not text:
+        return
+    # Ignore markdown link targets [label](url)
+    cleaned = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", str(text))
+    for m in _EID_CITE_RE.finditer(cleaned):
+        cid = m.group(1)
+        if cid not in seen_eids:
+            errors.append({
+                "field": field_path,
+                "error": f"Unknown evidence citation '[{cid}]' not found in evidence[] IDs",
+                "fix": "Cite only existing evidence[].id entries or add the missing paper to evidence[]",
+            })
+
+
 def validate_and_hydrate(
-    spec: dict[str, Any], raw_dir: Path, allow_minimal: bool = False
+    spec: dict[str, Any], raw_dir: Path, allow_minimal: bool = False, mode: str = "final"
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
     errors: list[dict[str, str]] = []
     warnings: list[dict[str, str]] = []
+
+    if allow_minimal and mode == "final":
+        mode = "minimal"
+    if mode not in ("final", "partial", "draft", "minimal"):
+        mode = "final"
+    is_minimal = mode == "minimal"
+    is_draft = mode == "draft"
+    is_strict = mode in ("final", "partial")
 
     skill = _clean(spec.get("skill"))
     if skill not in SKILL_THEMES:
@@ -628,22 +746,48 @@ def validate_and_hydrate(
     used_bib_keys: set[str] = set()
 
     for idx, ev in enumerate(spec.get("evidence") or [], start=1):
+        if not isinstance(ev, dict):
+            errors.append({"field": f"evidence[{idx}]", "error": "Evidence entry must be an object", "fix": "Use JSON object"})
+            continue
         eid = _clean(ev.get("id")) or f"E{idx}"
         if eid in seen_eids:
             errors.append({"field": f"evidence[{idx}].id", "error": f"Duplicate evidence ID '{eid}'", "fix": "Ensure unique E1, E2, ..."})
         seen_eids.add(eid)
 
+        # Pre-hydration type check: angle_index must be strict int
+        raw_aidx = ev.get("angle_index", 0)
+        has_explicit_aidx = "angle_index" in ev and ev.get("angle_index") is not None
+        if not _is_strict_int(raw_aidx):
+            errors.append({
+                "field": f"evidence[{idx}].angle_index",
+                "error": f"Evidence '{eid}' has invalid angle_index '{raw_aidx}' (must be integer)",
+                "fix": "Set angle_index to 0-based integer matching scoop.angles",
+            })
+            angle_idx_val = 0
+        else:
+            angle_idx_val = int(raw_aidx)
+
         ref = _clean(ev.get("ref"))
-        raw_item = None
+        raw_item: Any = None
         if ref:
+            # Explicit ref never silently falls back to ev.get("doi")
             raw_item = (
                 raw_by_ref.get(ref)
                 or raw_by_ref.get(_norm_doi(ref))
                 or raw_by_ref.get(f"arxiv:{ref.lower().removeprefix('arxiv:')}")
                 or raw_by_ref.get(f"title:{_norm_title(ref)}")
             )
-        if raw_item is None and ev.get("doi"):
+        elif ev.get("doi"):
             raw_item = raw_by_ref.get(_norm_doi(ev.get("doi")))
+
+        if isinstance(raw_item, dict) and raw_item.get(_AMBIGUOUS_REF):
+            cands = ", ".join(raw_item.get("item_ids") or [])
+            errors.append({
+                "field": f"evidence[{idx}].ref",
+                "error": f"Ambiguous reference '{ref or ev.get('doi')}' matches multiple distinct raw items: [{cands}]",
+                "fix": "Use exact item_id (e.g. 'q1#1:1') to disambiguate",
+            })
+            continue
         if raw_item is None:
             errors.append({
                 "field": f"evidence[{idx}].ref",
@@ -660,8 +804,20 @@ def validate_and_hydrate(
 
         scoop_axes = ev.get("axes")
         scoop_layer = _clean(ev.get("scoop_layer"))
-        if not scoop_layer and isinstance(scoop_axes, dict):
-            scoop_layer = classify_scoop_axes(scoop_axes)
+        if isinstance(scoop_axes, dict):
+            # Validate axis values if axes dict is present
+            bad_ax = [
+                k for k in ("problem", "method", "conclusion", "setting")
+                if k in scoop_axes and (not _is_strict_int(scoop_axes[k]) or not (0 <= scoop_axes[k] <= 2))
+            ]
+            if bad_ax:
+                errors.append({
+                    "field": f"evidence[{idx}].axes",
+                    "error": f"Evidence '{eid}' has invalid scoop axis score(s) for {', '.join(bad_ax)} (must be int 0..2)",
+                    "fix": "Set each axis in {problem, method, conclusion, setting} to integer 0, 1, or 2",
+                })
+            elif not scoop_layer:
+                scoop_layer = classify_scoop_axes(scoop_axes)
 
         # Honest missing-level policy: never silently promote missing level to 2.
         level_val = ev.get("level")
@@ -675,6 +831,10 @@ def validate_and_hydrate(
                 level_num = 0
                 level_explicit = False
                 warnings.append({"field": f"evidence[{idx}].level", "warning": f"Evidence '{eid}' missing explicit level/strength; rendered as 未分级 (0)"})
+        elif isinstance(level_val, bool):
+            level_num = 0
+            level_explicit = False
+            warnings.append({"field": f"evidence[{idx}].level", "warning": f"Evidence '{eid}' has boolean level '{level_val}'; rendered as 未分级"})
         else:
             try:
                 level_num = max(1, min(3, int(level_val)))
@@ -690,7 +850,7 @@ def validate_and_hydrate(
         key_findings = [_clean(x) for x in (ev.get("key_findings") or []) if _clean(x)]
         implication = _clean(ev.get("implication"))
 
-        if not allow_minimal:
+        if not (is_minimal or is_draft):
             if len(study_design) < 12:
                 errors.append({"field": f"evidence[{idx}].study_design", "error": f"Evidence '{eid}' missing substantive study_design (>= 12 chars)", "fix": "Describe cohort size, model system, assay/benchmark or review scope"})
             if len(key_findings) < 2:
@@ -699,7 +859,7 @@ def validate_and_hydrate(
                 errors.append({"field": f"evidence[{idx}].implication", "error": f"Evidence '{eid}' missing detailed implication (>= 45 chars)", "fix": "Explain relevance to user's topic, boundary conditions, and citation guidance"})
 
         raw_cites = raw_item.get("citations")
-        citations_val = int(raw_cites) if isinstance(raw_cites, (int, float)) and raw_cites >= 0 else None
+        citations_val = int(raw_cites) if isinstance(raw_cites, (int, float)) and not isinstance(raw_cites, bool) and raw_cites >= 0 else None
 
         raw_evolve = raw_item.get("evolve") if isinstance(raw_item.get("evolve"), dict) else None
         agent_evolve = ev.get("evolve_analysis") if isinstance(ev.get("evolve_analysis"), dict) else (ev.get("evolve") if isinstance(ev.get("evolve"), dict) else {})
@@ -721,20 +881,45 @@ def validate_and_hydrate(
                     inferred_pts.append(hyp)
                     structured_inferred.append({"hypothesis": hyp, "grounds": [], "rival": ""})
 
-        raw_axes = agent_evolve.get("modified_axes") or {}
-        if isinstance(raw_axes, list):
+        raw_axes = agent_evolve.get("modified_axes")
+        axes_map: dict[str, str] = {}
+        invalid_axes_type = False
+        if raw_axes is None:
+            axes_map = {}
+        elif isinstance(raw_axes, list):
             axes_map = {str(k): "observed" for k in raw_axes}
         elif isinstance(raw_axes, dict):
             axes_map = {str(k): _clean(v) for k, v in raw_axes.items() if _clean(v)}
         else:
-            axes_map = {}
+            invalid_axes_type = True
 
         if skill == "bear-paper-evolve":
             if not raw_evolve:
                 errors.append({"field": f"evidence[{idx}].ref", "error": f"Evidence '{eid}' missing raw evolve metadata (use bear_evolve.py outputs in --raw-dir)", "fix": "Run bear_evolve.py to populate raw evolve records"})
             else:
                 rtier = raw_evolve.get("review_evidence_tier")
-                dtier = raw_evolve.get("diff_tier")
+                dtier = _clean(raw_evolve.get("diff_tier"))
+                if dtier not in ALLOWED_DIFF_TIERS:
+                    errors.append({
+                        "field": f"evidence[{idx}].ref",
+                        "error": f"Evidence '{eid}' has unknown or missing diff_tier '{dtier}'",
+                        "fix": f"Ensure raw evolve diff_tier is one of {', '.join(sorted(ALLOWED_DIFF_TIERS))}",
+                    })
+                if invalid_axes_type:
+                    errors.append({
+                        "field": f"evidence[{idx}].evolve_analysis.modified_axes",
+                        "error": f"Evidence '{eid}' modified_axes must be dict or list",
+                        "fix": "Map axis names to 'verified' | 'observed' | 'inferred'",
+                    })
+                else:
+                    bad_keys = [k for k in axes_map if k not in ALLOWED_MODIFIED_AXIS_KEYS]
+                    bad_vals = {k: v for k, v in axes_map.items() if v not in ALLOWED_MODIFIED_AXIS_VALUES}
+                    if bad_keys or bad_vals:
+                        errors.append({
+                            "field": f"evidence[{idx}].evolve_analysis.modified_axes",
+                            "error": f"Evidence '{eid}' has invalid modified_axes keys={bad_keys} values={bad_vals}",
+                            "fix": "Use keys in {claim_calibration, added_baselines, added_ablations, method_rigor, narrative_pivot} and values in {verified, observed, inferred}",
+                        })
                 if verified_pts and rtier != "verified_review_record":
                     errors.append({
                         "field": f"evidence[{idx}].evolve_analysis.verified_review_points",
@@ -799,6 +984,7 @@ def validate_and_hydrate(
             "kind": kind_val,
             "category": category_val,
             "stance": stance_val,
+            "explicit_stance": _clean(ev.get("stance")).lower(),
             "level": level_num,
             "level_explicit": level_explicit,
             "level_label": level_label,
@@ -812,10 +998,27 @@ def validate_and_hydrate(
             "primary": bool(ev.get("primary")),
             "phase": _clean(ev.get("phase")),
             "scoop_layer": scoop_layer or "unclassified",
-            "angle_index": int(ev.get("angle_index", 0)),
+            "angle_index": angle_idx_val,
+            "has_explicit_angle_index": has_explicit_aidx,
             "axes": scoop_axes if isinstance(scoop_axes, dict) else None,
             "evolve": merged_evolve,
         })
+
+    # Union-Find identity clustering & BibTeX key canonicalization
+    uf_roots, uf_warnings = _cluster_paper_identities(hydrated_evidence)
+    warnings.extend(uf_warnings)
+    cluster_bib: dict[int, tuple[str, str]] = {}
+    for idx_e, ev_h in enumerate(hydrated_evidence):
+        root = uf_roots[idx_e]
+        if root not in cluster_bib:
+            cluster_bib[root] = (ev_h["bib_key"], ev_h["bib"])
+        else:
+            canon_key, canon_bib = cluster_bib[root]
+            ev_h["bib_key"] = canon_key
+            ev_h["bib"] = canon_bib
+        ev_h["cluster_root"] = root
+
+    ev_by_id = {e["id"]: e for e in hydrated_evidence}
 
     # Hydrate synthesis
     raw_syn = spec.get("synthesis") or {}
@@ -865,8 +1068,8 @@ def validate_and_hydrate(
             "eids": [_clean(x) for x in (d_item.get("eids") or []) if _clean(x)],
         })
 
-    # Richness lint checks when evidence exists
-    if hydrated_evidence and not allow_minimal:
+    # Richness lint checks when evidence exists (final & partial only)
+    if hydrated_evidence and not (is_minimal or is_draft):
         if len(syn_overview) < 2 or any(len(p) < 80 for p in syn_overview):
             errors.append({"field": "synthesis.overview", "error": "Requires >= 2 narrative overview paragraphs (each >= 80 chars)", "fix": "Synthesize cross-paper progression, consensus, and gaps with inline [E*] citations"})
         if len(syn_themes) < 2 or any(len(th["analysis"]) < 80 or not th["title"] for th in syn_themes):
@@ -876,47 +1079,383 @@ def validate_and_hydrate(
         if len(hydrated_dirs) < 2 or any(not d_item["rationale"] or not d_item["approach"] for d_item in hydrated_dirs):
             errors.append({"field": "research_directions", "error": "Requires >= 2 future research directions (each with rationale and approach)", "fix": "Propose literature-grounded open research topics, approach paths, and pitfalls"})
 
-    # Merge query ledger from spec + raw metadata
+    # Validate exemption consistency + 9-skill structural contracts (strict modes: final | partial)
+    zero_reason = _clean(spec.get("zero_evidence_reason"))
+    raw_phase_reasons = spec.get("empty_phase_reason")
+    phase_reasons: dict[str, str] = {}
+    if isinstance(raw_phase_reasons, dict):
+        phase_reasons = {str(k): _clean(v) for k, v in raw_phase_reasons.items() if _clean(v)}
+    elif isinstance(raw_phase_reasons, str) and _clean(raw_phase_reasons):
+        errors.append({"field": "empty_phase_reason", "error": "empty_phase_reason must be an object mapping phase name -> reason", "fix": "Use e.g. {\"counter\": \"原因说明\"}"})
+
+    raw_stance_reasons = spec.get("empty_stance_reason")
+    stance_reasons: dict[str, str] = {}
+    if isinstance(raw_stance_reasons, dict):
+        stance_reasons = {str(k): _clean(v) for k, v in raw_stance_reasons.items() if _clean(v)}
+    elif isinstance(raw_stance_reasons, str) and _clean(raw_stance_reasons):
+        errors.append({"field": "empty_stance_reason", "error": "empty_stance_reason must be an object mapping stance name -> reason", "fix": "Use e.g. {\"counter\": \"原因说明\"}"})
+
+    if zero_reason and hydrated_evidence:
+        errors.append({
+            "field": "zero_evidence_reason",
+            "error": "zero_evidence_reason is set even though evidence[] is non-empty",
+            "fix": "Remove zero_evidence_reason when papers are present",
+        })
+
+    def _check_map_contract(map_obj: Any, allow_empty: bool = False) -> None:
+        if not isinstance(map_obj, dict):
+            if not allow_empty:
+                errors.append({"field": "map", "error": "Skill requires structured map object with center and neighbors", "fix": "Add map: {center: {label}, neighbors: [...]}"})
+            return
+        neighbors = map_obj.get("neighbors") or []
+        if not isinstance(neighbors, list):
+            errors.append({"field": "map.neighbors", "error": "map.neighbors must be a list", "fix": "Use JSON array"})
+            return
+        if len(neighbors) > 8:
+            errors.append({"field": "map.neighbors", "error": f"map.neighbors has {len(neighbors)} entries (hard cap is 8)", "fix": "Merge or prune peripheral neighbors to <= 8"})
+        if not neighbors and not allow_empty:
+            errors.append({"field": "map.neighbors", "error": "map.neighbors cannot be empty", "fix": "Add 2-8 neighbor concepts or declare zero_evidence_reason if no literature"})
+        for ni, nb in enumerate(neighbors, start=1):
+            if not isinstance(nb, dict):
+                errors.append({"field": f"map.neighbors[{ni}]", "error": "Neighbor item must be object", "fix": "Provide label/relation/what/link"})
+                continue
+            nb_eids = [_clean(x) for x in (nb.get("eids") or []) if _clean(x)]
+            for eid_r in nb_eids:
+                if eid_r not in seen_eids:
+                    errors.append({"field": f"map.neighbors[{ni}].eids", "error": f"Neighbor references unknown evidence ID '{eid_r}'", "fix": "Reference valid evidence[].id"})
+            if nb.get("unanchored_hypothesis"):
+                rationale = _clean(nb.get("hypothesis_rationale") or nb.get("what") or nb.get("link"))
+                if len(rationale) < 8:
+                    errors.append({
+                        "field": f"map.neighbors[{ni}]",
+                        "error": "Unanchored hypothesis neighbor requires non-empty hypothesis_rationale/what/link (>=8 chars)",
+                        "fix": "Explain why this conceptual neighbor is hypothesized without direct paper anchor",
+                    })
+            elif not nb_eids:
+                errors.append({
+                    "field": f"map.neighbors[{ni}].eids",
+                    "error": f"Neighbor '{_clean(nb.get('label'))}' has no evidence eids (mark unanchored_hypothesis: true if intentional hypothesis)",
+                    "fix": "Bind eids from evidence[] or explicitly set unanchored_hypothesis: true with rationale",
+                })
+
+    def _check_trace_contract(tr_obj: Any, allow_empty: bool = False) -> None:
+        if not isinstance(tr_obj, dict):
+            if not allow_empty:
+                errors.append({"field": "trace", "error": "Skill requires structured trace object with nodes", "fix": "Add trace: {core_question, open_edge, nodes: [...]}"})
+            return
+        nodes = tr_obj.get("nodes") or []
+        if not isinstance(nodes, list):
+            errors.append({"field": "trace.nodes", "error": "trace.nodes must be a list", "fix": "Use JSON array"})
+            return
+        real_nodes = [nd for nd in nodes if isinstance(nd, dict) and not nd.get("is_gap")]
+        distinct_clusters: set[int] = set()
+        prev_yr: int | None = None
+        for ti, nd in enumerate(nodes, start=1):
+            if not isinstance(nd, dict) or nd.get("is_gap"):
+                continue
+            teid = _clean(nd.get("eid"))
+            if not teid or teid not in ev_by_id:
+                errors.append({
+                    "field": f"trace.nodes[{ti}].eid",
+                    "error": f"Trace milestone references unknown or missing evidence ID '{teid}'",
+                    "fix": "Bind each non-gap milestone to a valid evidence[].id",
+                })
+                continue
+            ev_row = ev_by_id[teid]
+            distinct_clusters.add(ev_row["cluster_root"])
+            nyr = _parse_year_int(nd.get("year"))
+            hyr = _parse_year_int(ev_row.get("year"))
+            if nyr is None:
+                errors.append({"field": f"trace.nodes[{ti}].year", "error": f"Trace milestone '{teid}' missing numeric 4-digit year", "fix": "Provide numeric year matching the raw paper"})
+            else:
+                if hyr is not None and nyr != hyr:
+                    errors.append({
+                        "field": f"trace.nodes[{ti}].year",
+                        "error": f"Trace milestone '{teid}' year {nyr} does not match hydrated paper year {hyr}",
+                        "fix": f"Set year to {hyr} matching verified paper metadata",
+                    })
+                if prev_yr is not None and nyr < prev_yr:
+                    errors.append({
+                        "field": f"trace.nodes[{ti}].year",
+                        "error": f"Trace timeline out of chronological order ({nyr} < {prev_yr})",
+                        "fix": "Order trace milestones in ascending chronological order",
+                    })
+                prev_yr = nyr
+        if not allow_empty and len(distinct_clusters) < 3:
+            errors.append({
+                "field": "trace.nodes",
+                "error": f"Trace covers only {len(distinct_clusters)} distinct paper(s); requires >= 3 distinct papers",
+                "fix": "Add chronological milestones from >= 3 distinct verified papers or declare exemption reason",
+            })
+
+    if is_strict:
+        if not hydrated_evidence and not zero_reason:
+            errors.append({
+                "field": "evidence",
+                "error": f"Skill '{skill}' has 0 evidence items without zero_evidence_reason",
+                "fix": "Add verified evidence items or provide explicit zero_evidence_reason explaining zero-hit search",
+            })
+
+        if skill == "bear-counter":
+            valid_counter_cats = {k for k, _ in COUNTER_AXES}
+            for ci, ev_c in enumerate(hydrated_evidence, start=1):
+                if ev_c["category"] not in valid_counter_cats:
+                    errors.append({
+                        "field": f"evidence[{ci}].category",
+                        "error": f"bear-counter evidence '{ev_c['id']}' has invalid category '{ev_c['category']}'",
+                        "fix": f"Use one of {', '.join(sorted(valid_counter_cats))}",
+                    })
+                if ev_c["level"] == 3 and len(ev_c["response"]) < 10:
+                    errors.append({
+                        "field": f"evidence[{ci}].response",
+                        "error": f"High-threat counter evidence '{ev_c['id']}' requires actionable response (>= 10 chars)",
+                        "fix": "Provide concrete rebuttal / experiment mitigation plan in response",
+                    })
+
+        elif skill == "bear-scoop":
+            scoop = spec.get("scoop") or {}
+            angles = scoop.get("angles") if isinstance(scoop, dict) else None
+            if not isinstance(angles, list) or len(angles) < 3 or len(angles) > 6:
+                errors.append({"field": "scoop.angles", "error": "bear-scoop requires scoop.angles list with 3..6 dimension labels", "fix": "Provide 3 to 6 angle labels"})
+                n_ang = 6
+            else:
+                n_ang = len(angles)
+            qidx = scoop.get("quiet_angle_indices") if isinstance(scoop, dict) else None
+            if qidx is not None:
+                if not isinstance(qidx, list) or any(not _is_strict_int(x) or not (0 <= x < n_ang) for x in qidx):
+                    errors.append({"field": "scoop.quiet_angle_indices", "error": f"quiet_angle_indices must contain integer indices in 0..{n_ang - 1}", "fix": "Use valid 0-based angle indices"})
+            for si, ev_s in enumerate(hydrated_evidence, start=1):
+                if not ev_s.get("axes"):
+                    errors.append({"field": f"evidence[{si}].axes", "error": f"bear-scoop evidence '{ev_s['id']}' requires 4-axis axes dict", "fix": "Provide {problem, method, conclusion, setting} with scores 0..2"})
+                if not ev_s["has_explicit_angle_index"] or not (0 <= ev_s["angle_index"] < n_ang):
+                    errors.append({"field": f"evidence[{si}].angle_index", "error": f"bear-scoop evidence '{ev_s['id']}' angle_index {ev_s['angle_index']} out of bounds (0..{n_ang - 1})", "fix": "Set angle_index within scoop.angles range"})
+
+        elif skill == "bear-map":
+            _check_map_contract(spec.get("map"), allow_empty=bool(zero_reason and not hydrated_evidence))
+
+        elif skill == "bear-trace":
+            _check_trace_contract(spec.get("trace"), allow_empty=bool(zero_reason and not hydrated_evidence))
+
+        elif skill == "bear-review":
+            verdict = spec.get("verdict") or {}
+            tri = verdict.get("tri")
+            if not isinstance(tri, list) or len(tri) != 3 or any(not isinstance(c, dict) or not _clean(c.get("eyebrow")) or not _clean(c.get("title")) for c in tri):
+                errors.append({"field": "verdict.tri", "error": "bear-review requires 3-column verdict.tri (each with eyebrow and title)", "fix": "Provide exactly 3 verdict.tri cards"})
+            ca = spec.get("cross_analysis")
+            if not isinstance(ca, dict) or (not (ca.get("support_only") or []) and not (ca.get("counter_only") or []) and not zero_reason):
+                errors.append({"field": "cross_analysis", "error": "bear-review requires non-empty cross_analysis {support_only, counter_only}", "fix": "Populate cross_analysis summarizing unbalanced points"})
+            sup_cnt = 0
+            con_cnt = 0
+            for ri, ev_r in enumerate(hydrated_evidence, start=1):
+                ph_l = ev_r["phase"].lower()
+                st_ex = ev_r["explicit_stance"]
+                st_norm = ev_r["stance"]
+                if ph_l in ("support", "counter") and st_ex:
+                    ex_norm = "support" if st_ex in ("support", "pro", "supporting") else ("counter" if st_ex in ("counter", "con", "oppose", "opposing", "against", "threat") else st_ex)
+                    if ex_norm in ("support", "counter") and ex_norm != ph_l:
+                        errors.append({
+                            "field": f"evidence[{ri}]",
+                            "error": f"Evidence '{ev_r['id']}' contradicts itself: phase='{ev_r['phase']}' vs stance='{ev_r['explicit_stance']}'",
+                            "fix": "Align phase and stance on bilateral review cards",
+                        })
+                if st_norm == "support":
+                    sup_cnt += 1
+                elif st_norm == "counter":
+                    con_cnt += 1
+            if hydrated_evidence:
+                if sup_cnt == 0 and not stance_reasons.get("support"):
+                    errors.append({"field": "empty_stance_reason.support", "error": "bear-review has 0 supporting items without empty_stance_reason.support", "fix": "Add supporting evidence or document empty_stance_reason.support"})
+                elif sup_cnt > 0 and stance_reasons.get("support"):
+                    errors.append({"field": "empty_stance_reason.support", "error": "empty_stance_reason.support set despite non-zero supporting evidence", "fix": "Remove contradictory exemption"})
+                if con_cnt == 0 and not stance_reasons.get("counter"):
+                    errors.append({"field": "empty_stance_reason.counter", "error": "bear-review has 0 counter items without empty_stance_reason.counter", "fix": "Add counter evidence or document empty_stance_reason.counter"})
+                elif con_cnt > 0 and stance_reasons.get("counter"):
+                    errors.append({"field": "empty_stance_reason.counter", "error": "empty_stance_reason.counter set despite non-zero counter evidence", "fix": "Remove contradictory exemption"})
+
+        elif skill == "bear-onboard":
+            hubs = spec.get("hubs") or []
+            if not isinstance(hubs, list):
+                errors.append({"field": "hubs", "error": "hubs must be a list", "fix": "Use JSON array"})
+                hubs = []
+            for hi, hb in enumerate(hubs, start=1):
+                if not isinstance(hb, dict) or not _clean(hb.get("name") or hb.get("concept")):
+                    errors.append({"field": f"hubs[{hi}]", "error": "Hub entry missing name/concept", "fix": "Provide name, what, why_hub, eids"})
+                    continue
+                for eid_h in (hb.get("eids") or []):
+                    if _clean(eid_h) not in seen_eids:
+                        errors.append({"field": f"hubs[{hi}].eids", "error": f"Hub references unknown evidence ID '{eid_h}'", "fix": "Use valid evidence[].id"})
+            map_evs = [e for e in hydrated_evidence if e["phase"].lower() == "map"]
+            tr_evs = [e for e in hydrated_evidence if e["phase"].lower() == "trace"]
+            if hydrated_evidence:
+                if len(map_evs) == 0 and not phase_reasons.get("map"):
+                    errors.append({"field": "empty_phase_reason.map", "error": "bear-onboard has 0 phase='map' evidence without empty_phase_reason.map", "fix": "Tag spatial evidence with phase='map' or explain exemption"})
+                elif len(map_evs) > 0 and phase_reasons.get("map"):
+                    errors.append({"field": "empty_phase_reason.map", "error": "empty_phase_reason.map contradicts existing phase='map' evidence", "fix": "Remove contradictory exemption"})
+                if len(tr_evs) == 0 and not phase_reasons.get("trace"):
+                    errors.append({"field": "empty_phase_reason.trace", "error": "bear-onboard has 0 phase='trace' evidence without empty_phase_reason.trace", "fix": "Tag historical evidence with phase='trace' or explain exemption"})
+                elif len(tr_evs) > 0 and phase_reasons.get("trace"):
+                    errors.append({"field": "empty_phase_reason.trace", "error": "empty_phase_reason.trace contradicts existing phase='trace' evidence", "fix": "Remove contradictory exemption"})
+            hub_exempt = bool((zero_reason and not hydrated_evidence) or phase_reasons.get("hubs") or phase_reasons.get("map") or phase_reasons.get("trace"))
+            if len(hubs) < 2 and not hub_exempt:
+                errors.append({"field": "hubs", "error": f"bear-onboard requires >= 2 hub concepts (found {len(hubs)})", "fix": "Synthesize >= 2 cross-axis hubs or provide empty_phase_reason"})
+            _check_map_contract(spec.get("map"), allow_empty=bool((zero_reason and not hydrated_evidence) or phase_reasons.get("map")))
+            _check_trace_contract(spec.get("trace"), allow_empty=bool((zero_reason and not hydrated_evidence) or phase_reasons.get("trace")))
+
+        elif skill == "bear-propose":
+            verdict = spec.get("verdict") or {}
+            tri = verdict.get("tri")
+            if not isinstance(tri, list) or len(tri) != 3 or any(not isinstance(c, dict) or not _clean(c.get("eyebrow")) or not _clean(c.get("title")) for c in tri):
+                errors.append({"field": "verdict.tri", "error": "bear-propose requires 3-column verdict.tri (each with eyebrow and title)", "fix": "Provide exactly 3 verdict.tri cards"})
+            scoop = spec.get("scoop") or {}
+            angles = scoop.get("angles") if isinstance(scoop, dict) else None
+            if not isinstance(angles, list) or len(angles) < 3 or len(angles) > 6:
+                errors.append({"field": "scoop.angles", "error": "bear-propose requires scoop.angles list with 3..6 dimension labels", "fix": "Provide 3 to 6 angle labels"})
+                n_ang = 6
+            else:
+                n_ang = len(angles)
+            qidx = scoop.get("quiet_angle_indices") if isinstance(scoop, dict) else None
+            if qidx is not None:
+                if not isinstance(qidx, list) or any(not _is_strict_int(x) or not (0 <= x < n_ang) for x in qidx):
+                    errors.append({"field": "scoop.quiet_angle_indices", "error": f"quiet_angle_indices must contain integer indices in 0..{n_ang - 1}", "fix": "Use valid 0-based angle indices"})
+            p_counts = {"scoop": 0, "support": 0, "counter": 0}
+            for pi, ev_p in enumerate(hydrated_evidence, start=1):
+                ph_l = ev_p["phase"].lower()
+                if ph_l in ("scoop", "novelty"):
+                    p_counts["scoop"] += 1
+                    if not ev_p.get("axes") and ev_p["scoop_layer"] == "unclassified":
+                        errors.append({"field": f"evidence[{pi}].axes", "error": f"bear-propose scoop item '{ev_p['id']}' requires 4-axis axes dict or scoop_layer", "fix": "Provide axes {problem, method, conclusion, setting}"})
+                    if ev_p["has_explicit_angle_index"] and not (0 <= ev_p["angle_index"] < n_ang):
+                        errors.append({"field": f"evidence[{pi}].angle_index", "error": f"bear-propose scoop item '{ev_p['id']}' angle_index {ev_p['angle_index']} out of bounds (0..{n_ang - 1})", "fix": "Set angle_index within scoop.angles"})
+                elif ph_l in ("support", "counter"):
+                    p_counts[ph_l] += 1
+                else:
+                    errors.append({"field": f"evidence[{pi}].phase", "error": f"bear-propose evidence '{ev_p['id']}' has invalid phase '{ev_p['phase']}'", "fix": "Use 'scoop', 'support', or 'counter'"})
+            if hydrated_evidence:
+                for p_name in ("scoop", "support", "counter"):
+                    if p_counts[p_name] == 0 and not phase_reasons.get(p_name):
+                        errors.append({"field": f"empty_phase_reason.{p_name}", "error": f"bear-propose phase '{p_name}' has 0 items without empty_phase_reason.{p_name}", "fix": f"Add phase='{p_name}' evidence or document empty_phase_reason.{p_name}"})
+                    elif p_counts[p_name] > 0 and phase_reasons.get(p_name):
+                        errors.append({"field": f"empty_phase_reason.{p_name}", "error": f"empty_phase_reason.{p_name} contradicts {p_counts[p_name]} existing items", "fix": "Remove contradictory exemption"})
+
+    # Citation integrity checks across themes, directions, and narrative text (all non-minimal/non-draft runs)
+    if not (is_minimal or is_draft):
+        for ti, th in enumerate(hydrated_syn.get("themes") or [], start=1):
+            for cid in (th.get("eids") or []):
+                if cid not in seen_eids:
+                    errors.append({"field": f"synthesis.themes[{ti}].eids", "error": f"Unknown evidence ID '{cid}'", "fix": "Use existing evidence[].id"})
+            _check_citation_refs(th.get("analysis") or "", seen_eids, f"synthesis.themes[{ti}].analysis", errors)
+            for ki, tk in enumerate(th.get("takeaways") or [], start=1):
+                _check_citation_refs(tk, seen_eids, f"synthesis.themes[{ti}].takeaways[{ki}]", errors)
+        for pi, p in enumerate(hydrated_syn.get("overview") or [], start=1):
+            _check_citation_refs(p, seen_eids, f"synthesis.overview[{pi}]", errors)
+        for di, d_it in enumerate(hydrated_dirs, start=1):
+            for cid in (d_it.get("eids") or []):
+                if cid not in seen_eids:
+                    errors.append({"field": f"research_directions[{di}].eids", "error": f"Unknown evidence ID '{cid}'", "fix": "Use existing evidence[].id"})
+            _check_citation_refs(d_it.get("rationale") or "", seen_eids, f"research_directions[{di}].rationale", errors)
+            _check_citation_refs(d_it.get("approach") or "", seen_eids, f"research_directions[{di}].approach", errors)
+            _check_citation_refs(d_it.get("pitfall") or "", seen_eids, f"research_directions[{di}].pitfall", errors)
+        for ai, a_it in enumerate(hydrated_actions, start=1):
+            _check_citation_refs(a_it.get("detail") or "", seen_eids, f"actions[{ai}].detail", errors)
+            _check_citation_refs(a_it.get("basis") or "", seen_eids, f"actions[{ai}].basis", errors)
+            for si, st in enumerate(a_it.get("steps") or [], start=1):
+                _check_citation_refs(st, seen_eids, f"actions[{ai}].steps[{si}]", errors)
+        verdict_obj = spec.get("verdict") or {}
+        _check_citation_refs(verdict_obj.get("title") or "", seen_eids, "verdict.title", errors)
+        _check_citation_refs(verdict_obj.get("note") or "", seen_eids, "verdict.note", errors)
+        if isinstance(verdict_obj.get("tri"), list):
+            for vi, tc in enumerate(verdict_obj["tri"], start=1):
+                if isinstance(tc, dict):
+                    _check_citation_refs(tc.get("title") or "", seen_eids, f"verdict.tri[{vi}].title", errors)
+                    _check_citation_refs(tc.get("note") or "", seen_eids, f"verdict.tri[{vi}].note", errors)
+        for ei, ev_h in enumerate(hydrated_evidence, start=1):
+            _check_citation_refs(ev_h.get("relation") or "", seen_eids, f"evidence[{ei}].relation", errors)
+            _check_citation_refs(ev_h.get("implication") or "", seen_eids, f"evidence[{ei}].implication", errors)
+            _check_citation_refs(ev_h.get("response") or "", seen_eids, f"evidence[{ei}].response", errors)
+        ca_obj = spec.get("cross_analysis") or {}
+        if isinstance(ca_obj, dict):
+            for ci, sx in enumerate(ca_obj.get("support_only") or [], start=1):
+                _check_citation_refs(str(sx), seen_eids, f"cross_analysis.support_only[{ci}]", errors)
+            for ci, cx in enumerate(ca_obj.get("counter_only") or [], start=1):
+                _check_citation_refs(str(cx), seen_eids, f"cross_analysis.counter_only[{ci}]", errors)
+
+    # Merge query ledger from spec + raw metadata (always union raw_queries!)
     hydrated_queries: list[dict[str, Any]] = []
     spec_queries = spec.get("queries") or []
-    if spec_queries:
-        for i, q in enumerate(spec_queries, start=1):
-            qid = _clean(q.get("id")) or f"q{i}"
-            rm = raw_queries.get(qid, {})
-            adopted = sum(1 for e in hydrated_evidence if e["query_id"] == qid)
-            hydrated_queries.append({
-                "id": qid,
-                "label": _clean(q.get("label")) or qid,
-                "query": _clean(q.get("query")) or rm.get("query") or "",
-                "query_original": _clean(q.get("query_original")),
-                "backend": _clean(q.get("backend")) or rm.get("backend_used") or "open",
-                "mode": _clean(q.get("mode")) or rm.get("mode") or "",
-                "status": _clean(q.get("status")) or rm.get("status") or "ok",
-                "result_count": int(q.get("result_count") if q.get("result_count") is not None else rm.get("count", 0)),
-                "useful_count": int(q.get("useful_count") if q.get("useful_count") is not None else adopted),
-                "note": _clean(q.get("note")),
-                "phase": _clean(q.get("phase")),
-                "retrieved_at": rm.get("retrieved_at") or "",
-                "paid_usage": rm.get("paid_usage") or None,
-            })
-    else:
-        for qid, rm in raw_queries.items():
-            adopted = sum(1 for e in hydrated_evidence if e["query_id"] == qid)
-            hydrated_queries.append({
-                "id": qid,
-                "label": qid,
-                "query": rm.get("query", ""),
-                "query_original": "",
-                "backend": rm.get("backend_used", "open"),
-                "mode": rm.get("mode", ""),
-                "status": rm.get("status", "ok"),
-                "result_count": rm.get("count", 0),
-                "useful_count": adopted,
-                "note": "",
-                "phase": "",
-                "retrieved_at": rm.get("retrieved_at", ""),
-                "paid_usage": rm.get("paid_usage") or None,
-            })
+    raw_by_qid: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for ak, rm in raw_queries.items():
+        rqid = _clean(rm.get("query_id")) or ak
+        raw_by_qid.setdefault(rqid, []).append((ak, rm))
+    consumed_raw_keys: set[str] = set()
+
+    def _safe_opt_int(val: Any, fpath: str) -> int | None:
+        if val is None:
+            return None
+        if isinstance(val, bool):
+            errors.append({"field": fpath, "error": f"Expected integer, got bool '{val}'", "fix": "Use integer or null"})
+            return None
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            errors.append({"field": fpath, "error": f"Expected integer, got '{val}'", "fix": "Use integer or null"})
+            return None
+
+    for i, q in enumerate(spec_queries, start=1):
+        if not isinstance(q, dict):
+            continue
+        qid = _clean(q.get("id")) or f"q{i}"
+        rm = raw_queries.get(qid)
+        matched_ak = qid if rm is not None else ""
+        if rm is None and qid in raw_by_qid and raw_by_qid[qid]:
+            matched_ak, rm = raw_by_qid[qid][0]
+        if matched_ak:
+            consumed_raw_keys.add(matched_ak)
+        rm = rm or {}
+        adopted = sum(1 for e in hydrated_evidence if e["query_id"] in (qid, rm.get("query_id"), matched_ak))
+        spec_rc = q.get("result_count")
+        rc_val = _safe_opt_int(spec_rc, f"queries[{i}].result_count") if spec_rc is not None else rm.get("count")
+        uc_raw = q.get("useful_count")
+        uc_val = _safe_opt_int(uc_raw, f"queries[{i}].useful_count") if uc_raw is not None else adopted
+        hydrated_queries.append({
+            "id": qid,
+            "attempt_id": rm.get("attempt_id") or qid,
+            "query_id": rm.get("query_id") or qid,
+            "label": _clean(q.get("label")) or qid,
+            "query": _clean(q.get("query")) or rm.get("query") or "",
+            "query_original": _clean(q.get("query_original")),
+            "backend": _clean(q.get("backend")) or rm.get("backend_used") or "open",
+            "mode": _clean(q.get("mode")) or rm.get("mode") or "",
+            "status": _clean(q.get("status")) or rm.get("status") or "ok",
+            "result_count": rc_val,
+            "useful_count": uc_val if uc_val is not None else adopted,
+            "note": _clean(q.get("note")),
+            "phase": _clean(q.get("phase")) or rm.get("phase") or "",
+            "retrieved_at": rm.get("retrieved_at") or "",
+            "paid_usage": rm.get("paid_usage") or None,
+        })
+
+    for ak, rm in raw_queries.items():
+        if ak in consumed_raw_keys:
+            continue
+        rqid = rm.get("query_id") or ak
+        adopted = sum(1 for e in hydrated_evidence if e["query_id"] in (ak, rqid))
+        hydrated_queries.append({
+            "id": ak,
+            "attempt_id": rm.get("attempt_id") or ak,
+            "query_id": rqid,
+            "label": _clean(rm.get("phase")) or rqid,
+            "query": rm.get("query", ""),
+            "query_original": "",
+            "backend": rm.get("backend_used", "open"),
+            "mode": rm.get("mode", ""),
+            "status": rm.get("status", "ok"),
+            "result_count": rm.get("count"),
+            "useful_count": adopted,
+            "note": "",
+            "phase": rm.get("phase", ""),
+            "retrieved_at": rm.get("retrieved_at", ""),
+            "paid_usage": rm.get("paid_usage") or None,
+        })
 
     backends = sorted({q["backend"] for q in hydrated_queries if q.get("backend")})
     paid_searches = sum(int((q.get("paid_usage") or {}).get("searches_used") or 0) for q in hydrated_queries)
@@ -925,7 +1464,8 @@ def validate_and_hydrate(
     bib_rows: list[dict[str, Any]] = []
     paid_calls: list[dict[str, Any]] = []
     for qm in hydrated_queries:
-        ex = raw_queries.get(qm["id"], {}).get("extra_meta") or {}
+        raw_lookup_key = qm.get("attempt_id") or qm["id"]
+        ex = (raw_queries.get(raw_lookup_key) or raw_queries.get(qm["id"]) or {}).get("extra_meta") or {}
         for d_it in (ex.get("deltas") or []):
             if isinstance(d_it, dict):
                 wl_deltas.append(d_it)
@@ -944,6 +1484,7 @@ def validate_and_hydrate(
     hydrated = dict(spec)
     hydrated["skill"] = skill
     hydrated["topic"] = topic
+    hydrated["mode"] = mode
     hydrated["evidence"] = hydrated_evidence
     hydrated["queries"] = hydrated_queries
     hydrated["synthesis"] = hydrated_syn
@@ -955,8 +1496,8 @@ def validate_and_hydrate(
     hydrated["generated_at"] = _clean(spec.get("generated_at")) or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     hydrated["date"] = _clean(spec.get("date")) or dt.date.today().isoformat()
 
-    if not allow_minimal and hydrated_evidence:
-        style_errs, style_warns = _lint_prose_style(hydrated, hydrated_evidence, hydrated_syn, hydrated_actions, hydrated_dirs)
+    if not (is_minimal or is_draft) and hydrated_evidence:
+        style_errs, style_warns = _lint_prose_style(hydrated, hydrated_evidence, hydrated_syn, hydrated_actions, hydrated_dirs, mode=mode)
         errors.extend(style_errs)
         warnings.extend(style_warns)
 
@@ -1018,7 +1559,7 @@ def _strip_non_prose(text: str) -> str:
     s = _clean(text)
     s = re.sub(r"`[^`]+`", " ", s)
     s = re.sub(r"https?://[^\s)\]>\"']+", " ", s)
-    s = re.sub(r"\[E\d+\]", " ", s)
+    s = _EID_CITE_RE.sub(" ", s)
     # Strip quoted long English paper/section titles (>20 ASCII chars) from prose scanning
     s = re.sub(r'"[A-Za-z0-9\s:;,.?!\'()\-/]{20,}"', " ", s)
     return s
@@ -1079,6 +1620,9 @@ def _collect_prose_fields(
             out.append((f"actions[{i}].action", a["action"], 2))
         if a.get("detail"):
             out.append((f"actions[{i}].detail", a["detail"], 12))
+        for j, st in enumerate(a.get("steps") or [], start=1):
+            if _clean(st):
+                out.append((f"actions[{i}].steps[{j}]", _clean(st), 4))
 
     for i, d_item in enumerate(hydrated_dirs, start=1):
         if d_item.get("title"):
@@ -1087,6 +1631,43 @@ def _collect_prose_fields(
             out.append((f"research_directions[{i}].rationale", d_item["rationale"], 10))
         if d_item.get("approach"):
             out.append((f"research_directions[{i}].approach", d_item["approach"], 8))
+
+    map_obj = spec.get("map")
+    if isinstance(map_obj, dict):
+        for i, nb in enumerate(map_obj.get("neighbors") or [], start=1):
+            if isinstance(nb, dict):
+                if _clean(nb.get("what")):
+                    out.append((f"map.neighbors[{i}].what", _clean(nb["what"]), 6))
+                if _clean(nb.get("link")):
+                    out.append((f"map.neighbors[{i}].link", _clean(nb["link"]), 4))
+
+    tr_obj = spec.get("trace")
+    if isinstance(tr_obj, dict):
+        for i, nd in enumerate(tr_obj.get("nodes") or [], start=1):
+            if isinstance(nd, dict):
+                if _clean(nd.get("turning")):
+                    out.append((f"trace.nodes[{i}].turning", _clean(nd["turning"]), 2))
+                if _clean(nd.get("changed")):
+                    out.append((f"trace.nodes[{i}].changed", _clean(nd["changed"]), 6))
+                if _clean(nd.get("note")):
+                    out.append((f"trace.nodes[{i}].note", _clean(nd["note"]), 4))
+
+    for i, hb in enumerate(spec.get("hubs") or [], start=1):
+        if isinstance(hb, dict):
+            if _clean(hb.get("what")):
+                out.append((f"hubs[{i}].what", _clean(hb["what"]), 6))
+            h_why = _clean(hb.get("why_hub") or hb.get("role"))
+            if h_why:
+                out.append((f"hubs[{i}].why_hub", h_why, 6))
+
+    ca_obj = spec.get("cross_analysis")
+    if isinstance(ca_obj, dict):
+        for i, sx in enumerate(ca_obj.get("support_only") or [], start=1):
+            if _clean(sx):
+                out.append((f"cross_analysis.support_only[{i}]", _clean(sx), 4))
+        for i, cx in enumerate(ca_obj.get("counter_only") or [], start=1):
+            if _clean(cx):
+                out.append((f"cross_analysis.counter_only[{i}]", _clean(cx), 4))
     return out
 
 
@@ -1096,6 +1677,7 @@ def _lint_prose_style(
     hydrated_syn: dict[str, Any],
     hydrated_actions: list[dict[str, Any]],
     hydrated_dirs: list[dict[str, Any]],
+    mode: str = "final",
 ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     """Enforce Chinese default + plain-Chinese STE prose rules unless lang=='en' is explicitly requested."""
     errors: list[dict[str, str]] = []
@@ -1135,7 +1717,14 @@ def _lint_prose_style(
                 warnings.append({"field": fpath, "warning": f"单句较长（{c_len} 汉字），建议核查是否可拆短以提高可读性"})
 
         if "——" in clean_p:
-            warnings.append({"field": fpath, "warning": "正文含中文破折号「——」，建议改用冒号、括号或两个短句"})
+            if mode == "final":
+                errors.append({
+                    "field": fpath,
+                    "error": "正文含中文破折号「——」（终稿禁用）",
+                    "fix": "改用冒号、括号或两个清晰短句",
+                })
+            else:
+                warnings.append({"field": fpath, "warning": "正文含中文破折号「——」，建议改用冒号、括号或两个短句"})
 
         for soft_w, soft_h in _PROSE_SOFT_WARNINGS.items():
             if soft_w in clean_p:
@@ -2662,10 +3251,12 @@ def _render_transparency_ledger(spec: dict[str, Any]) -> str:
     rows = []
     for q in queries:
         mode = f' <span class="muted sm">({q["mode"]})</span>' if q.get("mode") else ""
+        rc = q.get("result_count")
+        rc_html = "—（未执行/超时）" if rc is None else str(rc)
         rows.append(
             f'<tr><td><code>{_esc(q["id"])}</code></td><td>{_esc(q["label"])}</td>'
             f'<td><code>{_esc(q["query"])}</code></td><td>{_esc(q["backend"])}{mode}</td>'
-            f'<td class="num">{q["result_count"]}</td><td class="num">{q["useful_count"]}</td>'
+            f'<td class="num">{rc_html}</td><td class="num">{q["useful_count"]}</td>'
             f'<td>{_esc(q["status"])}</td></tr>'
         )
     return (
@@ -2675,6 +3266,40 @@ def _render_transparency_ledger(spec: dict[str, Any]) -> str:
         f'<tbody>{"".join(rows)}</tbody></table></div>'
         '</details></section>'
     )
+
+
+def _render_scope_notices_html(spec: dict[str, Any]) -> str:
+    blocks: list[str] = []
+    if spec.get("mode") == "partial":
+        blocks.append(
+            '<div class="notice-banner conj" role="status">'
+            '<strong>部分结果模式（--partial）：</strong>'
+            '受时间预算或上游检索阶段中断影响，本报告仅包含已落盘的阶段文献与结论；未完成的查询与空阶段均已按真实状态标注。'
+            '</div>'
+        )
+    zr = _clean(spec.get("zero_evidence_reason"))
+    if zr:
+        blocks.append(
+            '<div class="notice-banner" role="note">'
+            f'<strong>零命中说明：</strong>{_esc(zr)}'
+            '</div>'
+        )
+    pr = spec.get("empty_phase_reason") if isinstance(spec.get("empty_phase_reason"), dict) else {}
+    sr = spec.get("empty_stance_reason") if isinstance(spec.get("empty_stance_reason"), dict) else {}
+    items = []
+    for k, v in pr.items():
+        if _clean(v):
+            items.append(f'<li><code>phase={_esc(k)}</code>：{_esc(v)}</li>')
+    for k, v in sr.items():
+        if _clean(v):
+            items.append(f'<li><code>stance={_esc(k)}</code>：{_esc(v)}</li>')
+    if items:
+        blocks.append(
+            '<div class="notice-banner" role="note">'
+            f'<strong>阶段/立场空缺说明：</strong><ul>{"".join(items)}</ul>'
+            '</div>'
+        )
+    return "".join(blocks)
 
 
 def _render_signature_and_body(
@@ -2840,7 +3465,7 @@ def _render_signature_and_body(
             f'<a href="#stage-3" class="stage con"><span class="st-n">Stage 3</span><strong>反证与脆弱性压测</strong><small>{len(con_evs)} 篇潜在挑战</small></a>'
             '</div>'
         )
-        radar = render_svg_radar(scoop, s1_evs or evidence, quiet_angles=quiet_indices, layout_errors=layout_errors)
+        radar = render_svg_radar(scoop, s1_evs, quiet_angles=quiet_indices, layout_errors=layout_errors)
         crowd = _esc(scoop.get("crowded_zone") or "未见明显拥挤区")
         quiet = _esc(scoop.get("quiet_zone") or "未见明确安静区")
         s1_sec = (
@@ -3124,6 +3749,9 @@ code,.mono{{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-siz
 .tbl th{{background:var(--surface);font-weight:600;color:var(--ink-2);}}.tbl td.num,.tbl th.num{{text-align:right;font-variant-numeric:tabular-nums;}}
 .ledger-fold summary{{cursor:pointer;}}.paid-ledger{{margin-top:12px;text-align:right;}}
 .folio[hidden]{{display:none;}}
+.notice-banner{{margin:14px 0 18px;padding:12px 15px;border:1px solid var(--rule-2);border-left:3px solid var(--obs);border-radius:8px;background:var(--surface);font-size:13.5px;color:var(--ink);}}
+.notice-banner.conj{{border-left-color:var(--conj);background:color-mix(in srgb,var(--conj-t) 35%,var(--surface));}}
+.notice-banner ul{{margin:6px 0 0;padding-left:18px;}}
 @media(max-width:760px){{
   .topbar{{padding:8px 14px;}}.sheet{{margin:0;border:0;border-top:3px solid var(--skill);border-radius:0;padding:20px 16px 40px;}}
   .h1{{font-size:22px;}}.verdict.has-metrics,.radar-grid,.tri-grid,.cx-legend,.triad,.bil,.cross,.stages,.theme-grid,.act-grid,.dir-grid,.db-cols{{grid-template-columns:1fr;}}
@@ -3378,6 +4006,7 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: l
 </nav>
 <main class="sheet" data-skill="{_esc(skill)}">
   {_render_masthead(spec)}
+  {_render_scope_notices_html(spec)}
   {_render_verdict(spec, valid_eids)}
   {body_html}
   {actions_html}
@@ -3400,18 +4029,21 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     evidence = spec["evidence"]
     queries = spec["queries"]
     verdict = spec.get("verdict") or {}
-    empty_cnt = sum(1 for q in queries if q["result_count"] == 0)
+    empty_cnt = sum(1 for q in queries if q.get("result_count") is not None and q["result_count"] == 0)
+    unrun_cnt = sum(1 for q in queries if q.get("result_count") is None)
     backends_str = ", ".join(spec["search_backends"])
 
     fm_lines = [
         "---",
         f'skill: {spec["skill"]}',
         f'topic: {json.dumps(spec["topic"], ensure_ascii=False)}',
+        f'mode: {spec.get("mode", "final")}',
         f'date: {spec["date"]}',
         f'generated_at: {spec["generated_at"]}',
         f'query_count: {len(queries)}',
         f'result_count: {len(evidence)}',
         f'empty_result_count: {empty_cnt}',
+        f'unexecuted_query_count: {unrun_cnt}',
         "output_files:",
         '  markdown: "report.md"',
         '  html: "report.html"',
@@ -3423,11 +4055,12 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     fm_lines.append('source_policy: "All papers, authors, and claims come strictly from verified raw search records."')
     fm_lines.append("queries:")
     for q in queries:
+        rc_fm = "null" if q.get("result_count") is None else str(q["result_count"])
         fm_lines.append(f'  - id: {q["id"]}')
         fm_lines.append(f'    label: {json.dumps(q["label"], ensure_ascii=False)}')
         fm_lines.append(f'    query: {json.dumps(q["query"], ensure_ascii=False)}')
         fm_lines.append(f'    backend: {json.dumps(q["backend"], ensure_ascii=False)}')
-        fm_lines.append(f'    result_count: {q["result_count"]}')
+        fm_lines.append(f'    result_count: {rc_fm}')
         fm_lines.append(f'    useful_count: {q["useful_count"]}')
     fm_lines.append("---\n")
 
@@ -3442,14 +4075,31 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         f'# {spec["topic"]}\n',
         f'> 一句话结论：{verdict_title}',
         f'> 可信边界：所有结果来自本次真实文献检索（{backends_str}）；未检索到的内容没有补写。\n',
+    ]
+    if spec.get("mode") == "partial":
+        md.append('> **部分结果模式（`--partial`）**：受时间预算或上游检索阶段中断影响，本报告仅汇总已落盘的阶段结果，未完成检索的空阶段均如实标注。\n')
+    zr_md = _clean(spec.get("zero_evidence_reason"))
+    if zr_md:
+        md.append(f'> **零命中说明**：{zr_md}\n')
+    pr_md = spec.get("empty_phase_reason") if isinstance(spec.get("empty_phase_reason"), dict) else {}
+    for pk, pv in pr_md.items():
+        if _clean(pv):
+            md.append(f'> **空阶段说明（phase={pk}）**：{_clean(pv)}\n')
+    sr_md = spec.get("empty_stance_reason") if isinstance(spec.get("empty_stance_reason"), dict) else {}
+    for sk, sv in sr_md.items():
+        if _clean(sv):
+            md.append(f'> **空立场说明（stance={sk}）**：{_clean(sv)}\n')
+
+    md.extend([
         "## 1. 核心结论与关键指标\n",
         "| 指标 | 值 |",
         "|---|---|",
         f"| 有效文献 | {len(evidence)} |",
         f"| 检索方向 | {len(queries)} |",
         f"| 空结果查询 | {empty_cnt} |",
+        *( [f"| 未执行/超时查询 | {unrun_cnt} |"] if unrun_cnt else [] ),
         f"| 检索通道 | {backends_str} |\n",
-    ]
+    ])
     if isinstance(verdict.get("tri"), list) and len(verdict["tri"]) == 3:
         for card in verdict["tri"]:
             md.append(f'- **{card.get("eyebrow")}**：{card.get("title")}（{card.get("note")}）')
@@ -3633,7 +4283,8 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     md.append("| Query ID | 方向 | 实际检索式 | 通道 | 返回 | 采用 | 状态 |")
     md.append("|---|---|---|---|---:|---:|---|")
     for q in queries:
-        md.append(f'| {q["id"]} | {q["label"]} | `{q["query"]}` | {q["backend"]} ({q["mode"]}) | {q["result_count"]} | {q["useful_count"]} | {q["status"]} |')
+        rc_md = "—" if q.get("result_count") is None else str(q["result_count"])
+        md.append(f'| {q["id"]} | {q["label"]} | `{q["query"]}` | {q["backend"]} ({q["mode"]}) | {rc_md} | {q["useful_count"]} | {q["status"]} |')
     md.append("")
 
     md.append("## 8. 可复用结构化索引\n")
@@ -3658,8 +4309,9 @@ def render_tui_summary(spec: dict[str, Any], out_dir: Path) -> str:
     v_title = verdict.get("title") or ""
     if not v_title and isinstance(verdict.get("tri"), list) and len(verdict["tri"]) >= 2:
         v_title = verdict["tri"][1].get("title") or ""
+    mode_tag = f' [{spec["mode"]}]' if spec.get("mode") in ("partial", "draft") else ""
     lines = [
-        f'━━━ {spec["skill"]} · {spec["topic"]} ━━━',
+        f'━━━ {spec["skill"]}{mode_tag} · {spec["topic"]} ━━━',
         f'核心判断：{v_title}',
         f'有效文献：{len(spec["evidence"])} 篇 · 检索方向：{len(spec["queries"])} 个 · 通道：{" / ".join(spec["search_backends"])}',
         "─────────────────────────────────────",
@@ -3667,7 +4319,7 @@ def render_tui_summary(spec: dict[str, Any], out_dir: Path) -> str:
     bars = {3: "████████░░", 2: "█████░░░░░", 1: "███░░░░░░░", 0: "░░░░░░░░░░"}
     for e in spec["evidence"][:5]:
         bar = bars.get(e["level"], "░░░░░░░░░░")
-        lines.append(f'▸ [{e["id"]}] {e["authors_year"]} — "{e["title"][:68]}"')
+        lines.append(f'▸ [{e["id"]}] {e["authors_year"]} · "{e["title"][:68]}"')
         lines.append(f'  等级 {bar} {e["level_label"]} · → {e["relation"]}')
     if len(spec["evidence"]) > 5:
         lines.append(f'… 其余 {len(spec["evidence"]) - 5} 篇详见 {out_dir}/report.html')
@@ -3678,34 +4330,310 @@ def render_tui_summary(spec: dict[str, Any], out_dir: Path) -> str:
     return "\n".join(lines)
 
 
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _init_spec_skeleton(skill: str, topic: str) -> dict[str, Any]:
+    """Generate a valid structural spec skeleton tailored to the target skill."""
+    if skill not in SKILL_THEMES:
+        raise ValueError(f"Unknown skill '{skill}'")
+    spec: dict[str, Any] = {
+        "skill": skill,
+        "topic": topic,
+        "lang": "zh",
+        "verdict": (
+            {
+                "tri": [
+                    {"eyebrow": "阶段一", "title": "待填写", "note": "待补充证据说明"},
+                    {"eyebrow": "阶段二", "title": "待填写", "note": "待补充证据说明"},
+                    {"eyebrow": "阶段三", "title": "待填写", "note": "待补充证据说明"},
+                ]
+            }
+            if skill in ("bear-review", "bear-propose")
+            else {"eyebrow": "核心判据", "signal": 2, "title": "待填写核心结论", "note": "待补充总体判断依据"}
+        ),
+        "queries": [],
+        "evidence": [],
+        "synthesis": {"title": "研究进展综合评述与专题脉络", "overview": [], "themes": []},
+        "actions": [],
+        "research_directions": [],
+    }
+    if skill == "bear-support":
+        spec["unsupported_claims"] = []
+    elif skill == "bear-scoop":
+        spec["scoop"] = {
+            "angles": ["维度一", "维度二", "维度三", "维度四"],
+            "crowded_zone": "",
+            "quiet_zone": "",
+            "quiet_angle_indices": [],
+        }
+    elif skill == "bear-propose":
+        spec["scoop"] = {
+            "angles": ["维度一", "维度二", "维度三", "维度四"],
+            "crowded_zone": "",
+            "quiet_zone": "",
+            "quiet_angle_indices": [],
+        }
+        spec["unsupported_claims"] = []
+    elif skill == "bear-map":
+        spec["map"] = {"center": {"label": topic}, "neighbors": []}
+    elif skill == "bear-trace":
+        spec["trace"] = {"core_question": topic, "open_edge": "", "gap_summary": "", "nodes": []}
+    elif skill == "bear-review":
+        spec["cross_analysis"] = {"support_only": [], "counter_only": []}
+    elif skill == "bear-onboard":
+        spec["hubs"] = []
+        spec["map"] = {"center": {"label": topic}, "neighbors": []}
+        spec["trace"] = {"core_question": topic, "open_edge": "", "gap_summary": "", "nodes": []}
+    return spec
+
+
+def _merge_spec_dicts(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
+    """Deep-merge patch into base spec, updating evidence/queries by id and recursively merging dicts."""
+    out = dict(base)
+    for k, v in patch.items():
+        if k in ("evidence", "queries") and isinstance(v, list) and isinstance(out.get(k), list):
+            merged_list = list(out[k])
+            id_to_idx: dict[str, int] = {}
+            for idx, item in enumerate(merged_list):
+                if isinstance(item, dict) and _clean(item.get("id")):
+                    id_to_idx[_clean(item["id"])] = idx
+            for new_item in v:
+                if isinstance(new_item, dict) and _clean(new_item.get("id")) in id_to_idx:
+                    idx = id_to_idx[_clean(new_item["id"])]
+                    merged_list[idx] = _merge_spec_dicts(merged_list[idx], new_item)
+                else:
+                    merged_list.append(new_item)
+            out[k] = merged_list
+        elif isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge_spec_dicts(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+_RELEASE_FILENAMES = ("references.bib", "report.md", "report.html")
+
+
+def _publish_release(
+    out_dir: Path,
+    bib_text: str,
+    md_text: str,
+    html_text: str,
+    hydrated: dict[str, Any],
+) -> dict[str, Any]:
+    """Two-phase atomic release under advisory file lock."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    release_id = f"{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}"
+    payloads = {
+        "references.bib": bib_text,
+        "report.md": md_text,
+        "report.html": html_text,
+    }
+    file_meta = {
+        fname: {"sha256": _sha256_text(content), "bytes": len(content.encode("utf-8"))}
+        for fname, content in payloads.items()
+    }
+    manifest = {
+        "record_type": "bear_release_manifest",
+        "version": BEAR_VERSION,
+        "release_id": release_id,
+        "skill": hydrated["skill"],
+        "topic": hydrated["topic"],
+        "mode": hydrated.get("mode", "final"),
+        "created_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "files": file_meta,
+    }
+    current_ptr = {
+        "record_type": "bear_current_release",
+        "version": BEAR_VERSION,
+        "release_id": release_id,
+        "manifest_relpath": f".releases/{release_id}/manifest.json",
+        "files": file_meta,
+        "updated_at": manifest["created_at"],
+    }
+
+    with bs._file_lock(out_dir / ".publish.lock"):
+        rel_dir = out_dir / ".releases" / release_id
+        rel_dir.mkdir(parents=True, exist_ok=True)
+        for fname, content in payloads.items():
+            bs._atomic_write_text(rel_dir / fname, content)
+        bs._atomic_write_json(rel_dir / "manifest.json", manifest)
+        # Switch pointer atomically before refreshing top-level files
+        bs._atomic_write_json(out_dir / ".current_release.json", current_ptr)
+        for fname, content in payloads.items():
+            bs._atomic_write_text(out_dir / fname, content)
+    return current_ptr
+
+
+def _verify_output_release(out_dir: Path) -> tuple[bool, dict[str, Any]]:
+    cur_path = out_dir / ".current_release.json"
+    if not cur_path.exists():
+        return False, {"ok": False, "error": f"Missing {cur_path}", "out_dir": str(out_dir)}
+    try:
+        cur = json.loads(cur_path.read_text(encoding="utf-8"))
+        manifest_path = out_dir / str(cur.get("manifest_relpath") or "")
+        if not manifest_path.exists():
+            return False, {"ok": False, "error": f"Missing release manifest {manifest_path}"}
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        return False, {"ok": False, "error": f"Corrupt release metadata: {exc}"}
+
+    release_id = cur.get("release_id")
+    rel_dir = manifest_path.parent
+    files_meta = manifest.get("files") or {}
+    mismatches: list[dict[str, Any]] = []
+    for fname in _RELEASE_FILENAMES:
+        exp = (files_meta.get(fname) or {}).get("sha256")
+        snap_f = rel_dir / fname
+        top_f = out_dir / fname
+        if not exp or not snap_f.exists() or not top_f.exists():
+            mismatches.append({"file": fname, "reason": "missing_file_or_hash"})
+            continue
+        snap_sha = _sha256_file(snap_f)
+        top_sha = _sha256_file(top_f)
+        if snap_sha != exp or top_sha != exp:
+            mismatches.append({"file": fname, "expected": exp, "snapshot": snap_sha, "top_level": top_sha})
+    ok = len(mismatches) == 0 and release_id == manifest.get("release_id")
+    return ok, {
+        "ok": ok,
+        "release_id": release_id,
+        "version": manifest.get("version"),
+        "mismatches": mismatches,
+        "out_dir": str(out_dir),
+    }
+
+
+def _recover_output_release(out_dir: Path) -> tuple[bool, dict[str, Any]]:
+    cur_path = out_dir / ".current_release.json"
+    if not cur_path.exists():
+        return False, {"ok": False, "error": f"Missing {cur_path}"}
+    with bs._file_lock(out_dir / ".publish.lock"):
+        try:
+            cur = json.loads(cur_path.read_text(encoding="utf-8"))
+            manifest_path = out_dir / str(cur.get("manifest_relpath") or "")
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            return False, {"ok": False, "error": f"Cannot read release metadata: {exc}"}
+        rel_dir = manifest_path.parent
+        files_meta = manifest.get("files") or {}
+        for fname in _RELEASE_FILENAMES:
+            snap_f = rel_dir / fname
+            exp = (files_meta.get(fname) or {}).get("sha256")
+            if not snap_f.exists() or not exp or _sha256_file(snap_f) != exp:
+                return False, {"ok": False, "error": f"Snapshot corrupted or missing for '{fname}' in {rel_dir}"}
+        for fname in _RELEASE_FILENAMES:
+            bs._atomic_write_text(out_dir / fname, (rel_dir / fname).read_text(encoding="utf-8"))
+    return True, {"ok": True, "recovered_release_id": cur.get("release_id"), "out_dir": str(out_dir)}
+
+
 def main() -> int:
     _configure_stdio()
     parser = argparse.ArgumentParser(description="Deterministic HTML/Markdown/BibTeX renderer for bear-research-skills.")
     parser.add_argument("spec_pos", nargs="?", default="", help="Path to report_spec.json.")
+    parser.add_argument("--version", action="store_true", help="Print version JSON and exit.")
     parser.add_argument("--spec", default="", help="Path to report_spec.json (optional if passed positionally).")
+    parser.add_argument("--stdin", action="store_true", help="Read report_spec.json payload from stdin.")
     parser.add_argument("--raw-dir", default="", help="Directory containing raw *.json search outputs (defaults to spec parent dir).")
     parser.add_argument("--out-dir", default="", help="Target report output directory (defaults to parent of .raw, or spec parent dir).")
     parser.add_argument("--lint", action="store_true", help="Validate spec against raw files + check token contrast & SVG collisions without writing outputs.")
+    parser.add_argument("--draft", action="store_true", help="Draft mode: allow unfinished prose/gates while verifying raw references.")
+    parser.add_argument("--partial", action="store_true", help="Partial mode: keep 9-skill gates + cite integrity, allow warning for '——' and emit prominent partial-scope notice.")
     parser.add_argument("--allow-minimal", action="store_true", help="Skip richness gates for legacy minimal report specs.")
+    parser.add_argument("--init-spec", action="store_true", help="Initialize a clean skeleton report_spec.json for --skill and --topic.")
+    parser.add_argument("--skill", default="", help="Skill name for --init-spec.")
+    parser.add_argument("--topic", default="", help="Topic string for --init-spec.")
+    parser.add_argument("--out-spec", default="", help="Target path for --init-spec (defaults to report_spec.json).")
+    parser.add_argument("--force", action="store_true", help="Overwrite existing target file with --init-spec.")
+    parser.add_argument("--merge-spec", default="", help="Merge patch JSON file into --spec / positional spec_path.")
+    parser.add_argument("--merge-stdin", action="store_true", help="Merge patch JSON from stdin into --spec / positional spec_path.")
+    parser.add_argument("--verify-output", default="", help="Verify two-phase release manifest and top-level file sha256 parity in output directory.")
+    parser.add_argument("--recover-output", default="", help="Atomically recover top-level output files from .current_release.json snapshot.")
     args = parser.parse_args()
 
+    if args.version:
+        print(json.dumps({"ok": True, "version": BEAR_VERSION}))
+        return 0
+
+    if args.verify_output:
+        ok, payload = _verify_output_release(Path(args.verify_output).resolve())
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0 if ok else 5
+
+    if args.recover_output:
+        ok, payload = _recover_output_release(Path(args.recover_output).resolve())
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0 if ok else 5
+
+    if args.init_spec:
+        if not args.skill or not args.topic:
+            parser.error("--init-spec requires --skill and --topic")
+        target = Path(args.out_spec or args.spec or args.spec_pos or "report_spec.json").resolve()
+        if target.exists() and not args.force:
+            print(json.dumps({"ok": False, "error": f"Target {target} already exists (pass --force to overwrite)"}, ensure_ascii=False))
+            return 2
+        try:
+            skel = _init_spec_skeleton(args.skill, args.topic)
+        except ValueError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            return 2
+        bs._atomic_write_json(target, skel)
+        print(json.dumps({"ok": True, "spec_path": str(target), "skill": args.skill}, ensure_ascii=False))
+        return 0
+
+    if args.draft and args.partial:
+        parser.error("--draft and --partial are mutually exclusive")
+
     spec_raw = args.spec or args.spec_pos
-    if not spec_raw:
-        parser.error("Path to report_spec.json is required (positional or --spec)")
+    if args.merge_spec or args.merge_stdin:
+        if not spec_raw:
+            parser.error("--merge-spec / --merge-stdin requires target spec path (--spec or positional)")
+        spec_path = Path(spec_raw).resolve()
+        try:
+            base_obj = json.loads(spec_path.read_text(encoding="utf-8-sig")) if spec_path.exists() else {}
+            patch_text = sys.stdin.read() if args.merge_stdin else Path(args.merge_spec).resolve().read_text(encoding="utf-8-sig")
+            patch_obj = json.loads(patch_text)
+            if not isinstance(base_obj, dict) or not isinstance(patch_obj, dict):
+                raise ValueError("Both base spec and patch must be JSON objects")
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"ok": False, "errors": [{"field": "merge_spec", "error": str(exc)}]}, ensure_ascii=False, indent=2))
+            return 4
+        merged_obj = _merge_spec_dicts(base_obj, patch_obj)
+        bs._atomic_write_json(spec_path, merged_obj)
+        print(json.dumps({"ok": True, "merged_into": str(spec_path)}, ensure_ascii=False))
+        return 0
 
-    spec_path = Path(spec_raw).resolve()
-    raw_dir = Path(args.raw_dir).resolve() if args.raw_dir else spec_path.parent
-    out_dir = Path(args.out_dir).resolve() if args.out_dir else (spec_path.parent.parent if spec_path.parent.name == ".raw" else spec_path.parent)
-    try:
-        spec = json.loads(spec_path.read_text(encoding="utf-8-sig"))
-    except Exception as exc:  # noqa: BLE001
-        print(json.dumps({"ok": False, "errors": [{"field": "spec", "error": str(exc), "fix": "Ensure valid UTF-8 JSON"}]}, ensure_ascii=False, indent=2))
-        return 4
+    if args.stdin:
+        try:
+            spec = json.loads(sys.stdin.read())
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"ok": False, "errors": [{"field": "spec", "error": str(exc), "fix": "Ensure valid UTF-8 JSON on stdin"}]}, ensure_ascii=False, indent=2))
+            return 4
+        spec_dir = Path.cwd()
+        raw_dir = Path(args.raw_dir).resolve() if args.raw_dir else spec_dir
+        out_dir = Path(args.out_dir).resolve() if args.out_dir else (raw_dir.parent if raw_dir.name == ".raw" else spec_dir)
+    else:
+        if not spec_raw:
+            parser.error("Path to report_spec.json is required (positional, --spec, or --stdin)")
+        spec_path = Path(spec_raw).resolve()
+        raw_dir = Path(args.raw_dir).resolve() if args.raw_dir else spec_path.parent
+        out_dir = Path(args.out_dir).resolve() if args.out_dir else (spec_path.parent.parent if spec_path.parent.name == ".raw" else spec_path.parent)
+        try:
+            spec = json.loads(spec_path.read_text(encoding="utf-8-sig"))
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"ok": False, "errors": [{"field": "spec", "error": str(exc), "fix": "Ensure valid UTF-8 JSON"}]}, ensure_ascii=False, indent=2))
+            return 4
 
-    hydrated, errors = validate_and_hydrate(spec, raw_dir, allow_minimal=args.allow_minimal)
+    mode = "minimal" if args.allow_minimal else ("draft" if args.draft else ("partial" if args.partial else "final"))
+    hydrated, errors = validate_and_hydrate(spec, raw_dir, allow_minimal=args.allow_minimal, mode=mode)
     errors.extend(_verify_token_contrasts())
 
-    bib_all = "\n\n".join(e["bib"] for e in hydrated["evidence"] if e.get("bib")) + ("\n" if hydrated["evidence"] else "")
+    bib_all = build_dedup_bibtex(hydrated["evidence"])
     layout_errors: list[tuple[str, str]] = []
     html_text = render_html_report(hydrated, bib_all, layout_errors=layout_errors) if not errors else ""
     for a_tag, b_tag in layout_errors:
@@ -3722,6 +4650,7 @@ def main() -> int:
     if args.lint:
         print(json.dumps({
             "ok": True,
+            "mode": mode,
             "skill": hydrated["skill"],
             "evidence_count": len(hydrated["evidence"]),
             "query_count": len(hydrated["queries"]),
@@ -3729,10 +4658,8 @@ def main() -> int:
         }, ensure_ascii=False, indent=2))
         return 0
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "references.bib").write_text(bib_all, encoding="utf-8")
-    (out_dir / "report.md").write_text(render_markdown_report(hydrated), encoding="utf-8")
-    (out_dir / "report.html").write_text(html_text, encoding="utf-8")
+    md_text = render_markdown_report(hydrated)
+    _publish_release(out_dir, bib_all, md_text, html_text, hydrated)
 
     print(render_tui_summary(hydrated, out_dir))
     return 0

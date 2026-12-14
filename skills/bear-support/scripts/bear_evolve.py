@@ -16,22 +16,28 @@ Supports:
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import difflib
 import gzip
+import hashlib
 import html
 import io
 import json
+import math
 import os
 import re
+import signal
 import ssl
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
@@ -101,9 +107,17 @@ _REVIEW_MARKERS = (
 
 
 class PaidBudgetTracker:
-    """Thread-safe / single-process paid API budget & key-pool failover state."""
+    """Thread-safe persistent paid API budget & key-pool failover ledger."""
 
-    def __init__(self, *, allow_paid: bool, max_searches: int, max_extracts: int) -> None:
+    def __init__(
+        self,
+        *,
+        allow_paid: bool,
+        max_searches: int,
+        max_extracts: int,
+        ledger_path: Path | None = None,
+        resume: bool = False,
+    ) -> None:
         self.allow_paid = allow_paid
         self.max_searches = max(0, max_searches)
         self.max_extracts = max(0, max_extracts)
@@ -114,44 +128,164 @@ class PaidBudgetTracker:
         self.firecrawl_keys, _ = bs.get_firecrawl_keys()
         self.disabled_keys: set[str] = set()
         self.calls: list[dict[str, Any]] = []
+        self._lock = threading.Lock()
+        self.ledger_path = ledger_path
+        self._logical_ops: dict[str, dict[str, Any]] = {}
+        self._reservations: list[dict[str, Any]] = []
+        if resume and ledger_path and ledger_path.is_file():
+            self._load_ledger()
+
+    def _load_ledger(self) -> None:
+        if not self.ledger_path or not self.ledger_path.is_file():
+            return
+        try:
+            doc = json.loads(self.ledger_path.read_text(encoding="utf-8-sig"))
+        except Exception:  # noqa: BLE001
+            return
+        if not isinstance(doc, dict):
+            return
+        self._logical_ops = doc.get("logical_ops") if isinstance(doc.get("logical_ops"), dict) else {}
+        self._reservations = doc.get("reservations") if isinstance(doc.get("reservations"), list) else []
+        for r in self._reservations:
+            if not isinstance(r, dict):
+                continue
+            if r.get("status") in ("in_flight", "completed", "uncertain_timeout", "failed"):
+                if r.get("kind") == "search":
+                    self.searches_used += 1
+                elif r.get("kind") == "extract":
+                    self.extracts_used += 1
+
+    def _persist_ledger_unlocked(self) -> None:
+        if not self.ledger_path:
+            return
+        doc = {
+            "record_type": "bear_paid_budget_ledger",
+            "version": BEAR_VERSION,
+            "searches_used": self.searches_used,
+            "extracts_used": self.extracts_used,
+            "logical_ops": self._logical_ops,
+            "reservations": self._reservations,
+        }
+        bs._atomic_write_json(self.ledger_path, doc)
+
+    @staticmethod
+    def make_logical_key(op_type: str, params_obj: Any, target_id: str) -> str:
+        canonical = json.dumps({"op": op_type, "params": params_obj, "target": target_id}, sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+
+    def lookup_logical_op(self, logical_key: str) -> tuple[str, Any]:
+        with self._lock:
+            entry = self._logical_ops.get(logical_key)
+            if not isinstance(entry, dict):
+                return "miss", None
+            st = entry.get("status")
+            if st == "completed":
+                return "cached", entry.get("result")
+            if st in ("in_flight", "uncertain_timeout"):
+                return "blocked_uncertain", None
+            return "miss", None
+
+    def reserve_attempt(self, kind: str, logical_key: str, provider: str, target_id: str) -> str | None:
+        """Persist an in-flight reservation BEFORE sending any real HTTP request."""
+        with self._lock:
+            if not self.allow_paid:
+                return None
+            if kind == "search":
+                if self.searches_used >= self.max_searches:
+                    return None
+                self.searches_used += 1
+            else:
+                if self.extracts_used >= self.max_extracts:
+                    return None
+                self.extracts_used += 1
+            req_id = f"req-{len(self._reservations) + 1}-{uuid.uuid4().hex[:6]}"
+            self._reservations.append({
+                "request_id": req_id,
+                "kind": kind,
+                "logical_key": logical_key,
+                "provider": provider,
+                "target_id": target_id,
+                "status": "in_flight",
+                "ts": time.time(),
+            })
+            self._logical_ops[logical_key] = {
+                "status": "in_flight",
+                "provider": provider,
+                "target_id": target_id,
+                "ts": time.time(),
+            }
+            self._persist_ledger_unlocked()
+            return req_id
+
+    def finalize_attempt(
+        self,
+        req_id: str,
+        logical_key: str,
+        status: str,
+        *,
+        result: Any = None,
+        mark_logical_op: bool = True,
+    ) -> None:
+        with self._lock:
+            for r in reversed(self._reservations):
+                if r.get("request_id") == req_id:
+                    r["status"] = status
+                    break
+            if mark_logical_op:
+                cur = self._logical_ops.get(logical_key) or {}
+                cur["status"] = status
+                if result is not None:
+                    cur["result"] = result
+                cur["updated_ts"] = time.time()
+                self._logical_ops[logical_key] = cur
+            self._persist_ledger_unlocked()
 
     def has_paid_search(self) -> bool:
-        if not self.allow_paid or self.searches_used >= self.max_searches:
-            return False
-        return any(k not in self.disabled_keys for k in (self.parallel_keys + self.exa_keys))
+        with self._lock:
+            if not self.allow_paid or self.searches_used >= self.max_searches:
+                return False
+            return any(k not in self.disabled_keys for k in (self.parallel_keys + self.exa_keys))
 
     def has_paid_extract(self) -> bool:
-        if not self.allow_paid or self.extracts_used >= self.max_extracts:
-            return False
-        return any(k not in self.disabled_keys for k in (self.parallel_keys + self.exa_keys + self.firecrawl_keys))
+        with self._lock:
+            if not self.allow_paid or self.extracts_used >= self.max_extracts:
+                return False
+            return any(k not in self.disabled_keys for k in (self.parallel_keys + self.exa_keys + self.firecrawl_keys))
 
     def record(self, tool: str, status: str, detail: str = "") -> None:
-        self.calls.append({"tool": tool, "status": status, "detail": detail[:120]})
+        with self._lock:
+            self.calls.append({"tool": tool, "status": status, "detail": detail[:120]})
 
     def summary(self) -> dict[str, Any]:
-        return {
-            "paid_enabled": self.allow_paid,
-            "searches_used": self.searches_used,
-            "max_searches": self.max_searches,
-            "extracts_used": self.extracts_used,
-            "max_extracts": self.max_extracts,
-            "exa_key_configured": bool(self.exa_keys),
-            "parallel_key_configured": bool(self.parallel_keys),
-            "firecrawl_key_configured": bool(self.firecrawl_keys),
-            "calls": self.calls,
-        }
+        with self._lock:
+            return {
+                "paid_enabled": self.allow_paid,
+                "searches_used": self.searches_used,
+                "max_searches": self.max_searches,
+                "extracts_used": self.extracts_used,
+                "max_extracts": self.max_extracts,
+                "exa_key_configured": bool(self.exa_keys),
+                "parallel_key_configured": bool(self.parallel_keys),
+                "firecrawl_key_configured": bool(self.firecrawl_keys),
+                "calls": list(self.calls),
+            }
 
 
 def _http_post_json(
     url: str,
     payload: dict[str, Any],
     headers: dict[str, str] | None = None,
-    timeout: int = 20,
+    timeout: float = 20,
     min_interval: float = 0.2,
+    deadline: float | None = None,
 ) -> tuple[int, dict[str, Any] | None, str]:
     parsed = urllib.parse.urlparse(url)
     host = parsed.netloc.lower()
-    bs._pace_host(host, min_interval)
+    try:
+        bs._pace_host(host, min_interval, deadline=deadline)
+        eff_t = bs._clamp_timeout(timeout, deadline)
+    except bs.BudgetExceededError as exc:
+        return 0, None, f"budget_exceeded: {exc}"
     req_headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
@@ -162,7 +296,7 @@ def _http_post_json(
     body = json.dumps(payload).encode("utf-8")
     try:
         req = urllib.request.Request(url, data=body, headers=req_headers, method="POST")
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=eff_t) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             try:
                 return resp.status, json.loads(raw), ""
@@ -177,17 +311,28 @@ def _http_post_json(
         return exc.code, None, bs._redact_secrets(err_body or f"HTTP {exc.code}")
     except urllib.error.URLError as exc:
         if isinstance(exc.reason, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(exc.reason):
-            return _curl_post_json(url, body, req_headers, timeout)
+            return _curl_post_json(url, body, req_headers, eff_t, deadline=deadline)
         return 0, None, bs._redact_secrets(str(exc.reason))
     except Exception as exc:  # noqa: BLE001
         return 0, None, bs._redact_secrets(str(exc))
 
 
-def _curl_post_json(url: str, body: bytes, headers: dict[str, str], timeout: int) -> tuple[int, dict[str, Any] | None, str]:
+def _curl_post_json(
+    url: str,
+    body: bytes,
+    headers: dict[str, str],
+    timeout: float,
+    deadline: float | None = None,
+) -> tuple[int, dict[str, Any] | None, str]:
     import shutil
     curl_bin = shutil.which("curl")
     if not curl_bin:
         return 0, None, "ssl_and_no_curl"
+
+    try:
+        eff_t = bs._clamp_timeout(timeout, deadline)
+    except bs.BudgetExceededError as exc:
+        return 0, None, f"budget_exceeded: {exc}"
 
     def _esc(val: str) -> str:
         return val.replace("\\", "\\\\").replace('"', '\\"')
@@ -196,20 +341,22 @@ def _curl_post_json(url: str, body: bytes, headers: dict[str, str], timeout: int
     for k, v in headers.items():
         cfg_lines.append(f'header = "{_esc(k)}: {_esc(v)}"')
     cfg_text = "\n".join(cfg_lines) + "\n"
-    cmd = [curl_bin, "-sS", "--max-time", str(timeout), "-X", "POST", "-w", "\n%{http_code}", "--config", "-", "--data-binary", "@-"]
-    # Pass config via fd? Simpler: write config to temp bytes and data via stdin? Cannot pass two stdins.
-    # Instead pass headers safely only if no secrets? No — never put API keys on argv. Use temp file with 0600!
     import tempfile
+    max_time_arg = str(max(1, int(math.ceil(eff_t))))
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=True) as tf:
         os.chmod(tf.name, 0o600)
         tf.write(cfg_text)
         tf.flush()
-        proc = subprocess.run(
-            [curl_bin, "-sS", "--max-time", str(timeout), "-X", "POST", "-w", "\n%{http_code}", "--config", tf.name, "--data-binary", "@-"],
-            input=body,
-            capture_output=True,
-            check=False,
-        )
+        try:
+            proc = subprocess.run(
+                [curl_bin, "-sS", "--max-time", max_time_arg, "-X", "POST", "-w", "\n%{http_code}", "--config", tf.name, "--data-binary", "@-"],
+                input=body,
+                capture_output=True,
+                timeout=eff_t + 0.5,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return 0, None, "timeout"
     out = proc.stdout.decode("utf-8", errors="replace")
     if "\n" in out:
         body_txt, code_txt = out.rsplit("\n", 1)
@@ -224,9 +371,16 @@ def _curl_post_json(url: str, body: bytes, headers: dict[str, str], timeout: int
     return code, None, bs._redact_secrets(body_txt[:300] or proc.stderr.decode("utf-8", errors="replace")[:200])
 
 
-def _get_json(url: str, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None,
-              timeout: int = 15, min_interval: float = 0.1, max_retries: int = 1) -> Any:
-    raw = bs._http_get(url, params=params, headers=headers, timeout=timeout, min_interval=min_interval, max_retries=max_retries)
+def _get_json(
+    url: str,
+    params: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: float = 15,
+    min_interval: float = 0.1,
+    max_retries: int = 1,
+    deadline: float | None = None,
+) -> Any:
+    raw = bs._http_get(url, params=params, headers=headers, timeout=timeout, min_interval=min_interval, max_retries=max_retries, deadline=deadline)
     return json.loads(raw.decode("utf-8", errors="replace"))
 
 
@@ -457,13 +611,33 @@ def _parse_arxiv_atom(raw_xml: bytes) -> list[dict[str, Any]]:
     return out
 
 
-def fetch_arxiv_batch(arxiv_ids: list[str]) -> dict[str, dict[str, Any]]:
+def _classify_exc_status(exc: Exception) -> str:
+    if isinstance(exc, bs.BudgetExceededError):
+        return "budget_exceeded"
+    if isinstance(exc, bs.HttpFetchError):
+        if exc.status_code is not None:
+            return f"http_{exc.status_code}"
+        if "timed out" in str(exc).lower() or "timeout" in str(exc).lower():
+            return "timeout"
+    if "timed out" in str(exc).lower() or "timeout" in str(exc).lower():
+        return "timeout"
+    return "network_error"
+
+
+def fetch_arxiv_batch(
+    arxiv_ids: list[str],
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, dict[str, Any]], str, list[str]]:
     """Fetch latest version AND v1 (when vN > 1) for a list of arXiv IDs."""
     clean_ids = sorted({i for i in arxiv_ids if i})
     results: dict[str, dict[str, Any]] = {}
+    warnings: list[str] = []
     if not clean_ids:
-        return results
+        return results, "ok", warnings
 
+    had_success = False
+    last_err_status = "ok"
     for i in range(0, len(clean_ids), 25):
         chunk = clean_ids[i:i + 25]
         try:
@@ -472,13 +646,16 @@ def fetch_arxiv_batch(arxiv_ids: list[str]) -> dict[str, dict[str, Any]]:
                 {"id_list": ",".join(chunk), "max_results": len(chunk)},
                 min_interval=3.0,
                 timeout=20,
+                deadline=deadline,
             )
+            had_success = True
             for rec in _parse_arxiv_atom(raw):
                 aid = rec["arxiv_id"]
                 if aid:
                     results[aid] = {"latest": rec, "v1": rec if rec["version_num"] == 1 else None}
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            last_err_status = _classify_exc_status(exc)
+            warnings.append(f"arxiv_batch: {bs._redact_secrets(str(exc))}")
 
     need_v1 = [f"{aid}v1" for aid, d in results.items() if d.get("v1") is None]
     for i in range(0, len(need_v1), 25):
@@ -489,21 +666,30 @@ def fetch_arxiv_batch(arxiv_ids: list[str]) -> dict[str, dict[str, Any]]:
                 {"id_list": ",".join(chunk), "max_results": len(chunk)},
                 min_interval=3.0,
                 timeout=20,
+                deadline=deadline,
             )
             for rec in _parse_arxiv_atom(raw):
                 aid = rec["arxiv_id"]
                 if aid in results:
                     results[aid]["v1"] = rec
-        except Exception:  # noqa: BLE001
-            pass
-    return results
+        except Exception as exc:  # noqa: BLE001
+            if last_err_status == "ok":
+                last_err_status = _classify_exc_status(exc)
+            warnings.append(f"arxiv_v1_batch: {bs._redact_secrets(str(exc))}")
+    overall_status = "ok" if (not warnings) else ("partial" if had_success else last_err_status)
+    return results, overall_status, warnings
 
 
-def search_arxiv_reverse(title: str, authors: str = "") -> dict[str, Any] | None:
+def search_arxiv_reverse(
+    title: str,
+    authors: str = "",
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, Any] | None, str, str]:
     """2-stage arXiv reverse lookup: exact ti:\"title\" then au:surname + core phrase."""
     clean_t = bs._clean_text(title).replace('"', " ")
     if not clean_t:
-        return None
+        return None, "ok", ""
     queries = [f'ti:"{clean_t}"']
     surnames = sorted(_author_surnames(authors))
     toks = [w for w in re.findall(r"[A-Za-z0-9-]+", clean_t) if len(w) >= 3 and w.lower() not in bs.STOPWORDS_EN]
@@ -514,6 +700,9 @@ def search_arxiv_reverse(title: str, authors: str = "") -> dict[str, Any] | None
         else:
             queries.append(f'all:"{phrase}"')
 
+    had_success = False
+    last_err_status = "ok"
+    last_err_msg = ""
     for idx, q in enumerate(queries):
         try:
             raw = bs._http_get(
@@ -521,27 +710,43 @@ def search_arxiv_reverse(title: str, authors: str = "") -> dict[str, Any] | None
                 {"search_query": q, "max_results": 5, "sortBy": "relevance"},
                 min_interval=3.0,
                 timeout=15,
+                deadline=deadline,
             )
             recs = _parse_arxiv_atom(raw)
-        except Exception:  # noqa: BLE001
+            had_success = True
+        except Exception as exc:  # noqa: BLE001
             recs = []
+            last_err_status = _classify_exc_status(exc)
+            last_err_msg = bs._redact_secrets(str(exc))
+            if last_err_status == "budget_exceeded":
+                break
         for rec in recs:
             sim = _title_similarity(title, rec["title"])
             au_ov = _author_overlap(authors, rec["authors"]) if authors else 0.0
             if sim >= 0.72 or (idx == 1 and sim >= 0.40 and au_ov >= 0.50) or (au_ov >= 0.75 and sim >= 0.30):
-                return rec
-    return None
+                return rec, "ok", ""
+    if had_success:
+        return None, "ok", ""
+    return None, last_err_status, last_err_msg
 
 
-def fetch_biorxiv_lineage(doi: str, is_preprint_doi: bool = True) -> dict[str, Any] | None:
+def fetch_biorxiv_lineage(
+    doi: str,
+    is_preprint_doi: bool = True,
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, Any] | None, str, str]:
     """Query CSHL bioRxiv/medRxiv details (forward) or pubs (reverse)."""
     norm_doi = bs._normalize_doi(doi)
     if not norm_doi:
-        return None
+        return None, "ok", ""
     endpoint_kind = "details" if is_preprint_doi else "pubs"
     servers = ("biorxiv", "medrxiv")
     if norm_doi.startswith("10.64898/"):
         servers = ("medrxiv", "biorxiv")
+    had_ok = False
+    last_err_status = "ok"
+    last_err_msg = ""
     for srv in servers:
         try:
             data = _get_json(
@@ -549,7 +754,9 @@ def fetch_biorxiv_lineage(doi: str, is_preprint_doi: bool = True) -> dict[str, A
                 min_interval=0.25,
                 timeout=12,
                 max_retries=0,
+                deadline=deadline,
             )
+            had_ok = True
             coll = data.get("collection") or []
             if not coll:
                 continue
@@ -567,10 +774,10 @@ def fetch_biorxiv_lineage(doi: str, is_preprint_doi: bool = True) -> dict[str, A
                     "versions": [],
                 }
                 if pre_doi:
-                    det = fetch_biorxiv_lineage(pre_doi, is_preprint_doi=True)
+                    det, _, _ = fetch_biorxiv_lineage(pre_doi, is_preprint_doi=True, deadline=deadline)
                     if det:
                         out["versions"] = det.get("versions") or []
-                return out
+                return out, "ok", ""
             versions = []
             for row in coll:
                 versions.append({
@@ -590,21 +797,32 @@ def fetch_biorxiv_lineage(doi: str, is_preprint_doi: bool = True) -> dict[str, A
                 "published_doi": pub_doi,
                 "preprint_date": versions[0]["date"] if versions else "",
                 "versions": versions,
-            }
-        except Exception:  # noqa: BLE001
+            }, "ok", ""
+        except Exception as exc:  # noqa: BLE001
+            last_err_status = _classify_exc_status(exc)
+            last_err_msg = bs._redact_secrets(str(exc))
+            if last_err_status == "budget_exceeded":
+                break
             continue
-    return None
+    return None, ("ok" if had_ok else last_err_status), ("" if had_ok else last_err_msg)
 
 
-def fetch_openalex_batch(dois: list[str]) -> dict[str, dict[str, Any]]:
+def fetch_openalex_batch(
+    dois: list[str],
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, dict[str, Any]], str, list[str]]:
     """Batch query OpenAlex works by DOI (including DataCite 10.48550/arXiv.* DOIs)."""
     clean_dois = sorted({bs._normalize_doi(d) for d in dois if bs._normalize_doi(d)})
     out: dict[str, dict[str, Any]] = {}
+    warnings: list[str] = []
     if not clean_dois:
-        return out
+        return out, "ok", warnings
     api_key = os.environ.get("OPENALEX_API_KEY", "").strip()
     mailto, _ = bs._get_mailto()
     select_fields = "id,doi,ids,title,publication_year,publication_date,authorships,primary_location,locations,biblio,type,is_retracted,cited_by_count,referenced_works_count"
+    had_ok = False
+    last_err_status = "ok"
     for i in range(0, len(clean_dois), 35):
         chunk = clean_dois[i:i + 35]
         filter_val = "doi:" + "|".join(f"https://doi.org/{d}" for d in chunk)
@@ -614,16 +832,27 @@ def fetch_openalex_batch(dois: list[str]) -> dict[str, dict[str, Any]]:
         elif mailto:
             params["mailto"] = mailto
         try:
-            data = _get_json("https://api.openalex.org/works", params=params, min_interval=0.08 if api_key else 0.15, timeout=15)
+            data = _get_json(
+                "https://api.openalex.org/works",
+                params=params,
+                min_interval=0.08 if api_key else 0.15,
+                timeout=15,
+                deadline=deadline,
+            )
+            had_ok = True
             for row in (data.get("results") or []):
                 parsed = _parse_openalex_work(row)
                 for key_doi in parsed["all_dois"]:
                     out[key_doi] = parsed
                 if parsed["arxiv_id"]:
                     out[f"arxiv:{parsed['arxiv_id']}"] = parsed
-        except Exception:  # noqa: BLE001
-            pass
-    return out
+        except Exception as exc:  # noqa: BLE001
+            last_err_status = _classify_exc_status(exc)
+            warnings.append(f"openalex_batch: {bs._redact_secrets(str(exc))}")
+            if last_err_status == "budget_exceeded":
+                break
+    overall = "ok" if not warnings else ("partial" if had_ok else last_err_status)
+    return out, overall, warnings
 
 
 def _parse_openalex_work(row: dict[str, Any]) -> dict[str, Any]:
@@ -692,7 +921,12 @@ def _parse_openalex_work(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def search_openalex_by_title(title: str, authors: str = "") -> dict[str, Any] | None:
+def search_openalex_by_title(
+    title: str,
+    authors: str = "",
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, Any] | None, str, str]:
     api_key = os.environ.get("OPENALEX_API_KEY", "").strip()
     mailto, _ = bs._get_mailto()
     select_fields = "id,doi,ids,title,publication_year,publication_date,authorships,primary_location,locations,biblio,type,is_retracted,cited_by_count"
@@ -702,67 +936,124 @@ def search_openalex_by_title(title: str, authors: str = "") -> dict[str, Any] | 
     elif mailto:
         params["mailto"] = mailto
     try:
-        data = _get_json("https://api.openalex.org/works", params=params, min_interval=0.1, timeout=15)
+        data = _get_json("https://api.openalex.org/works", params=params, min_interval=0.1, timeout=15, deadline=deadline)
         for row in (data.get("results") or []):
             parsed = _parse_openalex_work(row)
             sim = _title_similarity(title, parsed["title"])
             au_ov = _author_overlap(authors, parsed["authors"]) if authors else 1.0
             if sim >= 0.78 and au_ov >= 0.4:
-                return parsed
-    except Exception:  # noqa: BLE001
-        pass
-    return None
+                return parsed, "ok", ""
+        return None, "ok", ""
+    except Exception as exc:  # noqa: BLE001
+        return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
 
 
-def fetch_s2_batch(paper_ids: list[str]) -> dict[str, dict[str, Any]]:
-    """POST /paper/batch for up to 100 S2 paper IDs (ARXIV:<id>, DOI:<doi>, PMID:<id>)."""
+def fetch_s2_batch(
+    paper_ids: list[str],
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, dict[str, Any]], list[str], str]:
+    """POST /paper/batch for up to 100 S2 paper IDs with retry/backoff and warning reporting."""
     clean = [p for p in dict.fromkeys(paper_ids) if p]
     out: dict[str, dict[str, Any]] = {}
+    warnings: list[str] = []
     if not clean:
-        return out
+        return out, warnings, "ok"
     s2_key, _ = bs._get_s2_key()
     headers = {"x-api-key": s2_key} if s2_key else {}
     fields = "title,year,authors,venue,publicationVenue,publicationTypes,publicationDate,externalIds,openAccessPdf,citationCount,url"
+    had_ok = False
+    last_err_status = "ok"
+
     for i in range(0, len(clean), 100):
         chunk = clean[i:i + 100]
-        code, data, _ = _http_post_json(
-            f"https://api.semanticscholar.org/graph/v1/paper/batch?fields={fields}",
-            {"ids": chunk},
-            headers=headers,
-            timeout=15,
-            min_interval=1.05,
-        )
-        if code != 200 or not isinstance(data, list):
-            continue
-        for req_id, row in zip(chunk, data):
-            if not isinstance(row, dict):
-                continue
-            ext = row.get("externalIds") or {}
-            pub_v = row.get("publicationVenue") or {}
-            out[req_id] = {
-                "paperId": row.get("paperId"),
-                "title": bs._strip_markup(row.get("title") or ""),
-                "authors": " and ".join(bs._clean_text(a.get("name")) for a in (row.get("authors") or []) if isinstance(a, dict) and bs._clean_text(a.get("name"))),
-                "year": bs._extract_year(row.get("year")),
-                "publication_date": bs._clean_text(row.get("publicationDate"))[:10],
-                "venue": bs._clean_text(pub_v.get("name") or row.get("venue")),
-                "venue_type": bs._clean_text(pub_v.get("type")).lower(),
-                "publication_types": row.get("publicationTypes") or [],
-                "doi": bs._normalize_doi(ext.get("DOI")),
-                "arxiv_id": bs._clean_text(ext.get("ArXiv")).lower(),
-                "pmid": bs._clean_text(ext.get("PubMed")),
-                "pmcid": bs._clean_text(ext.get("PubMedCentral")).upper(),
-                "oa_pdf_url": bs._clean_text((row.get("openAccessPdf") or {}).get("url")),
-                "citations": row.get("citationCount"),
-                "url": bs._clean_text(row.get("url")),
-            }
-    return out
+        chunk_ok = False
+        last_err = ""
+        for attempt in range(3):
+            code, data, err = _http_post_json(
+                f"https://api.semanticscholar.org/graph/v1/paper/batch?fields={fields}",
+                {"ids": chunk},
+                headers=headers,
+                timeout=15,
+                min_interval=1.05,
+                deadline=deadline,
+            )
+            if code == 200 and isinstance(data, list) and len(data) == len(chunk):
+                chunk_ok = True
+                had_ok = True
+                null_rows = sum(1 for row in data if not isinstance(row, dict))
+                if null_rows == len(chunk):
+                    # Valid 200 response with zero matched papers for this chunk
+                    pass
+                for req_id, row in zip(chunk, data):
+                    if not isinstance(row, dict):
+                        continue
+                    ext = row.get("externalIds") or {}
+                    pub_v = row.get("publicationVenue") or {}
+                    out[req_id] = {
+                        "paperId": row.get("paperId"),
+                        "title": bs._strip_markup(row.get("title") or ""),
+                        "authors": " and ".join(bs._clean_text(a.get("name")) for a in (row.get("authors") or []) if isinstance(a, dict) and bs._clean_text(a.get("name"))),
+                        "year": bs._extract_year(row.get("year")),
+                        "publication_date": bs._clean_text(row.get("publicationDate"))[:10],
+                        "venue": bs._clean_text(pub_v.get("name") or row.get("venue")),
+                        "venue_type": bs._clean_text(pub_v.get("type")).lower(),
+                        "publication_types": row.get("publicationTypes") or [],
+                        "doi": bs._normalize_doi(ext.get("DOI")),
+                        "arxiv_id": bs._clean_text(ext.get("ArXiv")).lower(),
+                        "pmid": bs._clean_text(ext.get("PubMed")),
+                        "pmcid": bs._clean_text(ext.get("PubMedCentral")).upper(),
+                        "oa_pdf_url": bs._clean_text((row.get("openAccessPdf") or {}).get("url")),
+                        "citations": row.get("citationCount"),
+                        "url": bs._clean_text(row.get("url")),
+                    }
+                break
+
+            if err.startswith("budget_exceeded:"):
+                last_err_status = "budget_exceeded"
+                last_err = err
+                break
+            if code in (429, 500, 502, 503, 504) or code == 0 or not isinstance(data, list) or (isinstance(data, list) and len(data) != len(chunk)):
+                if code == 200 and isinstance(data, list) and len(data) != len(chunk):
+                    last_err = f"s2_batch length mismatch ({len(data)} != {len(chunk)})"
+                    last_err_status = "http_200_malformed"
+                elif code == 0:
+                    last_err = err or "network_error"
+                    last_err_status = "timeout" if "timeout" in last_err.lower() else "network_error"
+                else:
+                    last_err = f"HTTP {code}: {err}".strip(": ")
+                    last_err_status = f"http_{code}"
+                if attempt < 2:
+                    wait_s = min(4.0, 1.0 * (2 ** attempt))
+                    try:
+                        bs._sleep_with_deadline(wait_s, deadline)
+                    except bs.BudgetExceededError as bexc:
+                        last_err_status = "budget_exceeded"
+                        last_err = str(bexc)
+                        break
+                    continue
+            else:
+                last_err = f"HTTP {code}: {err}".strip(": ")
+                last_err_status = f"http_{code}"
+            break
+
+        if not chunk_ok:
+            warnings.append(f"s2_batch_failed(chunk={i // 100 + 1}, size={len(chunk)}): {last_err}")
+            if last_err_status == "budget_exceeded":
+                break
+
+    overall = "ok" if not warnings else ("partial" if had_ok else last_err_status)
+    return out, warnings, overall
 
 
-def fetch_crossref_work(doi: str) -> dict[str, Any] | None:
+def fetch_crossref_work(
+    doi: str,
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, Any] | None, str, str]:
     norm = bs._normalize_doi(doi)
     if not norm or norm.startswith("10.48550/arxiv."):
-        return None
+        return None, "ok", ""
     mailto, _ = bs._get_mailto()
     params = {"mailto": mailto} if mailto else {}
     try:
@@ -773,10 +1064,11 @@ def fetch_crossref_work(doi: str) -> dict[str, Any] | None:
             min_interval=0.08 if mailto else 0.25,
             timeout=12,
             max_retries=1,
+            deadline=deadline,
         )
         msg = data.get("message") or {}
         if not isinstance(msg, dict) or not msg:
-            return None
+            return None, "ok", ""
         titles = msg.get("title") or []
         title = bs._strip_markup(titles[0] if isinstance(titles, list) and titles else titles or "")
         containers = msg.get("container-title") or []
@@ -821,16 +1113,25 @@ def fetch_crossref_work(doi: str) -> dict[str, Any] | None:
             "page": bs._clean_text(msg.get("page")),
             "url": bs._clean_text(msg.get("URL")) or f"https://doi.org/{norm}",
             "references": refs,
-        }
-    except Exception:  # noqa: BLE001
-        return None
+        }, "ok", ""
+    except bs.HttpFetchError as exc:
+        if exc.status_code == 404:
+            return None, "ok", ""
+        return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
 
 
-def search_openreview_forum(title: str, authors: str = "") -> dict[str, Any] | None:
+def search_openreview_forum(
+    title: str,
+    authors: str = "",
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, Any] | None, str, str]:
     """Query public OpenReview API v2 /notes/search?source=forum (no auth required)."""
     clean_t = bs._clean_text(title)
     if not clean_t:
-        return None
+        return None, "ok", ""
     try:
         data = _get_json(
             "https://api2.openreview.net/notes/search",
@@ -838,10 +1139,11 @@ def search_openreview_forum(title: str, authors: str = "") -> dict[str, Any] | N
             min_interval=0.25,
             timeout=12,
             max_retries=1,
+            deadline=deadline,
         )
         notes = data.get("notes") or []
-    except Exception:  # noqa: BLE001
-        return None
+    except Exception as exc:  # noqa: BLE001
+        return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
 
     def _val(c: dict[str, Any], key: str) -> Any:
         v = c.get(key)
@@ -887,20 +1189,35 @@ def search_openreview_forum(title: str, authors: str = "") -> dict[str, Any] | N
                 "is_rejected": is_rejected,
                 "bibtex": bs._clean_text(_val(c, "_bibtex")),
             }
-    return best
+    return best, "ok", ""
 
 
 # ---------------------------------------------------------------------------
 # Paid API Boosters (Parallel REST, Exa REST, Optional Firecrawl Rescue)
 # ---------------------------------------------------------------------------
 
-def _paid_parallel_search(query: str, objective: str, budget: PaidBudgetTracker, max_results: int = 6) -> list[dict[str, Any]]:
-    if not budget.allow_paid or budget.searches_used >= budget.max_searches:
+def _paid_parallel_search(
+    query: str,
+    objective: str,
+    budget: PaidBudgetTracker,
+    max_results: int = 6,
+    *,
+    target_id: str = "",
+    deadline: float | None = None,
+) -> list[dict[str, Any]]:
+    lkey = budget.make_logical_key("parallel_search", {"q": query[:180], "obj": objective[:200], "n": max_results}, target_id)
+    state, cached = budget.lookup_logical_op(lkey)
+    if state == "cached":
+        return cached or []
+    if state == "blocked_uncertain" or not budget.has_paid_search():
         return []
     for key in budget.parallel_keys:
-        if key in budget.disabled_keys:
-            continue
-        budget.searches_used += 1
+        with budget._lock:
+            if key in budget.disabled_keys:
+                continue
+        req_id = budget.reserve_attempt("search", lkey, "parallel", target_id)
+        if not req_id:
+            break
         code, data, err = _http_post_json(
             "https://api.parallel.ai/v1/search",
             {
@@ -913,27 +1230,48 @@ def _paid_parallel_search(query: str, objective: str, budget: PaidBudgetTracker,
             headers={"x-api-key": key},
             timeout=12,
             min_interval=0.15,
+            deadline=deadline,
         )
         if code in (401, 402, 403):
-            budget.disabled_keys.add(key)
+            with budget._lock:
+                budget.disabled_keys.add(key)
+            budget.finalize_attempt(req_id, lkey, "failed", mark_logical_op=False)
             budget.record("parallel_search", f"http_{code}", err)
             continue
         if code == 200 and isinstance(data, dict):
             rows = data.get("results") or []
+            budget.finalize_attempt(req_id, lkey, "completed", result=rows)
             budget.record("parallel_search", "ok", f"{len(rows)} hits")
             return rows
+        is_uncertain = code == 0 and ("timeout" in err.lower() or "budget_exceeded" in err.lower())
+        budget.finalize_attempt(req_id, lkey, "uncertain_timeout" if is_uncertain else "failed")
         budget.record("parallel_search", f"http_{code}", err)
         break
     return []
 
 
-def _paid_exa_search(query: str, budget: PaidBudgetTracker, include_domains: list[str] | None = None, num_results: int = 6) -> list[dict[str, Any]]:
-    if not budget.allow_paid or budget.searches_used >= budget.max_searches:
+def _paid_exa_search(
+    query: str,
+    budget: PaidBudgetTracker,
+    include_domains: list[str] | None = None,
+    num_results: int = 6,
+    *,
+    target_id: str = "",
+    deadline: float | None = None,
+) -> list[dict[str, Any]]:
+    lkey = budget.make_logical_key("exa_search", {"q": query[:200], "dom": include_domains or [], "n": num_results}, target_id)
+    state, cached = budget.lookup_logical_op(lkey)
+    if state == "cached":
+        return cached or []
+    if state == "blocked_uncertain" or not budget.has_paid_search():
         return []
     for key in budget.exa_keys:
-        if key in budget.disabled_keys:
-            continue
-        budget.searches_used += 1
+        with budget._lock:
+            if key in budget.disabled_keys:
+                continue
+        req_id = budget.reserve_attempt("search", lkey, "exa", target_id)
+        if not req_id:
+            break
         body: dict[str, Any] = {
             "query": query[:600],
             "type": "auto",
@@ -948,30 +1286,52 @@ def _paid_exa_search(query: str, budget: PaidBudgetTracker, include_domains: lis
             headers={"x-api-key": key},
             timeout=12,
             min_interval=0.15,
+            deadline=deadline,
         )
         if code in (401, 402, 403):
-            budget.disabled_keys.add(key)
+            with budget._lock:
+                budget.disabled_keys.add(key)
+            budget.finalize_attempt(req_id, lkey, "failed", mark_logical_op=False)
             budget.record("exa_search", f"http_{code}", err)
             continue
         if code == 200 and isinstance(data, dict):
             rows = data.get("results") or []
+            budget.finalize_attempt(req_id, lkey, "completed", result=rows)
             budget.record("exa_search", "ok", f"{len(rows)} hits")
             return rows
+        is_uncertain = code == 0 and ("timeout" in err.lower() or "budget_exceeded" in err.lower())
+        budget.finalize_attempt(req_id, lkey, "uncertain_timeout" if is_uncertain else "failed")
         budget.record("exa_search", f"http_{code}", err)
         break
     return []
 
 
-def _paid_extract_pages(urls: list[str], objective: str, budget: PaidBudgetTracker) -> list[dict[str, Any]]:
-    """Extract clean markdown/full content using Parallel /extract -> Exa /contents -> Firecrawl."""
+def _paid_extract_pages(
+    urls: list[str],
+    objective: str,
+    budget: PaidBudgetTracker,
+    *,
+    target_id: str = "",
+    deadline: float | None = None,
+) -> list[dict[str, Any]]:
+    """Extract clean markdown/full content using Parallel /extract -> Exa /contents."""
     clean_urls = [u for u in dict.fromkeys(urls) if u.startswith(("http://", "https://"))][:3]
-    if not clean_urls or not budget.allow_paid or budget.extracts_used >= budget.max_extracts:
+    if not clean_urls:
+        return []
+    lkey = budget.make_logical_key("paid_extract", {"urls": clean_urls, "obj": objective[:160]}, target_id)
+    state, cached = budget.lookup_logical_op(lkey)
+    if state == "cached":
+        return cached or []
+    if state == "blocked_uncertain" or not budget.has_paid_extract():
         return []
 
     for key in budget.parallel_keys:
-        if key in budget.disabled_keys:
-            continue
-        budget.extracts_used += 1
+        with budget._lock:
+            if key in budget.disabled_keys:
+                continue
+        req_id = budget.reserve_attempt("extract", lkey, "parallel", target_id)
+        if not req_id:
+            break
         code, data, err = _http_post_json(
             "https://api.parallel.ai/v1beta/extract",
             {
@@ -983,40 +1343,53 @@ def _paid_extract_pages(urls: list[str], objective: str, budget: PaidBudgetTrack
             headers={"x-api-key": key, "parallel-beta": PARALLEL_BETA_HEADER},
             timeout=15,
             min_interval=0.15,
+            deadline=deadline,
         )
         if code in (401, 402, 403):
-            budget.disabled_keys.add(key)
+            with budget._lock:
+                budget.disabled_keys.add(key)
+            budget.finalize_attempt(req_id, lkey, "failed", mark_logical_op=False)
             budget.record("parallel_extract", f"http_{code}", err)
             continue
         if code == 200 and isinstance(data, dict):
             rows = data.get("results") or []
             out = []
             for r in rows:
-                txt = bs._clean_text(r.get("full_content")) if False else (r.get("full_content") or "\n".join(r.get("excerpts") or [])).strip()
+                txt = (r.get("full_content") or "\n".join(r.get("excerpts") or [])).strip()
                 if len(txt) >= 400:
                     out.append({"url": r.get("url", ""), "title": r.get("title", ""), "text": txt, "transport": "parallel_extract"})
             if out:
+                budget.finalize_attempt(req_id, lkey, "completed", result=out)
                 budget.record("parallel_extract", "ok", f"{len(out)} pages")
                 return out
+            budget.finalize_attempt(req_id, lkey, "completed", result=[])
             budget.record("parallel_extract", "empty_extract", f"{len(rows)} raw rows <400c")
             break
+        is_uncertain = code == 0 and ("timeout" in err.lower() or "budget_exceeded" in err.lower())
+        budget.finalize_attempt(req_id, lkey, "uncertain_timeout" if is_uncertain else "failed")
         budget.record("parallel_extract", f"http_{code}", err)
         break
 
-    if budget.extracts_used < budget.max_extracts:
+    if budget.has_paid_extract():
         for key in budget.exa_keys:
-            if key in budget.disabled_keys:
-                continue
-            budget.extracts_used += 1
+            with budget._lock:
+                if key in budget.disabled_keys:
+                    continue
+            req_id = budget.reserve_attempt("extract", lkey, "exa", target_id)
+            if not req_id:
+                break
             code, data, err = _http_post_json(
                 "https://api.exa.ai/contents",
                 {"urls": clean_urls, "text": {"maxCharacters": 28000}, "livecrawl": "fallback"},
                 headers={"x-api-key": key},
                 timeout=15,
                 min_interval=0.15,
+                deadline=deadline,
             )
             if code in (401, 402, 403):
-                budget.disabled_keys.add(key)
+                with budget._lock:
+                    budget.disabled_keys.add(key)
+                budget.finalize_attempt(req_id, lkey, "failed", mark_logical_op=False)
                 budget.record("exa_contents", f"http_{code}", err)
                 continue
             if code == 200 and isinstance(data, dict):
@@ -1027,17 +1400,29 @@ def _paid_extract_pages(urls: list[str], objective: str, budget: PaidBudgetTrack
                     if len(txt) >= 400:
                         out.append({"url": r.get("url", ""), "title": r.get("title", ""), "text": txt, "transport": "exa_contents"})
                 if out:
+                    budget.finalize_attempt(req_id, lkey, "completed", result=out)
                     budget.record("exa_contents", "ok", f"{len(out)} pages")
                     return out
+                budget.finalize_attempt(req_id, lkey, "completed", result=[])
                 budget.record("exa_contents", "empty_extract", f"{len(rows)} raw rows <400c")
                 break
+            is_uncertain = code == 0 and ("timeout" in err.lower() or "budget_exceeded" in err.lower())
+            budget.finalize_attempt(req_id, lkey, "uncertain_timeout" if is_uncertain else "failed")
             budget.record("exa_contents", f"http_{code}", err)
             break
 
     return []
 
 
-def _discover_conference_via_paid(title: str, arxiv_id: str, authors: str, budget: PaidBudgetTracker) -> dict[str, Any] | None:
+def _discover_conference_via_paid(
+    title: str,
+    arxiv_id: str,
+    authors: str,
+    budget: PaidBudgetTracker,
+    *,
+    target_id: str = "",
+    deadline: float | None = None,
+) -> dict[str, Any] | None:
     """Detect non-OpenReview / newly posted conference acceptance via Parallel or Exa."""
     if not budget.has_paid_search():
         return None
@@ -1049,9 +1434,9 @@ def _discover_conference_via_paid(title: str, arxiv_id: str, authors: str, budge
         f"Check if the paper '{title[:120]}' (arXiv:{arxiv_id}) was accepted or published at a peer-reviewed "
         "conference or journal (NeurIPS, ICML, ICLR, CVPR, ACL, EMNLP, AAAI, KDD) or has an official project/GitHub acceptance banner."
     )
-    hits = _paid_parallel_search(q_str, objective, budget, max_results=6)
+    hits = _paid_parallel_search(q_str, objective, budget, max_results=6, target_id=target_id, deadline=deadline)
     if not hits:
-        hits = _paid_exa_search(q_str, budget, include_domains=_AUTHORITATIVE_DOMAINS, num_results=6)
+        hits = _paid_exa_search(q_str, budget, include_domains=_AUTHORITATIVE_DOMAINS, num_results=6, target_id=target_id, deadline=deadline)
 
     conf_patterns = [
         (r"neurips\.cc/virtual/(\d{4})/[^/]+/(oral|spotlight|poster)/", "NeurIPS"),
@@ -1097,7 +1482,14 @@ def _discover_conference_via_paid(title: str, arxiv_id: str, authors: str, budge
     return None
 
 
-def _discover_preprint_via_paid(title: str, authors: str, budget: PaidBudgetTracker) -> dict[str, str]:
+def _discover_preprint_via_paid(
+    title: str,
+    authors: str,
+    budget: PaidBudgetTracker,
+    *,
+    target_id: str = "",
+    deadline: float | None = None,
+) -> dict[str, str]:
     """Reverse paid rescue to find an arXiv/bioRxiv/medRxiv/OpenReview precursor."""
     if not budget.has_paid_search():
         return {}
@@ -1107,9 +1499,11 @@ def _discover_preprint_via_paid(title: str, authors: str, budget: PaidBudgetTrac
         f"Find arXiv, bioRxiv, medRxiv preprint or OpenReview submission matching '{title[:120]}'.",
         budget,
         max_results=5,
+        target_id=target_id,
+        deadline=deadline,
     )
     if not hits:
-        hits = _paid_exa_search(q_str, budget, include_domains=["arxiv.org", "biorxiv.org", "medrxiv.org", "openreview.net"], num_results=5)
+        hits = _paid_exa_search(q_str, budget, include_domains=["arxiv.org", "biorxiv.org", "medrxiv.org", "openreview.net"], num_results=5, target_id=target_id, deadline=deadline)
     for h in hits:
         url = bs._clean_text(h.get("url"))
         htitle = bs._clean_text(h.get("title"))
@@ -1292,11 +1686,11 @@ def _parse_tex_bundle(raw_bytes: bytes) -> dict[str, Any]:
     }
 
 
-def _fetch_arxiv_version_struct(arxiv_id: str, version_str: str) -> dict[str, Any]:
+def _fetch_arxiv_version_struct(arxiv_id: str, version_str: str, *, deadline: float | None = None) -> dict[str, Any]:
     ver = version_str or "v1"
     # Try fast HTML5 first
     try:
-        raw_html = bs._http_get(f"https://arxiv.org/html/{arxiv_id}{ver}", min_interval=0.6, timeout=12, max_retries=0)
+        raw_html = bs._http_get(f"https://arxiv.org/html/{arxiv_id}{ver}", min_interval=0.6, timeout=12, max_retries=0, deadline=deadline)
         if len(raw_html) <= 6 * 1024 * 1024:
             parser = _ArxivHtmlStructParser()
             parser.feed(raw_html.decode("utf-8", errors="replace"))
@@ -1307,7 +1701,7 @@ def _fetch_arxiv_version_struct(arxiv_id: str, version_str: str) -> dict[str, An
         pass
     # Fallback to e-print LaTeX source
     try:
-        raw_src = bs._http_get(f"https://arxiv.org/e-print/{arxiv_id}{ver}", min_interval=1.0, timeout=18, max_retries=0)
+        raw_src = bs._http_get(f"https://arxiv.org/e-print/{arxiv_id}{ver}", min_interval=1.0, timeout=18, max_retries=0, deadline=deadline)
         return _parse_tex_bundle(raw_src)
     except Exception:  # noqa: BLE001
         return {}
@@ -1465,7 +1859,13 @@ def _compute_structural_diff(
     }
 
 
-def _extract_verified_reviews(forum_url: str, budget: PaidBudgetTracker) -> tuple[str, list[str], str]:
+def _extract_verified_reviews(
+    forum_url: str,
+    budget: PaidBudgetTracker,
+    *,
+    target_id: str = "",
+    deadline: float | None = None,
+) -> tuple[str, list[str], str]:
     """Attempt to extract real public peer-review excerpts via Parallel/Exa."""
     if not forum_url or not budget.has_paid_extract():
         return "inferred_from_diff", [], ""
@@ -1473,6 +1873,8 @@ def _extract_verified_reviews(forum_url: str, budget: PaidBudgetTracker) -> tupl
         [forum_url],
         "Extract official reviewer weaknesses, questions, soundness ratings, author rebuttals, and acceptance decision.",
         budget,
+        target_id=target_id,
+        deadline=deadline,
     )
     if not pages:
         return "inferred_from_diff", [], ""
@@ -1521,22 +1923,151 @@ def _days_between(d1: str, d2: str) -> int | None:
         return None
 
 
+def _input_fingerprint(parsed_inputs: list[dict[str, Any]]) -> str:
+    payload = [
+        {
+            "raw": p.get("raw_input", ""),
+            "doi": p.get("doi", ""),
+            "arxiv": p.get("arxiv_id", ""),
+            "pmid": p.get("pmid", ""),
+            "title": p.get("title", ""),
+        }
+        for p in parsed_inputs
+    ]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
+
+
+def _save_evolve_checkpoint(
+    checkpoint_path: Path | None,
+    *,
+    fingerprint: str,
+    phase: str,
+    slots: list[dict[str, Any]],
+    global_warnings: list[str],
+    budget: PaidBudgetTracker,
+) -> None:
+    if not checkpoint_path:
+        return
+    doc = {
+        "record_type": "bear_evolve_checkpoint",
+        "version": BEAR_VERSION,
+        "fingerprint": fingerprint,
+        "phase": phase,
+        "updated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "paid_usage": budget.summary(),
+        "global_warnings": list(global_warnings),
+        "slots": slots,
+    }
+    bs._atomic_write_json(checkpoint_path, doc)
+
+
+def _summarize_evolve_slots(slots: list[dict[str, Any]], global_warnings: list[str]) -> dict[str, Any]:
+    active = [s for s in slots if s.get("slot_status") != "skipped_max_targets"]
+    skipped = [s for s in slots if s.get("slot_status") == "skipped_max_targets"]
+    verified_items = [s["item"] for s in slots if s.get("slot_status") == "verified" and isinstance(s.get("item"), dict)]
+    any_budget = any(s.get("slot_status") == "budget_exceeded" for s in active)
+    all_net_failed = bool(active) and all(s.get("slot_status") == "unverified_network_failed" for s in active) and len(verified_items) == 0
+    any_source_err = bool(global_warnings) or any(
+        st != "ok"
+        for s in active
+        for st in (s.get("source_statuses") or {}).values()
+    ) or any(s.get("slot_status") == "unverified_network_failed" for s in active)
+
+    warnings = list(dict.fromkeys(global_warnings))
+    for s in slots:
+        for w in s.get("warnings") or []:
+            if w not in warnings:
+                warnings.append(w)
+    if skipped:
+        warnings.append(f"truncated_targets: {len(skipped)} target(s) skipped due to --max-targets")
+
+    if all_net_failed and not any_budget:
+        status, ok_flag, exit_code = "all_failed", False, 3
+    elif any_budget:
+        status, ok_flag, exit_code = "budget_exceeded", len(verified_items) > 0, 0
+    elif any_source_err or skipped:
+        status, ok_flag, exit_code = "partial", True, 0
+    else:
+        status, ok_flag, exit_code = "ok", True, 0
+
+    return {
+        "ok": ok_flag,
+        "status": status,
+        "exit_code": exit_code,
+        "verified_count": len(verified_items),
+        "total_targets": len(slots),
+        "truncated_targets": [
+            {"input_index": s["input_index"], "target_id": s["target_id"], "raw_input": s["raw_input"]}
+            for s in skipped
+        ],
+        "warnings": warnings,
+        "items": verified_items,
+        "slots": slots,
+    }
+
+
 def resolve_papers(
     parsed_inputs: list[dict[str, Any]],
     *,
     budget: PaidBudgetTracker,
     deep_diff: bool = True,
     max_deep_pairs: int = 6,
-) -> list[dict[str, Any]]:
-    # Phase 1: Reverse lookup for non-preprint inputs that lack arXiv/preprint DOI
+    workers: int = 3,
+    max_targets: int = 20,
+    deadline: float | None = None,
+    checkpoint_path: Path | None = None,
+    resume: bool = False,
+    return_slots: bool = False,
+) -> Any:
+    workers = max(1, min(4, int(workers)))
+    parsed_inputs = [dict(p) for p in parsed_inputs]
+    n_total = len(parsed_inputs)
+    fp = _input_fingerprint(parsed_inputs)
+    global_warnings: list[str] = []
+
+    slots: list[dict[str, Any]] = []
+    for idx, p in enumerate(parsed_inputs):
+        tid = p.get("bib_key") or p.get("arxiv_id") or p.get("doi") or f"t{idx + 1}"
+        st = "skipped_max_targets" if idx >= max_targets else "pending"
+        slots.append({
+            "input_index": idx,
+            "target_id": tid,
+            "raw_input": p.get("raw_input", ""),
+            "slot_status": st,
+            "verified_sources": [],
+            "source_statuses": {},
+            "source_errors": {},
+            "warnings": [],
+            "item": None,
+        })
+
+    if resume and checkpoint_path and checkpoint_path.is_file():
+        try:
+            ck = json.loads(checkpoint_path.read_text(encoding="utf-8-sig"))
+            if isinstance(ck, dict) and ck.get("fingerprint") == fp and isinstance(ck.get("slots"), list) and len(ck["slots"]) == n_total:
+                for idx, prev_s in enumerate(ck["slots"]):
+                    if isinstance(prev_s, dict) and prev_s.get("slot_status") in ("verified", "not_found"):
+                        slots[idx] = prev_s
+                for gw in (ck.get("global_warnings") or []):
+                    if gw not in global_warnings:
+                        global_warnings.append(gw)
+        except Exception:  # noqa: BLE001
+            pass
+
+    active_indices = [i for i in range(min(n_total, max_targets)) if slots[i]["slot_status"] == "pending"]
+    if not active_indices:
+        summary = _summarize_evolve_slots(slots, global_warnings)
+        return summary if return_slots else summary["items"]
+
+    # Phase 1a: Batch OpenAlex & S2 for known strong IDs
     biorxiv_cache: dict[str, dict[str, Any]] = {}
     oa_title_cache: dict[int, dict[str, Any]] = {}
     or_cache: dict[int, dict[str, Any]] = {}
 
-    # Query OpenAlex & S2 in batch for known DOIs / arXiv IDs first
-    seed_dois = []
-    seed_s2_ids = []
-    for p in parsed_inputs:
+    seed_dois: list[str] = []
+    seed_s2_ids: list[str] = []
+    for idx in active_indices:
+        p = parsed_inputs[idx]
         if p["doi"]:
             seed_dois.append(p["doi"])
             seed_s2_ids.append(f"DOI:{p['doi']}")
@@ -1546,59 +2077,145 @@ def resolve_papers(
         if p["pmid"]:
             seed_s2_ids.append(f"PMID:{p['pmid']}")
 
-    oa_map = fetch_openalex_batch(seed_dois)
-    s2_map = fetch_s2_batch(seed_s2_ids)
+    oa_map, oa_st, oa_warn = fetch_openalex_batch(seed_dois, deadline=deadline)
+    global_warnings.extend(oa_warn)
+    s2_map, s2_warn, s2_st = fetch_s2_batch(seed_s2_ids, deadline=deadline)
+    global_warnings.extend(s2_warn)
 
-    # Phase 1b: For reverse items or title-only inputs, bridge via OpenAlex title / bioRxiv pubs / OpenReview / arXiv reverse
-    for idx, p in enumerate(parsed_inputs):
-        oa_hit = oa_map.get(p["doi"]) or oa_map.get(f"arxiv:{p['arxiv_id']}")
-        s2_hit = s2_map.get(f"ARXIV:{p['arxiv_id']}") or s2_map.get(f"DOI:{p['doi']}") or s2_map.get(f"PMID:{p['pmid']}")
+    for idx in active_indices:
+        p = parsed_inputs[idx]
+        if p["doi"] or p["arxiv_id"]:
+            slots[idx]["source_statuses"]["openalex_batch"] = oa_st
+        if p["doi"] or p["arxiv_id"] or p["pmid"]:
+            slots[idx]["source_statuses"]["s2_batch"] = s2_st
 
-        if not oa_hit and p["title"]:
-            oa_hit = search_openalex_by_title(p["title"], p["authors"])
-            if oa_hit:
-                oa_title_cache[idx] = oa_hit
+    _save_evolve_checkpoint(checkpoint_path, fingerprint=fp, phase="phase1a", slots=slots, global_warnings=global_warnings, budget=budget)
+
+    # Phase 1b: Concurrent per-target bridging (worker returns local immutable dict, main thread merges)
+    def _phase1b_worker(idx: int) -> dict[str, Any]:
+        p_local = dict(parsed_inputs[idx])
+        local_statuses: dict[str, str] = {}
+        local_errors: dict[str, str] = {}
+        oa_hit = oa_map.get(p_local["doi"]) or oa_map.get(f"arxiv:{p_local['arxiv_id']}")
+        s2_hit = s2_map.get(f"ARXIV:{p_local['arxiv_id']}") or s2_map.get(f"DOI:{p_local['doi']}") or s2_map.get(f"PMID:{p_local['pmid']}")
+        oa_title_hit = None
+        if not oa_hit and p_local["title"]:
+            oa_title_hit, st, err = search_openalex_by_title(p_local["title"], p_local["authors"], deadline=deadline)
+            local_statuses["openalex_title"] = st
+            if err:
+                local_errors["openalex_title"] = err
+            if oa_title_hit:
+                oa_hit = oa_title_hit
                 if oa_hit["doi"]:
-                    p["doi"] = p["doi"] or oa_hit["doi"]
+                    p_local["doi"] = p_local["doi"] or oa_hit["doi"]
                 if oa_hit["arxiv_id"]:
-                    p["arxiv_id"] = p["arxiv_id"] or oa_hit["arxiv_id"]
+                    p_local["arxiv_id"] = p_local["arxiv_id"] or oa_hit["arxiv_id"]
 
-        if s2_hit and s2_hit.get("arxiv_id") and not p["arxiv_id"]:
-            p["arxiv_id"] = s2_hit["arxiv_id"]
-        if oa_hit and oa_hit.get("arxiv_id") and not p["arxiv_id"]:
-            p["arxiv_id"] = oa_hit["arxiv_id"]
-        if not p["title"]:
-            p["title"] = (oa_hit or {}).get("title") or (s2_hit or {}).get("title") or ""
-        if not p["authors"]:
-            p["authors"] = (oa_hit or {}).get("authors") or (s2_hit or {}).get("authors") or ""
+        if s2_hit and s2_hit.get("arxiv_id") and not p_local["arxiv_id"]:
+            p_local["arxiv_id"] = s2_hit["arxiv_id"]
+        if oa_hit and oa_hit.get("arxiv_id") and not p_local["arxiv_id"]:
+            p_local["arxiv_id"] = oa_hit["arxiv_id"]
+        if not p_local["title"]:
+            p_local["title"] = (oa_hit or {}).get("title") or (s2_hit or {}).get("title") or ""
+        if not p_local["authors"]:
+            p_local["authors"] = (oa_hit or {}).get("authors") or (s2_hit or {}).get("authors") or ""
 
-        # Check bioRxiv / medRxiv forward or reverse
-        if p["doi"].startswith(("10.1101/", "10.64898/")):
-            binfo = fetch_biorxiv_lineage(p["doi"], is_preprint_doi=True)
-            if binfo:
-                biorxiv_cache[p["doi"]] = binfo
-        elif p["doi"] and not p["arxiv_id"] and not p["doi"].startswith("10.48550/"):
-            binfo = fetch_biorxiv_lineage(p["doi"], is_preprint_doi=False)
-            if binfo and binfo.get("preprint_doi"):
-                biorxiv_cache[p["doi"]] = binfo
+        binfo_hit = None
+        if p_local["doi"].startswith(("10.1101/", "10.64898/")):
+            binfo_hit, st, err = fetch_biorxiv_lineage(p_local["doi"], is_preprint_doi=True, deadline=deadline)
+            local_statuses["biorxiv"] = st
+            if err:
+                local_errors["biorxiv"] = err
+        elif p_local["doi"] and not p_local["arxiv_id"] and not p_local["doi"].startswith("10.48550/"):
+            binfo_cand, st, err = fetch_biorxiv_lineage(p_local["doi"], is_preprint_doi=False, deadline=deadline)
+            local_statuses["biorxiv"] = st
+            if err:
+                local_errors["biorxiv"] = err
+            if binfo_cand and binfo_cand.get("preprint_doi"):
+                binfo_hit = binfo_cand
 
-        # If reverse CS / general paper still has no arXiv ID, run 2-stage arXiv reverse lookup & OpenReview lookup
-        if p["title"]:
-            or_hit = search_openreview_forum(p["title"], p["authors"])
-            if or_hit:
-                or_cache[idx] = or_hit
-        if not p["arxiv_id"] and p["title"] and p["doi"] not in biorxiv_cache:
-            arx_rev = search_arxiv_reverse(p["title"], p["authors"])
+        or_hit = None
+        if p_local["title"]:
+            or_hit, st, err = search_openreview_forum(p_local["title"], p_local["authors"], deadline=deadline)
+            local_statuses["openreview"] = st
+            if err:
+                local_errors["openreview"] = err
+
+        if not p_local["arxiv_id"] and p_local["title"] and not binfo_hit:
+            arx_rev, st, err = search_arxiv_reverse(p_local["title"], p_local["authors"], deadline=deadline)
+            local_statuses["arxiv_reverse"] = st
+            if err:
+                local_errors["arxiv_reverse"] = err
             if arx_rev and arx_rev.get("arxiv_id"):
-                p["arxiv_id"] = arx_rev["arxiv_id"]
+                p_local["arxiv_id"] = arx_rev["arxiv_id"]
 
-    # Phase 2: Batch-fetch all discovered arXiv IDs (latest + v1!) and re-enrich OpenAlex/S2 for newly discovered IDs
-    all_arxiv_ids = [p["arxiv_id"] for p in parsed_inputs if p["arxiv_id"]]
-    arxiv_map = fetch_arxiv_batch(all_arxiv_ids)
+        return {
+            "idx": idx,
+            "p_updated": p_local,
+            "oa_title_hit": oa_title_hit,
+            "binfo": binfo_hit,
+            "or_hit": or_hit,
+            "source_statuses": local_statuses,
+            "source_errors": local_errors,
+        }
 
-    extra_dois = []
-    extra_s2 = []
-    for p in parsed_inputs:
+    p1b_done = 0
+    if deadline is None or (deadline - time.monotonic()) > 0.5:
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
+        fmap = {pool.submit(_phase1b_worker, idx): idx for idx in active_indices}
+        try:
+            wait_t = max(0.01, deadline - time.monotonic()) if deadline is not None else None
+            for fut in concurrent.futures.as_completed(fmap, timeout=wait_t):
+                idx = fmap[fut]
+                try:
+                    res = fut.result()
+                    parsed_inputs[idx].update(res["p_updated"])
+                    if res["oa_title_hit"]:
+                        oa_title_cache[idx] = res["oa_title_hit"]
+                    if res["binfo"] and parsed_inputs[idx]["doi"]:
+                        biorxiv_cache[parsed_inputs[idx]["doi"]] = res["binfo"]
+                    if res["or_hit"]:
+                        or_cache[idx] = res["or_hit"]
+                    slots[idx]["source_statuses"].update(res["source_statuses"])
+                    slots[idx]["source_errors"].update(res["source_errors"])
+                except Exception as exc:  # noqa: BLE001
+                    slots[idx]["source_statuses"]["phase1b"] = _classify_exc_status(exc)
+                    slots[idx]["source_errors"]["phase1b"] = bs._redact_secrets(str(exc))
+                p1b_done += 1
+                if p1b_done % 5 == 0:
+                    _save_evolve_checkpoint(checkpoint_path, fingerprint=fp, phase="phase1b", slots=slots, global_warnings=global_warnings, budget=budget)
+        except concurrent.futures.TimeoutError:
+            pass
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+
+        for fut, idx in fmap.items():
+            if not fut.done():
+                fut.cancel()
+                slots[idx]["source_statuses"]["phase1b"] = "budget_exceeded"
+                slots[idx]["slot_status"] = "budget_exceeded"
+    else:
+        for idx in active_indices:
+            slots[idx]["source_statuses"]["phase1b"] = "budget_exceeded"
+            slots[idx]["slot_status"] = "budget_exceeded"
+
+    _save_evolve_checkpoint(checkpoint_path, fingerprint=fp, phase="phase1b_done", slots=slots, global_warnings=global_warnings, budget=budget)
+
+    # Phase 2: Batch-fetch discovered arXiv IDs & secondary OA/S2 enrichment
+    pending_indices = [i for i in active_indices if slots[i]["slot_status"] == "pending"]
+    all_arxiv_ids = [parsed_inputs[i]["arxiv_id"] for i in pending_indices if parsed_inputs[i]["arxiv_id"]]
+    arxiv_map: dict[str, dict[str, Any]] = {}
+    if all_arxiv_ids and (deadline is None or (deadline - time.monotonic()) > 0.5):
+        arxiv_map, arx_st, arx_warn = fetch_arxiv_batch(all_arxiv_ids, deadline=deadline)
+        global_warnings.extend(arx_warn)
+        for i in pending_indices:
+            if parsed_inputs[i]["arxiv_id"]:
+                slots[i]["source_statuses"]["arxiv_batch"] = arx_st
+
+    extra_dois: list[str] = []
+    extra_s2: list[str] = []
+    for i in pending_indices:
+        p = parsed_inputs[i]
         aid = p["arxiv_id"]
         if aid and f"arxiv:{aid}" not in oa_map:
             extra_dois.append(f"10.48550/arxiv.{aid}")
@@ -1608,16 +2225,32 @@ def resolve_papers(
         if binfo and binfo.get("published_doi"):
             extra_dois.append(binfo["published_doi"])
             extra_s2.append(f"DOI:{binfo['published_doi']}")
-    if extra_dois:
-        oa_map.update(fetch_openalex_batch(extra_dois))
-    if extra_s2:
-        s2_map.update(fetch_s2_batch(extra_s2))
 
-    # Phase 3: Assemble lineage & trigger Crossref + Paid Boost only where needed
-    resolved_records: list[dict[str, Any]] = []
-    deep_used = 0
+    if extra_dois and (deadline is None or (deadline - time.monotonic()) > 0.5):
+        oa2, oa2_st, oa2_warn = fetch_openalex_batch(extra_dois, deadline=deadline)
+        oa_map.update(oa2)
+        global_warnings.extend(oa2_warn)
+        for i in pending_indices:
+            slots[i]["source_statuses"]["openalex_batch2"] = oa2_st
+    if extra_s2 and (deadline is None or (deadline - time.monotonic()) > 0.5):
+        s2_extra, s2_warn2, s2_st2 = fetch_s2_batch(extra_s2, deadline=deadline)
+        s2_map.update(s2_extra)
+        global_warnings.extend(s2_warn2)
+        for i in pending_indices:
+            slots[i]["source_statuses"]["s2_batch2"] = s2_st2
 
-    for idx, p in enumerate(parsed_inputs):
+    _save_evolve_checkpoint(checkpoint_path, fingerprint=fp, phase="phase2_done", slots=slots, global_warnings=global_warnings, budget=budget)
+
+    # Phase 3: Concurrent Crossref + Paid Boost + Full-Text Diff + Minimum Verification Bar
+    deep_lock = threading.Lock()
+    deep_counter = [0]
+
+    def _phase3_worker(idx: int) -> dict[str, Any]:
+        p = dict(parsed_inputs[idx])
+        tid = slots[idx]["target_id"]
+        local_statuses = dict(slots[idx]["source_statuses"])
+        local_errors = dict(slots[idx]["source_errors"])
+
         aid = p["arxiv_id"]
         arx_bundle = arxiv_map.get(aid) or {}
         arx_latest = arx_bundle.get("latest")
@@ -1628,28 +2261,35 @@ def resolve_papers(
         binfo = biorxiv_cache.get(p["doi"])
         or_hit = or_cache.get(idx)
 
-        # Ensure OpenReview check if arXiv gave us the title when input was only an arXiv ID
         title_for_or = (arx_latest or {}).get("title") or (oa_hit or {}).get("title") or (s2_hit or {}).get("title") or p["title"]
         authors_for_or = (arx_latest or {}).get("authors") or (oa_hit or {}).get("authors") or (s2_hit or {}).get("authors") or p["authors"]
-        if not or_hit and title_for_or:
-            or_hit = search_openreview_forum(title_for_or, authors_for_or)
+        if not or_hit and title_for_or and (deadline is None or (deadline - time.monotonic()) > 0.5):
+            or_hit, st, err = search_openreview_forum(title_for_or, authors_for_or, deadline=deadline)
+            local_statuses["openreview"] = st
+            if err:
+                local_errors["openreview"] = err
 
-        # Reverse paid rescue if paper had no preprint discovered yet
-        if not aid and not binfo and title_for_or and p["direction"] == "reverse":
-            paid_pre = _discover_preprint_via_paid(title_for_or, authors_for_or, budget)
+        paid_pre_used = False
+        if not aid and not binfo and title_for_or and p["direction"] == "reverse" and (deadline is None or (deadline - time.monotonic()) > 0.5):
+            paid_pre = _discover_preprint_via_paid(title_for_or, authors_for_or, budget, target_id=tid, deadline=deadline)
             if paid_pre.get("arxiv_id"):
+                paid_pre_used = True
                 aid = paid_pre["arxiv_id"]
                 p["arxiv_id"] = aid
-                arx_map_one = fetch_arxiv_batch([aid])
+                arx_map_one, st, _ = fetch_arxiv_batch([aid], deadline=deadline)
+                local_statuses["arxiv_batch_paid"] = st
                 arx_bundle = arx_map_one.get(aid) or {}
                 arx_latest = arx_bundle.get("latest")
                 arx_v1 = arx_bundle.get("v1") or arx_latest
             elif paid_pre.get("preprint_doi"):
-                b_rev = fetch_biorxiv_lineage(paid_pre["preprint_doi"], is_preprint_doi=True)
+                paid_pre_used = True
+                b_rev, st, err = fetch_biorxiv_lineage(paid_pre["preprint_doi"], is_preprint_doi=True, deadline=deadline)
+                local_statuses["biorxiv_paid"] = st
+                if err:
+                    local_errors["biorxiv_paid"] = err
                 if b_rev:
                     binfo = b_rev
 
-        # Determine formal publication & venue signals (prioritizing strong IDs -> Crossref -> OpenAlex -> S2 -> OpenReview -> arXiv comment -> Paid)
         formal_doi = ""
         formal_venue = ""
         formal_year = ""
@@ -1685,8 +2325,13 @@ def resolve_papers(
         if arx_latest and arx_latest.get("journal_ref") and not formal_venue:
             formal_venue = arx_latest["journal_ref"]
 
-        # Crossref authoritative verification for non-arXiv DOI (calibrates year, volume, pages)
-        cr_hit = fetch_crossref_work(formal_doi or (p["doi"] if not p["doi"].startswith(("10.48550/", "10.1101/", "10.64898/")) else ""))
+        cr_doi = formal_doi or (p["doi"] if not p["doi"].startswith(("10.48550/", "10.1101/", "10.64898/")) else "")
+        cr_hit = None
+        if cr_doi and (deadline is None or (deadline - time.monotonic()) > 0.5):
+            cr_hit, st, err = fetch_crossref_work(cr_doi, deadline=deadline)
+            local_statuses["crossref"] = st
+            if err:
+                local_errors["crossref"] = err
         if cr_hit:
             if not formal_doi:
                 formal_doi = cr_hit["doi"]
@@ -1699,20 +2344,17 @@ def resolve_papers(
             if cr_hit.get("url"):
                 formal_url = formal_url or cr_hit["url"]
 
-        # Semantic Scholar formal venue (with mandatory year calibration!)
         if s2_hit and s2_hit.get("venue") and not any(x in s2_hit["venue"].lower() for x in ("arxiv", "biorxiv", "medrxiv")):
             s2_v = s2_hit["venue"]
             if not formal_venue:
                 formal_venue = s2_v
             if not formal_doi and s2_hit.get("doi") and not s2_hit["doi"].startswith(("10.48550/", "10.1101/", "10.64898/")):
                 formal_doi = s2_hit["doi"]
-            # Calibrate year: NEVER trust S2 year if it equals arXiv v1 year while OpenAlex/OpenReview gives newer year
             s2_yr = s2_hit.get("year") or ""
             v1_yr = bs._extract_year((arx_v1 or {}).get("published_date"))
             if not formal_year and s2_yr and s2_yr != v1_yr:
                 formal_year = s2_yr
 
-        # OpenReview signal (crucial for latest NeurIPS 2026 / ICLR 2026 before Crossref/OA index proceedings)
         or_accepted = bool(or_hit and not or_hit["is_corr_mirror"] and not or_hit["is_withdrawn"] and not or_hit["is_rejected"])
         if or_hit and or_hit.get("is_withdrawn"):
             is_retracted = True
@@ -1733,7 +2375,6 @@ def resolve_papers(
             if not formal_url:
                 formal_url = or_hit["forum_url"]
 
-        # arXiv comment self-report signal
         comment_acc = _parse_arxiv_comment_acceptance((arx_latest or {}).get("comment", ""))
         if comment_acc:
             if not formal_venue:
@@ -1742,17 +2383,40 @@ def resolve_papers(
                 formal_year = comment_acc["year"]
             formal_tier = formal_tier or comment_acc.get("tier", "")
 
-        # Paid Web Conference / GitHub Discovery if preprint still lacks formal venue/acceptance
         paid_conf = None
-        if not formal_venue and not is_retracted and title_for_or:
-            paid_conf = _discover_conference_via_paid(title_for_or, aid, authors_for_or, budget)
+        if not formal_venue and not is_retracted and title_for_or and (deadline is None or (deadline - time.monotonic()) > 0.5):
+            paid_conf = _discover_conference_via_paid(title_for_or, aid, authors_for_or, budget, target_id=tid, deadline=deadline)
             if paid_conf:
                 formal_venue = paid_conf["venue"]
                 formal_year = paid_conf.get("year") or formal_year
                 formal_tier = paid_conf.get("tier") or formal_tier
                 formal_url = formal_url or paid_conf["evidence_url"]
 
-        # Preprint metadata assembly
+        # Minimum verification bar: MUST have at least one external source hit!
+        verified_sources = [
+            s for s in (
+                "arxiv" if arx_latest else "",
+                binfo["server"] if binfo else "",
+                "openalex" if oa_hit else "",
+                "s2" if s2_hit else "",
+                "crossref" if cr_hit else "",
+                "openreview" if or_hit else "",
+                "paid" if (paid_conf or paid_pre_used) else "",
+            ) if s
+        ]
+        if not verified_sources:
+            any_budget_src = any(st == "budget_exceeded" for st in local_statuses.values()) or (deadline is not None and (deadline - time.monotonic()) <= 0.5)
+            any_ok_src = any(st == "ok" for st in local_statuses.values())
+            slot_st = "budget_exceeded" if any_budget_src else ("not_found" if any_ok_src else "unverified_network_failed")
+            return {
+                "idx": idx,
+                "slot_status": slot_st,
+                "verified_sources": [],
+                "source_statuses": local_statuses,
+                "source_errors": local_errors,
+                "item": None,
+            }
+
         preprint_v1_title = (arx_v1 or {}).get("title") or ((binfo or {}).get("versions") or [{}])[0].get("title") or (binfo or {}).get("preprint_title") or ""
         preprint_v1_date = (arx_v1 or {}).get("published_date") or (binfo or {}).get("preprint_date") or ""
         preprint_v1_abs = (arx_v1 or {}).get("abstract") or ((binfo or {}).get("versions") or [{}])[0].get("abstract") or ""
@@ -1763,7 +2427,6 @@ def resolve_papers(
 
         ver_num = (arx_latest or {}).get("version_num") or (len((binfo or {}).get("versions") or []) if binfo else (1 if aid else 0))
 
-        # Final canonical venue formatting & year calibration
         if formal_venue:
             norm_v, tier2 = _canonical_venue(formal_venue)
             formal_venue = norm_v
@@ -1775,7 +2438,6 @@ def resolve_papers(
         final_authors = (cr_hit or {}).get("authors") or (oa_hit or {}).get("authors") or (arx_latest or {}).get("authors") or authors_for_or
         final_year = formal_year or (cr_hit or {}).get("year") or (oa_hit or {}).get("year") or bs._extract_year(preprint_latest_date or preprint_v1_date) or p["year"]
 
-        # Lifecycle stage classification
         if is_retracted:
             lifecycle_stage = "withdrawn_or_retracted"
         elif formal_doi or (oa_hit and oa_hit.get("published_locs")) or (cr_hit and cr_hit.get("venue")):
@@ -1789,11 +2451,9 @@ def resolve_papers(
         else:
             lifecycle_stage = "preprint_only"
 
-        # If NeurIPS/ICLR accepted AND only v1 posted after acceptance (like 2610.13635v1)
         if aid and ver_num == 1 and comment_acc and not formal_doi:
             lifecycle_stage = "accepted_signal"
 
-        # Full-text structural diff & peer review extraction
         has_two_versions = bool(
             (aid and ver_num >= 2)
             or (binfo and len(binfo.get("versions") or []) >= 2)
@@ -1827,18 +2487,24 @@ def resolve_papers(
         }
         diff_tier = "single_snapshot"
 
-        if deep_diff and deep_used < max_deep_pairs and has_two_versions:
-            deep_used += 1
+        do_deep = False
+        if deep_diff and has_two_versions and (deadline is None or (deadline - time.monotonic()) > 0.5):
+            with deep_lock:
+                if deep_counter[0] < max_deep_pairs:
+                    deep_counter[0] += 1
+                    do_deep = True
+
+        if do_deep:
             v1_struct: dict[str, Any] = {}
             vf_struct: dict[str, Any] = {}
             if aid and ver_num >= 2:
-                v1_struct = _fetch_arxiv_version_struct(aid, "v1")
-                vf_struct = _fetch_arxiv_version_struct(aid, preprint_latest_ver)
+                v1_struct = _fetch_arxiv_version_struct(aid, "v1", deadline=deadline)
+                vf_struct = _fetch_arxiv_version_struct(aid, preprint_latest_ver, deadline=deadline)
             elif binfo and binfo.get("versions"):
                 v1_xml_url = binfo["versions"][0].get("jatsxml")
                 if v1_xml_url:
                     try:
-                        v1_struct = _parse_jats_xml_struct(bs._http_get(v1_xml_url, min_interval=0.25, timeout=12), "biorxiv_jats")
+                        v1_struct = _parse_jats_xml_struct(bs._http_get(v1_xml_url, min_interval=0.25, timeout=12, deadline=deadline), "biorxiv_jats")
                     except Exception:  # noqa: BLE001
                         pass
                 pmcid = (oa_hit or {}).get("pmcid") or (s2_hit or {}).get("pmcid") or ""
@@ -1849,19 +2515,19 @@ def resolve_papers(
                             {"db": "pmc", "id": pmcid, "retmode": "xml", "tool": "bear-research-skills"},
                             min_interval=0.35,
                             timeout=15,
+                            deadline=deadline,
                         )
                         vf_struct = _parse_jats_xml_struct(pmc_raw, "pmc_xml")
                     except Exception:  # noqa: BLE001
                         pass
                 elif len(binfo["versions"]) >= 2 and binfo["versions"][-1].get("jatsxml"):
                     try:
-                        vf_struct = _parse_jats_xml_struct(bs._http_get(binfo["versions"][-1]["jatsxml"], min_interval=0.25, timeout=12), "biorxiv_jats")
+                        vf_struct = _parse_jats_xml_struct(bs._http_get(binfo["versions"][-1]["jatsxml"], min_interval=0.25, timeout=12, deadline=deadline), "biorxiv_jats")
                     except Exception:  # noqa: BLE001
                         pass
 
-            # Paid OA full-text fallback when one side has published URL but no XML/arXiv vN
             if v1_struct and not vf_struct and formal_url and budget.has_paid_extract():
-                pages = _paid_extract_pages([formal_url], "Extract full paper headings, tables, figures, and references.", budget)
+                pages = _paid_extract_pages([formal_url], "Extract full paper headings, tables, figures, and references.", budget, target_id=tid, deadline=deadline)
                 if pages:
                     vf_struct = _parse_markdown_struct(pages[0]["text"], pages[0]["transport"])
 
@@ -1888,16 +2554,14 @@ def resolve_papers(
             )
             diff_tier = "abstract_and_refs_diff" if diff_data["has_observable_delta"] else "metadata_only"
 
-        # Review extraction (verified OpenReview forum when available via Parallel/Exa)
         review_tier = "inferred_from_diff" if diff_data["has_observable_delta"] else "none"
         verified_reviews: list[str] = []
         review_transport = ""
-        if deep_diff and or_hit and or_hit.get("forum_url") and not or_hit.get("is_corr_mirror") and budget.has_paid_extract():
-            extracted_tier, verified_reviews, review_transport = _extract_verified_reviews(or_hit["forum_url"], budget)
+        if deep_diff and or_hit and or_hit.get("forum_url") and not or_hit.get("is_corr_mirror") and budget.has_paid_extract() and (deadline is None or (deadline - time.monotonic()) > 0.5):
+            extracted_tier, verified_reviews, review_transport = _extract_verified_reviews(or_hit["forum_url"], budget, target_id=tid, deadline=deadline)
             if extracted_tier == "verified_review_record":
                 review_tier = "verified_review_record"
 
-        # Unmixed timeline anchors & dated-version accounting
         dated_versions: list[dict[str, str]] = []
         if binfo and binfo.get("versions"):
             dated_versions = [
@@ -1940,6 +2604,7 @@ def resolve_papers(
             "review_evidence_tier": review_tier,
             "review_transport": review_transport,
             "verified_review_excerpts": verified_reviews,
+            "verified_sources": verified_sources,
             "preprint_id": (f"arXiv:{aid}" if aid else (binfo.get("preprint_doi") if binfo else "")),
             "preprint_doi": preprint_doi,
             "preprint_v1_title": preprint_v1_title,
@@ -1991,23 +2656,61 @@ def resolve_papers(
             "abstract_truncated": False,
             "tldr": "",
             "citations": (oa_hit or {}).get("citations") or (s2_hit or {}).get("citations"),
-            "source": "+".join(s for s in (
-                "arxiv" if aid else "",
-                binfo["server"] if binfo else "",
-                "openalex" if oa_hit else "",
-                "s2" if s2_hit else "",
-                "crossref" if cr_hit else "",
-                "openreview" if or_hit else "",
-                "paid" if (paid_conf or review_transport) else "",
-            ) if s) or "evolve",
+            "source": "+".join(verified_sources),
             "bib": "",
             "evolve": evolve_payload,
         }
         bib_key = p["bib_key"] or bs._make_bib_key(item["authors"], item["year"], item["title"], item["doi"], idx + 1)
         item["bib"] = _build_evolve_bib(item, bib_key)
-        resolved_records.append(item)
+        return {
+            "idx": idx,
+            "slot_status": "verified",
+            "verified_sources": verified_sources,
+            "source_statuses": local_statuses,
+            "source_errors": local_errors,
+            "item": item,
+        }
 
-    return resolved_records
+    if pending_indices:
+        if deadline is None or (deadline - time.monotonic()) > 0.5:
+            p3_done = 0
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
+            fmap = {pool.submit(_phase3_worker, idx): idx for idx in pending_indices}
+            try:
+                wait_t = max(0.01, deadline - time.monotonic()) if deadline is not None else None
+                for fut in concurrent.futures.as_completed(fmap, timeout=wait_t):
+                    idx = fmap[fut]
+                    try:
+                        res = fut.result()
+                        slots[idx]["slot_status"] = res["slot_status"]
+                        slots[idx]["verified_sources"] = res["verified_sources"]
+                        slots[idx]["source_statuses"] = res["source_statuses"]
+                        slots[idx]["source_errors"] = res["source_errors"]
+                        slots[idx]["item"] = res["item"]
+                    except Exception as exc:  # noqa: BLE001
+                        slots[idx]["slot_status"] = "budget_exceeded" if isinstance(exc, bs.BudgetExceededError) else "unverified_network_failed"
+                        slots[idx]["source_errors"]["phase3"] = bs._redact_secrets(str(exc))
+                    p3_done += 1
+                    if p3_done % 5 == 0:
+                        _save_evolve_checkpoint(checkpoint_path, fingerprint=fp, phase="phase3", slots=slots, global_warnings=global_warnings, budget=budget)
+            except concurrent.futures.TimeoutError:
+                pass
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
+
+            for fut, idx in fmap.items():
+                if not fut.done() and slots[idx]["slot_status"] == "pending":
+                    fut.cancel()
+                    slots[idx]["slot_status"] = "budget_exceeded"
+                    slots[idx]["source_statuses"]["phase3"] = "budget_exceeded"
+        else:
+            for idx in pending_indices:
+                slots[idx]["slot_status"] = "budget_exceeded"
+                slots[idx]["source_statuses"]["phase3"] = "budget_exceeded"
+
+    _save_evolve_checkpoint(checkpoint_path, fingerprint=fp, phase="completed", slots=slots, global_warnings=global_warnings, budget=budget)
+    summary = _summarize_evolve_slots(slots, global_warnings)
+    return summary if return_slots else summary["items"]
 
 
 def _build_evolve_bib(item: dict[str, Any], key: str, promote_accepted: bool = False) -> str:
@@ -2160,6 +2863,12 @@ def run_bib_upgrade(
     out_dir: Path,
     budget: PaidBudgetTracker,
     include_accepted: bool = False,
+    *,
+    workers: int = 3,
+    max_targets: int = 20,
+    deadline: float | None = None,
+    checkpoint_path: Path | None = None,
+    resume: bool = False,
 ) -> dict[str, Any]:
     raw_bib = bib_path.read_text(encoding="utf-8-sig")
     parsed_entries = _parse_bib_entries(raw_bib)
@@ -2190,46 +2899,94 @@ def run_bib_upgrade(
         targets.append(p)
         entry_map.append(ent)
 
-    items = resolve_papers(targets, budget=budget, deep_diff=False) if targets else []
+    resolved = resolve_papers(
+        targets,
+        budget=budget,
+        deep_diff=False,
+        workers=workers,
+        max_targets=max_targets,
+        deadline=deadline,
+        checkpoint_path=checkpoint_path,
+        resume=resume,
+        return_slots=True,
+    ) if targets else {
+        "ok": True,
+        "status": "ok",
+        "exit_code": 0,
+        "verified_count": 0,
+        "total_targets": 0,
+        "truncated_targets": [],
+        "warnings": [],
+        "items": [],
+        "slots": [],
+    }
+    slots = resolved["slots"]
+    items = resolved["items"]
 
     allowed_stages = {"published_confirmed"}
     if include_accepted:
         allowed_stages.add("accepted_signal")
 
+    target_bib = (bib_out or (out_dir.parent / "references_upgraded.bib" if out_dir.name == ".raw" else out_dir / "references_upgraded.bib")).resolve()
+    if target_bib == bib_path.resolve():
+        raise ValueError(f"Refusing to overwrite input .bib file: {bib_path}")
+
     upgraded_chunks: list[str] = []
     cursor = 0
     report_rows: list[dict[str, Any]] = []
     upgraded_count = 0
-    for ent, item in zip(entry_map, items):
-        ev = item["evolve"]
-        stage = ev["lifecycle_stage"]
+    for idx, ent in enumerate(entry_map):
+        slot = slots[idx]
+        slot_st = slot.get("slot_status")
+        item = slot.get("item")
         upgraded_chunks.append(raw_bib[cursor:ent["start"]])
-        if stage in allowed_stages:
-            # Strict preservation of original citekey!
-            new_bib = _build_evolve_bib(item, ent["citekey"], promote_accepted=include_accepted)
-            upgraded_chunks.append(new_bib)
-            upgraded_count += 1
-            action = "UPGRADED"
+        if slot_st == "verified" and isinstance(item, dict):
+            ev = item["evolve"]
+            stage = ev["lifecycle_stage"]
+            if stage in allowed_stages:
+                new_bib = _build_evolve_bib(item, ent["citekey"], promote_accepted=include_accepted)
+                upgraded_chunks.append(new_bib)
+                upgraded_count += 1
+                action = "UPGRADED"
+            else:
+                upgraded_chunks.append(ent["raw"])
+                action = "KEPT_AS_IS"
+            row_venue = item["venue"]
+            row_year = item["year"]
+            row_doi = ev.get("formal_doi") or ""
+            row_pre_doi = ev.get("preprint_doi") or ""
+            row_url = ev.get("formal_url") or item.get("url") or ""
         else:
             upgraded_chunks.append(ent["raw"])
-            action = "KEPT_AS_IS"
+            action_map = {
+                "skipped_max_targets": "SKIPPED_MAX_TARGETS",
+                "budget_exceeded": "BUDGET_EXCEEDED",
+                "not_found": "NOT_FOUND",
+                "unverified_network_failed": "UNVERIFIED_FAILED",
+            }
+            action = action_map.get(str(slot_st), "UNVERIFIED_FAILED")
+            stage = str(slot_st or "unverified")
+            row_venue = ent["fields"].get("journal") or ent["fields"].get("howpublished") or "Preprint"
+            row_year = ent["fields"].get("year") or ""
+            row_doi = ""
+            row_pre_doi = ent["fields"].get("doi") or ""
+            row_url = ent["fields"].get("url") or ""
         cursor = ent["end"]
         report_rows.append({
+            "input_index": idx,
             "citekey": ent["citekey"],
             "action": action,
             "lifecycle_stage": stage,
             "old_venue": ent["fields"].get("journal") or ent["fields"].get("howpublished") or "Preprint",
-            "new_venue": item["venue"],
-            "new_year": item["year"],
-            "doi": ev.get("formal_doi") or "",
-            "preprint_doi": ev.get("preprint_doi") or "",
-            "formal_url": ev.get("formal_url") or item.get("url") or "",
+            "new_venue": row_venue,
+            "new_year": row_year,
+            "doi": row_doi,
+            "preprint_doi": row_pre_doi,
+            "formal_url": row_url,
         })
     upgraded_chunks.append(raw_bib[cursor:])
 
-    target_bib = bib_out or (out_dir.parent / "references_upgraded.bib" if out_dir.name == ".raw" else out_dir / "references_upgraded.bib")
-    target_bib.parent.mkdir(parents=True, exist_ok=True)
-    target_bib.write_text("".join(upgraded_chunks), encoding="utf-8")
+    bs._atomic_write_text(target_bib, "".join(upgraded_chunks))
 
     md_lines = [
         f"# BibTeX 预印本转正核查账本（{bib_path.name}）",
@@ -2244,16 +3001,20 @@ def run_bib_upgrade(
         doi_disp = r["doi"] or (f"(无正式DOI · {r['preprint_doi']})" if r["preprint_doi"] else "—")
         md_lines.append(f"| `{r['citekey']}` | {r['action']} | `{r['lifecycle_stage']}` | {r['old_venue']} | {r['new_venue']} | {r['new_year']} | {doi_disp} |")
     report_md_path = target_bib.parent / "bib_upgrade_report.md"
-    report_md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    bs._atomic_write_text(report_md_path, "\n".join(md_lines) + "\n")
 
     return {
-        "ok": True,
+        "ok": resolved["ok"],
+        "status": resolved["status"],
+        "exit_code": resolved["exit_code"],
         "mode": "bib_upgrade",
         "source_bib": str(bib_path),
         "upgraded_bib": str(target_bib),
         "upgrade_report_md": str(report_md_path),
         "preprints_scanned": len(entry_map),
         "upgraded_count": upgraded_count,
+        "truncated_targets": resolved["truncated_targets"],
+        "warnings": resolved["warnings"],
         "rows": report_rows,
         "items": items,
         "paid_usage": budget.summary(),
@@ -2272,6 +3033,11 @@ def run_watchlist(
     force: bool,
     budget: PaidBudgetTracker,
     deep_diff: bool,
+    workers: int = 3,
+    max_targets: int = 20,
+    deadline: float | None = None,
+    checkpoint_path: Path | None = None,
+    resume: bool = False,
 ) -> dict[str, Any]:
     watchlist_path.parent.mkdir(parents=True, exist_ok=True)
     if watchlist_path.is_file():
@@ -2305,12 +3071,39 @@ def run_watchlist(
                 continue
             to_check.append((tk, rec["parsed_input"]))
 
-    items: list[dict[str, Any]] = []
     deltas: list[dict[str, Any]] = []
+    refreshed_verified = 0
+    resolved = {
+        "ok": True,
+        "status": "ok",
+        "exit_code": 0,
+        "truncated_targets": [],
+        "warnings": [],
+        "items": [],
+        "slots": [],
+    }
     if to_check:
-        items = resolve_papers([x[1] for x in to_check], budget=budget, deep_diff=deep_diff, max_deep_pairs=4)
+        resolved = resolve_papers(
+            [x[1] for x in to_check],
+            budget=budget,
+            deep_diff=deep_diff,
+            max_deep_pairs=4,
+            workers=workers,
+            max_targets=max_targets,
+            deadline=deadline,
+            checkpoint_path=checkpoint_path,
+            resume=resume,
+            return_slots=True,
+        )
+        slots = resolved["slots"]
         now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        for (tk, _), item in zip(to_check, items):
+        for idx, (tk, _) in enumerate(to_check):
+            slot = slots[idx]
+            if slot.get("slot_status") != "verified" or not isinstance(slot.get("item"), dict):
+                # Preserve original snapshot and last_checked_at on failed/truncated/not_found refresh
+                continue
+            refreshed_verified += 1
+            item = slot["item"]
             prev = by_key[tk]
             ev = item["evolve"]
             changes: list[str] = []
@@ -2353,18 +3146,23 @@ def run_watchlist(
         "count": len(updated_entries),
         "entries": updated_entries,
     }
-    watchlist_path.write_text(json.dumps(out_doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    bs._atomic_write_json(watchlist_path, out_doc)
     all_items = [e["snapshot"] for e in updated_entries if isinstance(e.get("snapshot"), dict)]
     for idx, it in enumerate(all_items, start=1):
         it["item_id"] = f"ev:{idx}"
     return {
-        "ok": True,
+        "ok": resolved["ok"],
+        "status": resolved["status"],
+        "exit_code": resolved["exit_code"],
         "mode": "watchlist",
         "watchlist_file": str(watchlist_path),
         "total_tracked": len(updated_entries),
-        "refreshed_count": len(to_check),
+        "refreshed_count": refreshed_verified,
+        "attempted_count": len(to_check),
         "delta_count": len(deltas),
         "deltas": deltas,
+        "truncated_targets": resolved["truncated_targets"],
+        "warnings": resolved["warnings"],
         "items": all_items,
         "paid_usage": budget.summary(),
     }
@@ -2373,14 +3171,9 @@ def run_watchlist(
 def _select_from_raw(raw_dir: Path, limit: int) -> list[dict[str, Any]]:
     candidates: list[tuple[int, dict[str, Any]]] = []
     seen_norm: set[str] = set()
-    for jf in sorted(raw_dir.glob("*.json")):
-        try:
-            doc = json.loads(jf.read_text(encoding="utf-8-sig"))
-        except Exception:  # noqa: BLE001
-            continue
-        if not isinstance(doc, dict) or "items" not in doc:
-            continue
-        for it in (doc.get("items") or []):
+    for _jf, doc in bs.load_raw_records(raw_dir):
+        raw_items = doc if isinstance(doc, list) else (doc.get("items") or doc.get("results") or [])
+        for it in raw_items:
             if not isinstance(it, dict):
                 continue
             nt = bs._normalize_title(it.get("title") or "")
@@ -2413,31 +3206,46 @@ def _write_evolve_outputs(
     query_label: str,
     budget: PaidBudgetTracker,
     extra_meta: dict[str, Any] | None = None,
+    *,
+    status: str = "ok",
+    ok_flag: bool = True,
+    warnings: list[str] | None = None,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     ts_ms = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:19]
     safe_prefix = re.sub(r"[^a-zA-Z0-9_-]+", "_", prefix or "evolve").strip("_") or "evolve"
-    json_path = out_dir / f"{safe_prefix}-{ts_ms}.json"
-    bib_path = out_dir / f"{safe_prefix}-{ts_ms}.bib"
+    attempt_id = bs._allocate_attempt_id(out_dir, safe_prefix)
+    uniq_suffix = attempt_id.replace("#", "_r")
+    stem = f"{safe_prefix}-{uniq_suffix}-{ts_ms}" if uniq_suffix != safe_prefix else f"{safe_prefix}-{ts_ms}"
+    json_path = out_dir / f"{stem}.json"
+    bib_path = out_dir / f"{stem}.bib"
     retrieved_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    # Assign unique prefixed item_ids so multiple evolve files in same dir never collide on ev:1
+    for idx, it in enumerate(items, start=1):
+        it["item_id"] = f"{attempt_id}:{idx}"
+
+    warn_list = list(warnings or [])
     doc = {
-        "ok": True,
-        "status": "ok",
+        "record_type": "bear_evolve_result",
+        "ok": ok_flag,
+        "status": status,
         "version": BEAR_VERSION,
         "retrieved_at": retrieved_at,
         "query_id": safe_prefix,
+        "attempt_id": attempt_id,
         "query": query_label,
         "backend_used": "evolve(arxiv+openalex+s2+crossref+openreview" + ("+paid" if budget.searches_used or budget.extracts_used else "") + ")",
         "mode": "evolve",
-        "count": len(items),
+        "warnings": warn_list,
+        "count": len(items) if status != "budget_exceeded" or items else None,
         "paid_usage": budget.summary(),
         "extra_meta": extra_meta or {},
         "items": items,
     }
-    json_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    bs._atomic_write_json(json_path, doc)
     bib_entries = [it["bib"].strip() for it in items if it.get("bib")]
-    bib_path.write_text("\n\n".join(bib_entries) + ("\n" if bib_entries else ""), encoding="utf-8")
+    bs._atomic_write_text(bib_path, "\n\n".join(bib_entries) + ("\n" if bib_entries else ""))
 
     digest = []
     for it in items:
@@ -2461,10 +3269,13 @@ def _write_evolve_outputs(
             "verified_review_excerpts_count": len(ev.get("verified_review_excerpts") or []),
         })
     return {
-        "ok": True,
-        "status": "ok",
+        "ok": ok_flag,
+        "status": status,
         "version": BEAR_VERSION,
-        "count": len(items),
+        "attempt_id": attempt_id,
+        "warnings": warn_list,
+        "count": doc["count"],
+        "out_dir": str(out_dir),
         "json_file": str(json_path),
         "bib_file": str(bib_path),
         "paid_usage": budget.summary(),
@@ -2474,6 +3285,7 @@ def _write_evolve_outputs(
 
 def main() -> int:
     bs._configure_stdio()
+    t_start = time.monotonic()
     parser = argparse.ArgumentParser(description="Bidirectional preprint<->published lineage, diff & review forensics.")
     parser.add_argument("targets", nargs="*", default=[], help="arXiv IDs, DOIs, OpenReview URLs, or English titles.")
     parser.add_argument("--papers-file", default="", help="JSON array or newline-delimited targets file.")
@@ -2491,44 +3303,216 @@ def main() -> int:
     parser.add_argument("--no-paid", action="store_true", help="Disable Exa/Parallel paid API calls.")
     parser.add_argument("--max-paid-searches", type=int, default=10, help="Hard cap on paid search API calls (default: 10).")
     parser.add_argument("--max-paid-extracts", type=int, default=6, help="Hard cap on paid extract API calls (default: 6).")
-    parser.add_argument("--out", default="./bear-evolve-output/.raw", help="Output .raw directory.")
+    parser.add_argument("--max-targets", type=int, default=20, help="Max targets processed per invocation (default: 20).")
+    parser.add_argument("--time-budget", type=float, default=300.0, help="Wall-clock seconds budget per invocation (default: 300).")
+    parser.add_argument("--workers", type=int, default=3, help="Concurrent workers (1-4, default: 3).")
+    parser.add_argument("--resume", action="store_true", help="Resume from evolve_checkpoint.json and paid_budget_ledger.json.")
+    parser.add_argument("--_worker-mode", default="", help=argparse.SUPPRESS)
+    parser.add_argument("--out", default="", help="Output .raw directory (defaults to BEAR_OUTPUT_DIR / BEAR_RUN_DIR / isolated temp dir).")
     parser.add_argument("--prefix", default="evolve", help="Output filename prefix.")
     parser.add_argument("--show", nargs="+", default=None, help="Inspect full resolved record(s) from --out dir.")
     parser.add_argument("--env-file", default=None, help="Optional extra .env file.")
+    parser.add_argument("--version", action="store_true", help="Print bear-research-skills script version.")
     args = parser.parse_args()
 
-    out_dir = Path(args.out)
-    if args.show:
-        print(json.dumps(bs._show_items(out_dir, args.show), ensure_ascii=False, indent=2))
+    if args.version:
+        print(json.dumps({"ok": True, "version": BEAR_VERSION}))
         return 0
+
+    def _invalid_arg(msg: str) -> int:
+        print(json.dumps({"ok": False, "status": "invalid_arguments", "version": BEAR_VERSION, "error": msg}, ensure_ascii=False, indent=2))
+        return 2
+
+    if not math.isfinite(args.time_budget) or args.time_budget <= 0 or args.time_budget > 7200:
+        return _invalid_arg("--time-budget must be a finite number in (0, 7200]")
+    if args.max_targets < 1 or args.max_targets > 200:
+        return _invalid_arg("--max-targets must be between 1 and 200")
+    if args.workers < 1 or args.workers > 4:
+        return _invalid_arg("--workers must be between 1 and 4")
+    if args.limit < 1 or args.limit > 100:
+        return _invalid_arg("--limit must be between 1 and 100")
+
+    if args.show:
+        show_dir = bs._resolve_default_out_dir(args.out) if args.out else bs._resolve_default_out_dir("./bear-research-output/.raw")
+        print(json.dumps(bs._show_items(show_dir, args.show), ensure_ascii=False, indent=2))
+        return 0
+
+    out_dir = bs._resolve_default_out_dir(args.out)
+
+    # Supervisor spawns worker child for process-level wall-clock enforcement
+    if not args._worker_mode:
+        if not (args.bib or args.watchlist or args.targets or args.papers_file or args.from_raw):
+            parser.error("Provide targets, --papers-file, --from-raw, --bib, --watchlist, or --show")
+
+        eff_budget = float(args.time_budget)
+        deadline = t_start + eff_budget
+        reserve = min(0.5, max(0.15, eff_budget * 0.2), eff_budget * 0.5)
+        if (deadline - reserve - time.monotonic()) <= 0:
+            print(json.dumps({
+                "ok": False,
+                "status": "budget_exceeded",
+                "version": BEAR_VERSION,
+                "out_dir": str(out_dir),
+                "count": None,
+                "warnings": ["wall_clock_budget_exceeded_before_start"],
+            }, ensure_ascii=False, indent=2))
+            return 0
+
+        out_dir.mkdir(parents=True, exist_ok=True)
+        run_tok = f"ev-{dt.datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}"
+        summary_path = out_dir / f".evolve_summary_{run_tok}.json"
+        job_path = out_dir / f".evolve_job_{run_tok}.json"
+        bs._atomic_write_json(job_path, {
+            "record_type": "bear_supervisor_job",
+            "out_dir": str(out_dir),
+            "deadline_epoch": time.time() + max(0.05, deadline - reserve - time.monotonic()),
+            "summary_out": str(summary_path),
+        })
+
+        worker_cmd = [
+            sys.executable, "-B", str(Path(__file__).resolve()),
+            "--_worker-mode", str(job_path),
+            "--out", str(out_dir),
+            "--prefix", args.prefix,
+            "--limit", str(args.limit),
+            "--max-deep-pairs", str(args.max_deep_pairs),
+            "--max-paid-searches", str(args.max_paid_searches),
+            "--max-paid-extracts", str(args.max_paid_extracts),
+            "--max-targets", str(args.max_targets),
+            "--time-budget", str(args.time_budget),
+            "--workers", str(args.workers),
+            *args.targets,
+        ]
+        if args.papers_file:
+            worker_cmd.extend(["--papers-file", args.papers_file])
+        if args.from_raw:
+            worker_cmd.extend(["--from-raw", args.from_raw])
+        if args.bib:
+            worker_cmd.extend(["--bib", args.bib])
+        if args.bib_out:
+            worker_cmd.extend(["--bib-out", args.bib_out])
+        if args.include_accepted:
+            worker_cmd.append("--include-accepted")
+        if args.watchlist:
+            worker_cmd.extend(["--watchlist", args.watchlist])
+        if args.add:
+            worker_cmd.append("--add")
+        if args.refresh:
+            worker_cmd.append("--refresh")
+        if args.force:
+            worker_cmd.append("--force")
+        if args.no_deep_diff:
+            worker_cmd.append("--no-deep-diff")
+        if args.no_paid:
+            worker_cmd.append("--no-paid")
+        if args.resume:
+            worker_cmd.append("--resume")
+        if args.env_file:
+            worker_cmd.extend(["--env-file", args.env_file])
+
+        popen_kwargs: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        if os.name == "nt":  # pragma: no cover
+            popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
+        else:
+            popen_kwargs["start_new_session"] = True
+
+        proc = subprocess.Popen(worker_cmd, **popen_kwargs)
+        timed_out = False
+        try:
+            proc.wait(timeout=max(0.0, deadline - reserve - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            bs._kill_process_tree(proc, deadline - 0.08)
+
+        final_doc: dict[str, Any] | None = None
+        rc = proc.returncode if (not timed_out and proc.returncode is not None) else 0
+        if not timed_out and summary_path.is_file():
+            try:
+                final_doc = json.loads(summary_path.read_text(encoding="utf-8-sig"))
+            except Exception:  # noqa: BLE001
+                final_doc = None
+
+        if final_doc is None:
+            ck_path = out_dir / "evolve_checkpoint.json"
+            partial_items: list[dict[str, Any]] = []
+            warnings = ["wall_clock_budget_exceeded"]
+            if ck_path.is_file():
+                try:
+                    ck = json.loads(ck_path.read_text(encoding="utf-8-sig"))
+                    partial_items = [s["item"] for s in (ck.get("slots") or []) if isinstance(s, dict) and s.get("slot_status") == "verified" and isinstance(s.get("item"), dict)]
+                except Exception:  # noqa: BLE001
+                    pass
+            final_doc = {
+                "ok": len(partial_items) > 0,
+                "status": "budget_exceeded",
+                "version": BEAR_VERSION,
+                "out_dir": str(out_dir),
+                "count": len(partial_items) if partial_items else None,
+                "checkpoint_file": str(ck_path) if ck_path.is_file() else "",
+                "warnings": warnings,
+            }
+            rc = 0
+
+        for tmp_p in (job_path, summary_path):
+            try:
+                if tmp_p.is_file():
+                    tmp_p.unlink()
+            except OSError:
+                pass
+        print(json.dumps(final_doc, ensure_ascii=False, indent=2))
+        return rc
+
+    # Worker mode
+    job_doc = json.loads(Path(args._worker_mode).read_text(encoding="utf-8-sig"))
+    out_dir = Path(job_doc["out_dir"])
+    deadline = time.monotonic() + (float(job_doc["deadline_epoch"]) - time.time())
+    summary_out = Path(job_doc["summary_out"])
 
     bs.load_credentials(args.env_file)
     budget = PaidBudgetTracker(
         allow_paid=not args.no_paid,
         max_searches=args.max_paid_searches,
         max_extracts=args.max_paid_extracts,
+        ledger_path=out_dir / "paid_budget_ledger.json",
+        resume=args.resume,
     )
+    ck_path = out_dir / "evolve_checkpoint.json"
 
     if args.bib:
-        bib_res = run_bib_upgrade(
-            Path(args.bib).expanduser().resolve(),
-            Path(args.bib_out).expanduser().resolve() if args.bib_out else None,
-            out_dir,
-            budget,
-            include_accepted=args.include_accepted,
-        )
+        try:
+            bib_res = run_bib_upgrade(
+                Path(args.bib).expanduser().resolve(),
+                Path(args.bib_out).expanduser().resolve() if args.bib_out else None,
+                out_dir,
+                budget,
+                include_accepted=args.include_accepted,
+                workers=args.workers,
+                max_targets=args.max_targets,
+                deadline=deadline,
+                checkpoint_path=ck_path,
+                resume=args.resume,
+            )
+        except ValueError as exc:
+            bs._atomic_write_json(summary_out, {"ok": False, "status": "invalid_arguments", "error": str(exc)})
+            return 2
         written = _write_evolve_outputs(
             bib_res["items"], out_dir, args.prefix, f"bib-upgrade:{Path(args.bib).name}", budget,
             extra_meta={
                 "upgraded_bib": bib_res["upgraded_bib"],
                 "upgraded_count": bib_res["upgraded_count"],
+                "truncated_targets": bib_res["truncated_targets"],
                 "rows": bib_res["rows"],
             },
+            status=bib_res["status"],
+            ok_flag=bib_res["ok"],
+            warnings=bib_res["warnings"],
         )
         bib_res["json_file"] = written["json_file"]
+        bib_res["out_dir"] = str(out_dir)
         bib_res.pop("items", None)
-        print(json.dumps(bib_res, ensure_ascii=False, indent=2))
-        return 0
+        exit_c = int(bib_res.pop("exit_code", 0))
+        bs._atomic_write_json(summary_out, bib_res)
+        return exit_c
 
     parsed_inputs: list[dict[str, Any]] = [_parse_identifier(t) for t in args.targets if bs._clean_text(t)]
     if args.papers_file:
@@ -2556,31 +3540,57 @@ def main() -> int:
             force=args.force,
             budget=budget,
             deep_diff=not args.no_deep_diff,
+            workers=args.workers,
+            max_targets=args.max_targets,
+            deadline=deadline,
+            checkpoint_path=ck_path,
+            resume=args.resume,
         )
         written = _write_evolve_outputs(
             wl_res["items"], out_dir, args.prefix, f"watchlist:{Path(args.watchlist).name}", budget,
-            extra_meta={"deltas": wl_res["deltas"], "total_tracked": wl_res["total_tracked"]},
+            extra_meta={"deltas": wl_res["deltas"], "total_tracked": wl_res["total_tracked"], "truncated_targets": wl_res["truncated_targets"]},
+            status=wl_res["status"],
+            ok_flag=wl_res["ok"],
+            warnings=wl_res["warnings"],
         )
         wl_res["json_file"] = written["json_file"]
         wl_res["bib_file"] = written["bib_file"]
+        wl_res["out_dir"] = str(out_dir)
         wl_res.pop("items", None)
-        print(json.dumps(wl_res, ensure_ascii=False, indent=2))
-        return 0
+        exit_c = int(wl_res.pop("exit_code", 0))
+        bs._atomic_write_json(summary_out, wl_res)
+        return exit_c
 
     if not parsed_inputs:
-        parser.error("Provide targets, --papers-file, --from-raw, --bib, --watchlist, or --show")
+        bs._atomic_write_json(summary_out, {"ok": False, "status": "invalid_arguments", "error": "No targets provided"})
+        return 2
 
-    items = resolve_papers(
+    resolved = resolve_papers(
         parsed_inputs,
         budget=budget,
         deep_diff=not args.no_deep_diff,
         max_deep_pairs=args.max_deep_pairs,
+        workers=args.workers,
+        max_targets=args.max_targets,
+        deadline=deadline,
+        checkpoint_path=ck_path,
+        resume=args.resume,
+        return_slots=True,
     )
     summary = _write_evolve_outputs(
-        items, out_dir, args.prefix, " | ".join(p["raw_input"][:50] for p in parsed_inputs[:4]), budget
+        resolved["items"],
+        out_dir,
+        args.prefix,
+        " | ".join(p["raw_input"][:50] for p in parsed_inputs[:4]),
+        budget,
+        extra_meta={"truncated_targets": resolved["truncated_targets"]},
+        status=resolved["status"],
+        ok_flag=resolved["ok"],
+        warnings=resolved["warnings"],
     )
-    print(json.dumps(summary, ensure_ascii=False, indent=2))
-    return 0
+    summary["truncated_targets"] = resolved["truncated_targets"]
+    bs._atomic_write_json(summary_out, summary)
+    return int(resolved["exit_code"])
 
 
 if __name__ == "__main__":

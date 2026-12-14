@@ -5,11 +5,11 @@ description: >
   relationships around a core concept or method. Use when the user asks what neighbors a topic
   has, wants a conceptual landscape, or says "画研究版图/周边概念关系/相关方向". Do not use for
   historical lineage (bear-trace) or combined onboarding (bear-onboard).
-license: CC-BY-NC-SA-4.0
+license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # bear-map — 领域周边概念版图测绘
@@ -23,7 +23,7 @@ metadata:
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性渲染防碰撞胶囊星图）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
-> 首次引导与跨语言强制：若 Step 0 `--check` 返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接开始检索。将核心主题及其邻域术语转译为标准英文检索词；最多精选 6–8 个高相关邻域概念，避免星图过密失焦。
+> 首次引导与预算约定：`bear_search.py --check` 为只读检测；若返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接开始检索。常规任务建议 ≤ 2 轮、单次 ≤ 8 条 / 180 秒、累计 ≤ 10 条 / 360 秒；将核心主题及其邻域术语转译为标准英文检索词；最多精选 6–8 个高相关邻域概念（`neighbors <= 8` 上限），避免星图过密失焦。
 
 ## 工作流（初版图扫描 × 邻域分支锚定）
 
@@ -45,11 +45,12 @@ metadata:
 - **行动方案（`actions`）与研究方向（`research_directions`）**：提供面向不同科研目标的技术选型路径，以及跨邻域交叉融合的开放研究方向。
 
 ```bash
+python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-map --topic "<核心概念>" --out-spec "./<slug>/.raw/report_spec.json"
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```
 
 ## 边界
 
-- 每个星图节点必须至少绑定 1 篇真实检索文献（`eids`），严禁无文献支撑的臆想概念上榜。
+- 常规邻域节点（`neighbors[]`，最多 8 个）必须至少绑定 1 篇真实检索文献（`eids`）；仅针对经检索证实暂无直接文献关联但机理重要的过渡/边界假设，才允许设置 `"unanchored_hypothesis": true` 并填写 `hypothesis_rationale` 说明推断依据，严禁伪造 `eids` 或混充已实证邻居。
 - 产出：终端 TUI 摘要 + `./<slug>/report.md`（含合法 Mermaid `flowchart LR`）、`report.html`、`references.bib`。

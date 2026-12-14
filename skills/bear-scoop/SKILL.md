@@ -5,11 +5,11 @@ description: >
   collisions into direct overlaps, method twins, problem twins, and neighbors. Use when the user
   asks whether an idea has been done, requests a novelty/scoop check, or says "查重/防撞车/创新性评估"
   (optionally pass -r for recent 2-year preprints). Do not use for concept landscaping (bear-map).
-license: CC-BY-NC-SA-4.0
+license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # bear-scoop — 研究撞车排查与四轴重叠判别
@@ -23,7 +23,7 @@ metadata:
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性渲染 `report.html` 极坐标防碰撞雷达图）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
-> 首次引导与参数提示：若 Step 0 `--check` 返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接开始检索。若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库。
+> 首次引导与预算约定：`bear_search.py --check` 为只读检测；若返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接开始检索。常规任务建议 ≤ 2 轮、单次 ≤ 8 条 / 180 秒、累计 ≤ 10 条 / 360 秒；若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库并剔除无日期不确定条目。
 
 ## 工作流（广度六维 × 重点升档复跑）
 
@@ -55,6 +55,7 @@ metadata:
 - **行动方案（`actions`）与研究方向（`research_directions`）**：给出选题定位微调/标题改写方案，以及避开撞车的高潜力衍生切入课题。
 
 ```bash
+python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-scoop --topic "<想法标题>" --out-spec "./<slug>/.raw/report_spec.json"
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```

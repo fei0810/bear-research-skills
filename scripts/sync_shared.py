@@ -90,7 +90,31 @@ def _readme_outside_changelog(text: str) -> str:
     return before + after
 
 
-def _validate_skill_md(skill: str, skill_md: Path, errors: list[str]) -> tuple[str, str] | None:
+EXPECTED_LICENSE = "MIT AND CC-BY-NC-SA-4.0"
+
+
+def _read_canonical_version(errors: list[str]) -> str:
+    search_py = SHARED_DIR / "scripts" / "bear_search.py"
+    evolve_py = SHARED_DIR / "scripts" / "bear_evolve.py"
+    render_py = SHARED_DIR / "scripts" / "bear_render.py"
+    m_search = re.search(r'(?m)^BEAR_VERSION\s*=\s*"([^"]+)"', search_py.read_text(encoding="utf-8"))
+    if not m_search:
+        errors.append(f"Missing BEAR_VERSION in {search_py}")
+        return ""
+    ver = m_search.group(1)
+    for derived in (evolve_py, render_py):
+        text = derived.read_text(encoding="utf-8")
+        if "BEAR_VERSION = bs.BEAR_VERSION" in text:
+            continue
+        m_drv = re.search(r'(?m)^BEAR_VERSION\s*=\s*"([^"]+)"', text)
+        if not m_drv or m_drv.group(1) != ver:
+            errors.append(f"BEAR_VERSION mismatch in {derived} (expected '{ver}')")
+    return ver
+
+
+def _validate_skill_md(
+    skill: str, skill_md: Path, errors: list[str], expected_version: str = ""
+) -> tuple[str, str] | None:
     if not skill_md.is_file():
         errors.append(f"Missing SKILL.md in {skill_md.parent}")
         return None
@@ -117,24 +141,55 @@ def _validate_skill_md(skill: str, skill_md: Path, errors: list[str]) -> tuple[s
             errors.append(f"Frontmatter name mismatch in {skill_md} (expected '{skill}')")
         elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?", name_m.group(1)):
             errors.append(f"Invalid Agent Skills name format in {skill_md}: {name_m.group(1)}")
+        lic_m = re.search(r'(?m)^license:\s*"?([^\n"]+)"?\s*$', fm)
+        if not lic_m or lic_m.group(1).strip() != EXPECTED_LICENSE:
+            errors.append(f"Frontmatter license mismatch in {skill_md} (expected '{EXPECTED_LICENSE}')")
+        if expected_version:
+            ver_m = re.search(r'(?m)^\s+version:\s*"?([^"\n]+)"?\s*$', fm)
+            if not ver_m or ver_m.group(1).strip() != expected_version:
+                errors.append(f"Frontmatter version mismatch in {skill_md} (expected '{expected_version}')")
     return skill_text, body_text
 
 
 def check_all() -> int:
     errors: list[str] = []
+    expected_version = _read_canonical_version(errors)
+    license_file = ROOT / "LICENSE"
+    if not license_file.is_file():
+        errors.append(f"Missing LICENSE file at {license_file}")
+
+    # Cleanliness check: reject __pycache__, .pyc/.pyo, and .DS_Store under shared/ and skills/
+    for watch_root in (SHARED_DIR, SKILLS_DIR):
+        for p in watch_root.rglob("*"):
+            if p.name == "__pycache__" or p.suffix in (".pyc", ".pyo") or p.name == ".DS_Store":
+                errors.append(f"Forbidden build/OS artifact in package tree: {p}")
+
     src_scripts = sorted(p for p in (SHARED_DIR / "scripts").glob("*.py") if p.is_file())
     src_refs = sorted(p for p in (SHARED_DIR / "references").glob("*.md") if p.is_file())
+    valid_script_names = {p.name for p in src_scripts}
+    valid_ref_names = {p.name for p in src_refs}
 
     for skill in SKILL_NAMES:
         sdir = SKILLS_DIR / skill
         skill_md = sdir / "SKILL.md"
-        parsed = _validate_skill_md(skill, skill_md, errors)
+        parsed = _validate_skill_md(skill, skill_md, errors, expected_version=expected_version)
         if parsed is None:
             continue
         skill_text, _ = parsed
         for req_link in ("(references/search-backends.md)", "(references/output-system.md)"):
             if req_link not in skill_text:
                 errors.append(f"Missing clickable relative link {req_link} in {skill_md}")
+
+        dst_scripts_dir = sdir / "scripts"
+        if dst_scripts_dir.is_dir():
+            for existing in dst_scripts_dir.iterdir():
+                if existing.name not in valid_script_names:
+                    errors.append(f"Stray non-mirrored file in scripts/: {existing}")
+        dst_refs_dir = sdir / "references"
+        if dst_refs_dir.is_dir():
+            for existing in dst_refs_dir.iterdir():
+                if existing.name not in valid_ref_names:
+                    errors.append(f"Stray non-mirrored file in references/: {existing}")
 
         for src in src_scripts:
             dst = sdir / "scripts" / src.name
@@ -152,7 +207,7 @@ def check_all() -> int:
     # Lightweight router skill validation (no mirrored shared scripts/references)
     router_dir = SKILLS_DIR / ROUTER_SKILL
     router_md = router_dir / "SKILL.md"
-    router_parsed = _validate_skill_md(ROUTER_SKILL, router_md, errors)
+    router_parsed = _validate_skill_md(ROUTER_SKILL, router_md, errors, expected_version=expected_version)
     if router_parsed is not None:
         _, router_body = router_parsed
         for target_skill in SKILL_NAMES:
@@ -196,8 +251,19 @@ def check_all() -> int:
         raw_text = src.read_text(encoding="utf-8").lower()
         if "scimaster" in raw_text:
             errors.append(f"Forbidden 'scimaster' mention in {src}")
-        if obj_src.get("license") and obj_src.get("license") != "CC-BY-NC-SA-4.0":
-            errors.append(f"Non-SPDX license in {src}: {obj_src.get('license')}")
+        if src.name == "plugin.json":
+            if obj_src.get("license") != EXPECTED_LICENSE:
+                errors.append(f"Invalid license in {src}: expected '{EXPECTED_LICENSE}', got '{obj_src.get('license')}'")
+            if expected_version and obj_src.get("version") != expected_version:
+                errors.append(f"Version mismatch in {src}: expected '{expected_version}', got '{obj_src.get('version')}'")
+        elif src.name == "marketplace.json":
+            plugins_list = obj_src.get("plugins") or []
+            if not isinstance(plugins_list, list) or not plugins_list:
+                errors.append(f"Missing plugins array in {src}")
+            elif expected_version:
+                for p_entry in plugins_list:
+                    if not isinstance(p_entry, dict) or p_entry.get("version") != expected_version:
+                        errors.append(f"Version mismatch in {src} plugin entry: expected '{expected_version}'")
 
     # Global forbidden strings check across docs & skills
     scan_targets = [
