@@ -143,6 +143,8 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 | **`bear-onboard`** | 概念版图 ＋ 演进脉络 | 跨方向冷启动调研，自动提取共现枢纽概念（Hubs）与新手精读路线 |
 | **`bear-propose`** | 查重 → 前提支撑 → 反证压力测试 | 形成开题计划前评估想法可行性、安全切入角与定位微调策略 |
 
+![Bear Research Skills 三个组合工作流：论点攻防、领域入门与立项评估](https://raw.githubusercontent.com/fei0810/bear-research-skills/gh-pages/assets/workflows.png)
+
 ---
 
 ## 跨学科实测样板库（免安装直接预览）
@@ -176,6 +178,8 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 ├── report.html         # 由 bear_render.py 确定性渲染的独立单文件 HTML + SVG 深度研究报告（含单篇精读卡、主题卡片、行动方案与 A4 打印）
 └── references.bib      # 全局去重并完成 LaTeX 特殊字符转义的标准 BibTeX
 ```
+
+![Bear Research Skills 统一四件套输出：TUI 摘要、report.md、report.html 与 references.bib](https://raw.githubusercontent.com/fei0810/bear-research-skills/gh-pages/assets/four-piece-output.png)
 
 ---
 
