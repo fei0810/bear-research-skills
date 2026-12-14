@@ -48,7 +48,7 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 
 本案例演示三种典型追踪路径：反向从 NeurIPS 2026 Spotlight 回溯 arXiv 初版 [E1]、正向从早期 arXiv 编号追至 ICLR 2024 正式版 [E2]，以及从 bioRxiv 预印本追踪至 Nature Methods 期刊发表 [E3]。其中两篇 arXiv 论文均获取了全文本差异，真实记录了定稿前后的写法转变。
 
-三篇成果的出版周期与修订方式分化清晰。两篇系统工程向论文在正文定型后走不同道路：[E1] 收敛标题夸张承诺并缩减背景章节；[E2] 不改主旨与摘要，集中扩充 12 个附录与 37 张图表回应长程质疑；[E3] 在 62 天内微调预印本并于 301 天正式登刊，体现期刊流程对元数据规范与开放全文权限的约束差异。
+三篇成果的出版周期与修订方式分化清晰。两篇系统工程向论文在正文定型后走不同道路：[E1] 收敛标题夸张承诺并缩减背景章节；[E2] 不改主旨与摘要，集中扩充 12 个新增章节（含附录）与 37 条图表题注（含子图题注）回应长程质疑；[E3] 在 62 天内微调预印本并于 301 天正式登刊，体现期刊流程对元数据规范与开放全文权限的约束差异。
 
 ### 2.1 做法对比一：标题和正文收敛至精确机制，删减泛化宣传与冗余背景 [结构重构]（支撑文献：E1）
 
@@ -59,7 +59,7 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 
 ### 2.2 做法对比二：面对近似架构质疑，在附录补齐长程基准与同期工作对照 [实验扩充]（支撑文献：E2）
 
-[E2] 初版主要依赖困惑度指标论证滑窗机制的有效性，终版新增 12 个小节与 37 张图表，专门补全 StreamEval 远距问答精度与 LongBench 对比。同时加入 70B 大模型扩展验证并补引 LM-Infinite 等同年同期方法 [E2]。
+[E2] 初版主要依赖困惑度指标论证滑窗机制的有效性，终版新增 12 个小节（含附录）与 37 条图表题注（含子图题注），专门补全 StreamEval 远距问答精度与 LongBench 对比。同时加入 70B 大模型扩展验证并补引 LM-Infinite 等同年同期方法 [E2]。
 
 - 流式或近似方法不能只报告困惑度，需要远距离检索任务验证真实记忆 [E2]
 - 补充同期平行工作引用可清晰界定方法边界并回应新颖性质疑 [E2]
@@ -97,7 +97,7 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 1. 加入按查询距离分段的准确率评估表（类似 StreamEval 表 7）。
 2. 纳入同期近邻方法同台对比吞吐与稳定性。
 
-- **文献依据**：结合 [E1] 的吞吐稳定性图表与 [E2] 新增的 37 个附录图表设计对照清单。
+- **文献依据**：结合 [E1] 的吞吐稳定性图表与 [E2] 新增的 37 条图表题注（含子图题注）设计对照清单。
 
 ### A3. [P1 建议] 手稿参考文献定稿自查：投稿前统一执行预印本升级检查，优先引用正式会议与期刊版
 
@@ -140,7 +140,7 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 **研究设计与对象**：在语言建模（SlimPajama 340M / 1.3B）、sMNIST 抗噪、MAD 合成任务与 DeltaNet 吞吐对比中评测精确流更新。
 **核心发现与证据**：
 - 标题将初版 `Error-Free Linear Attention is a Free Lunch` 收敛为 `Exact Flow Linear Attention`，摘要删去绝对无误差提法。
-- 章节从 35 节重组为 24 节，图表由 3 张增至 7 张，集中补充学习率稳定性、坏损输入鲁棒边界与训练吞吐图。
+- 章节从 35 节重组为 24 节，图表题注由 3 条增至 7 条（含子图题注），集中补充学习率稳定性、坏损输入鲁棒边界与训练吞吐图。
 - 参考文献由 50 篇调为 46 篇，补充了 `FlashAttention`、`Mamba`、`Transformers are SSMs` 等主流线性时间基线。
 **对本主题的启示与边界**：该文展示了顶会论文在理论与工程写作上的典型改稿方式。作者去掉免费午餐类口号，把主要版面交给不同学习率、噪声条件和语言建模数据验证。由于 NeurIPS 2026 尚未公布确切出版日且无 OpenReview 公开评审原文，审稿关注点由全文差异推演得出。
 **版本溯源**：`arXiv:2512.12602` (2025-12-14) → `v5` → **NeurIPS 2026 (Spotlight)** (2026)
@@ -152,7 +152,7 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 - 新增章节：Preliminary、Method、Exact Flow of Delta-rule Linear Attention、Efficient Exact Flow via the Rank-1 Structure、Discussion、Experiments、Main Language Modeling Results、Robustness under Corrupted and High-energy Inputs
 - 图表变化：v1 3 → 终版 7（新增：Table 1: Main language modeling results. The 340M models are trained for 8B tokens, whereas the 1.3B models are trained for 50B tokens on the same subset of the SlimPajama dataset (Soboleva et al., 2023) with the Mistral；(a) Training loss.；(b) Accuracy.）
 - 新增引用 (15)：Bischof and Van Loan (1987) C. Bischof and C. Van Loan The wy representation for products of householder matrices. SIAM Journal on Scientific and Statistical Computing 8 (1), pp. s2–s13.；Bisk et al. (2020) Y. Bisk, R. Zellers, J. Gao, Y. Choi, et al. Piqa: reasoning about physical commonsense in natural language. In Proceedings of the AAAI conference on artificial intelligence, Vol. 34, pp. 7432–7439.；Choromanski et al. (2020) K. Choromanski, V. Likhosherstov, D. Dohan, X. Song, A. Gane, T. Sarlos, P. Hawkins, J. Davis, A. Mohiuddin, L. Kaiser, et al. Rethinking attention with performers. arXiv preprint arXiv:2009.147；Clark et al. (2019) C. Clark, K. Lee, M. Chang, T. Kwiatkowski, M. Collins, and K. Toutanova Boolq: exploring the surprising difficulty of natural yes/no questions. arXiv preprint arXiv:1905.10044.；Clark et al. (2018) P. Clark, I. Cowhey, O. Etzioni, T. Khot, A. Sabharwal, C. Schoenick, and O. Tafjord Think you have solved question answering? try arc, the ai2 reasoning challenge. arXiv preprint arXiv:1803.05457.
-- 演化综述：从 2025-12-14 v1 到 2026-09-28 v5（历时 288 天），作者删除标题与摘要中的无误差和免费午餐表述，缩减教程背景至 24 节，并将实验图表增至 7 张。
+- 演化综述：从 2025-12-14 v1 到 2026-09-28 v5（历时 288 天），作者删除标题与摘要中的无误差和免费午餐表述，缩减教程背景至 24 节，并将实验图表题注增至 7 条。
 **审稿反馈推演（基于实测改动，非审稿原文）**：
 - 标题与摘要去掉 Error-Free 与 Free Lunch，可能是回应审稿人对离散之外其他误差来源的质疑。
 - 新增 340M/1.3B 规模训练、坏损输入稳定性和 DeltaNet 吞吐对照，符合审稿人要求补足扩展性与实际耗时的意见。
@@ -173,16 +173,16 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 **核心定位**：正向从 `arXiv:2309.17453` 初版追到 ICLR 2024 Poster 正式刊出，展示主文定型后用附录补齐长程实证的路径。
 **研究设计与对象**：在 Llama-2（7B/70B）、MPT、Falcon 与 Pythia 模型上检验 Attention Sink 滑窗推理在 4M 序列与长程问答下的表现。
 **核心发现与证据**：
-- 标题与摘要零改动，但正文章节从 22 节扩到 34 节，图表数量从 12 张大幅增至 49 张。
+- 标题与摘要零改动，但正文章节从 22 节扩到 34 节，图表题注从 12 条增至 49 条（含子图题注）。
 - 新增 Appendix C/D 与表 7/8，正面测评 StreamEval 远距检索随距离上升的准确率及 LongBench 对比效果。
 - 参考文献从 47 篇增至 63 篇（+17/-1），补齐了同期工作 LM-Infinite、多篇长文本基准以及 ViT Registers 等跨域观察。
-**对本主题的启示与边界**：该条演进揭示了近似注意力工作在顶会的审查重点。仅靠困惑度平稳不足以证明滑窗未丢失中间长距语义。作者通过 12 个新增附录与 StreamEval 压力测试补全了适用边界，正式 BibTeX 也自动升级为会议录格式。
+**对本主题的启示与边界**：该条演进揭示了近似注意力工作在顶会的审查重点。仅靠困惑度平稳不足以证明滑窗未丢失中间长距语义。作者通过 12 个新增章节（含附录）与 StreamEval 压力测试补全了适用边界，正式 BibTeX 也自动升级为会议录格式。
 **版本溯源**：`arXiv:2309.17453` (2023-09-29) → `v4` → **ICLR 2024 (Poster)** (2024)
 **实测客观改动 [全文 HTML/TeX/XML 结构化 Diff]**：
 - 新增章节：Reproducibility Statement、Impact Statement、Acknowledgements、Appendix A Discussions、Appendix B Additional Related Works、Appendix C Accuracy on StreamEval with Increasing Query-Answer Line Distance、Appendix D Long-Range Benchmark Evaluation、Appendix E Llama-2-7B Attention Visualization on Longer Sequences
 - 图表变化：v1 12 → 终版 49（新增：Table 1: Window attention has poor performance on long text. The perplexity is restored when we reintroduce the initial four tokens alongside the recent 1020 tokens (4+1020). Substituting the original four initial tokens；Table 2: Effects of reintroduced initial token numbers on StreamingLLM. (1) Window attention (0+y) has a drastic increase in perplexity. (2) Introducing one or two initial tokens doesn’t fully restore model perplexity, s；Table 7: Accuracy (in %) on StreamEval with increasing query-answer distance. Each line in StreamEval contains 23 tokens. Accuracies are averaged over 100 samples, and each sample contains 100 queries.）
 - 新增引用 (15)：Ainslie et al. (2020) Joshua Ainslie, Santiago Ontanon, Chris Alberti, Vaclav Cvicek, Zachary Fisher, Philip Pham, Anirudh Ravula, Sumit Sanghai, Qifan Wang, and Li Yang. Etc: Encoding long and structured inputs in trans；Bai et al. (2023) Yushi Bai, Xin Lv, Jiajie Zhang, Hongchang Lyu, Jiankai Tang, Zhidian Huang, Zhengxiao Du, Xiao Liu, Aohan Zeng, Lei Hou, Yuxiao Dong, Jie Tang, and Juanzi Li. Longbench: A bilingual, multitask benchmar；Child et al. (2019) Rewon Child, Scott Gray, Alec Radford, and Ilya Sutskever. Generating long sequences with sparse transformers. 2019.；Darcet et al. (2023) Timothée Darcet, Maxime Oquab, Julien Mairal, and Piotr Bojanowski. Vision transformers need registers, 2023.；Dasigi et al. (2021) Pradeep Dasigi, Kyle Lo, Iz Beltagy, Arman Cohan, Noah A. Smith, and Matt Gardner. A dataset of information-seeking questions and answers anchored in research papers, 2021.
-- 演化综述：从 2023-09-29 v1 到 2024-04-07 v4（191 天），并于 2024-05-31 正式发表于 ICLR 2024（累计跨度 245 天）。主标题和摘要保持原样，正文与附录净增 12 节、37 个图表和 17 篇文献。
+- 演化综述：从 2023-09-29 v1 到 2024-04-07 v4（191 天），并于 2024-05-31 正式发表于 ICLR 2024（累计跨度 245 天）。主标题和摘要保持原样，正文与附录净增 12 节、37 条图表题注（含子图题注）和 17 篇文献。
 **审稿反馈推演（基于实测改动，非审稿原文）**：
 - 补充 StreamEval 随距离变化的精度曲线与 LongBench 对比，指向审稿人质疑滑窗丢弃中间键值后无真实长距记忆。
 - 新增 Llama-2-70B 与预训练阶段多 Sink 测试，通常回应规模扩展性与预训练可改进性的追问。

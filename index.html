@@ -4,299 +4,366 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Bear Research Skills · 跨学科科研调研样板总览</title>
+<title>Bear Research Skills · 英文文献调研与论文追踪技能集</title>
+<meta name="description" content="为 AI 助手提供英文文献检索、证据分级、反证压测、撞车排查与预印本版本追踪能力：1 个路由入口 + 6 个基础/专题技能 + 3 个组合工作流，附 9 份跨学科真实检索报告。">
 <style>
 :root{
-  --canvas:#f8f9fb;
+  --canvas:#f6f5f0;
   --paper:#ffffff;
-  --surface:#f7f8fa;
-  --rule:#e6e9ef;
-  --rule-2:#d0d6e0;
-  --ink:#141820;
-  --ink-2:#4b5563;
-  --ink-3:#646d7a;
+  --surface:#f1efe8;
+  --surface-2:#e9e6dc;
+  --rule:#e2dfd5;
+  --rule-2:#ccc8bc;
+  --ink:#141b2d;
+  --ink-2:#4a5568;
+  --ink-3:#697487;
+  --accent:#2553d6;
+  --accent-t:color-mix(in srgb,var(--accent) 12%,var(--paper));
+  --copper:#9a5b13;
+  --copper-t:color-mix(in srgb,var(--copper) 12%,var(--paper));
   --obs:#1f4fd1;
   --tes:#0b7a50;
   --conj:#945400;
   --lac:#525c6a;
   --con:#b3261e;
-  --obs-t:color-mix(in srgb,var(--obs) 18%,var(--paper));
-  --tes-t:color-mix(in srgb,var(--tes) 18%,var(--paper));
-  --conj-t:color-mix(in srgb,var(--conj) 18%,var(--paper));
-  --con-t:color-mix(in srgb,var(--con) 18%,var(--paper));
-  --lac-t:color-mix(in srgb,var(--lac) 16%,var(--paper));
-  --hatch-ink:color-mix(in srgb,var(--lac) 42%,transparent);
-  --hatch-bg:color-mix(in srgb,var(--lac) 8%,var(--paper));
-  --skill:#6f6488;
+  --shadow:0 1px 3px rgba(20,27,45,.05),0 10px 30px rgba(20,27,45,.04);
+  --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC","Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
-.sheet[data-skill="bear-support"]{--skill:#5f7a68;}
-.sheet[data-skill="bear-counter"]{--skill:#8a5f5c;}
-.sheet[data-skill="bear-scoop"]{--skill:#5d6f8f;}
-.sheet[data-skill="bear-map"]{--skill:#557b7e;}
-.sheet[data-skill="bear-trace"]{--skill:#82704f;}
-.sheet[data-skill="bear-review"]{--skill:#6f6488;}
-.sheet[data-skill="bear-onboard"]{--skill:#58758f;}
-.sheet[data-skill="bear-propose"]{--skill:#6f7650;}
-.sheet[data-skill="bear-paper-evolve"]{--skill:#7d6273;}
 
 html[data-theme="dark"]{
-  --canvas:#0d1016;--paper:#131720;--surface:#191e29;--rule:#272e3b;--rule-2:#384152;
-  --ink:#eceff4;--ink-2:#a9b2c0;--ink-3:#8c96a6;
-  --obs:#8aabff;--tes:#5fd3a2;--conj:#f0b45a;--lac:#a6b0bf;--con:#ff8f84;
+  --canvas:#0f1422;
+  --paper:#161d2f;
+  --surface:#1c253b;
+  --surface-2:#232e48;
+  --rule:#28334d;
+  --rule-2:#394769;
+  --ink:#eef1f7;
+  --ink-2:#b0bacd;
+  --ink-3:#8b97ae;
+  --accent:#92b0ff;
+  --accent-t:color-mix(in srgb,var(--accent) 16%,var(--paper));
+  --copper:#f2c230;
+  --copper-t:color-mix(in srgb,var(--copper) 15%,var(--paper));
+  --obs:#92b0ff;
+  --tes:#5fd3a2;
+  --conj:#f0b45a;
+  --lac:#a6b0bf;
+  --con:#ff8f84;
+  --shadow:0 2px 10px rgba(0,0,0,.35);
 }
-html[data-theme="dark"] .sheet[data-skill="bear-support"]{--skill:#93b39e;}
-html[data-theme="dark"] .sheet[data-skill="bear-counter"]{--skill:#c29690;}
-html[data-theme="dark"] .sheet[data-skill="bear-scoop"]{--skill:#9aaacb;}
-html[data-theme="dark"] .sheet[data-skill="bear-map"]{--skill:#8fb5b8;}
-html[data-theme="dark"] .sheet[data-skill="bear-trace"]{--skill:#c0ad8a;}
-html[data-theme="dark"] .sheet[data-skill="bear-review"]{--skill:#aaa0c4;}
-html[data-theme="dark"] .sheet[data-skill="bear-onboard"]{--skill:#93afc9;}
-html[data-theme="dark"] .sheet[data-skill="bear-propose"]{--skill:#a9b088;}
-html[data-theme="dark"] .sheet[data-skill="bear-paper-evolve"]{--skill:#b998ab;}
 
 @media(prefers-color-scheme:dark){
   html[data-theme="auto"]{
-    --canvas:#0d1016;--paper:#131720;--surface:#191e29;--rule:#272e3b;--rule-2:#384152;
-    --ink:#eceff4;--ink-2:#a9b2c0;--ink-3:#8c96a6;
-    --obs:#8aabff;--tes:#5fd3a2;--conj:#f0b45a;--lac:#a6b0bf;--con:#ff8f84;
+    --canvas:#0f1422;
+    --paper:#161d2f;
+    --surface:#1c253b;
+    --surface-2:#232e48;
+    --rule:#28334d;
+    --rule-2:#394769;
+    --ink:#eef1f7;
+    --ink-2:#b0bacd;
+    --ink-3:#8b97ae;
+    --accent:#92b0ff;
+    --accent-t:color-mix(in srgb,var(--accent) 16%,var(--paper));
+    --copper:#f2c230;
+    --copper-t:color-mix(in srgb,var(--copper) 15%,var(--paper));
+    --obs:#92b0ff;
+    --tes:#5fd3a2;
+    --conj:#f0b45a;
+    --lac:#a6b0bf;
+    --con:#ff8f84;
+    --shadow:0 2px 10px rgba(0,0,0,.35);
   }
-  html[data-theme="auto"] .sheet[data-skill="bear-support"]{--skill:#93b39e;}
-  html[data-theme="auto"] .sheet[data-skill="bear-counter"]{--skill:#c29690;}
-  html[data-theme="auto"] .sheet[data-skill="bear-scoop"]{--skill:#9aaacb;}
-  html[data-theme="auto"] .sheet[data-skill="bear-map"]{--skill:#8fb5b8;}
-  html[data-theme="auto"] .sheet[data-skill="bear-trace"]{--skill:#c0ad8a;}
-  html[data-theme="auto"] .sheet[data-skill="bear-review"]{--skill:#aaa0c4;}
-  html[data-theme="auto"] .sheet[data-skill="bear-onboard"]{--skill:#93afc9;}
-  html[data-theme="auto"] .sheet[data-skill="bear-propose"]{--skill:#a9b088;}
-  html[data-theme="auto"] .sheet[data-skill="bear-paper-evolve"]{--skill:#b998ab;}
 }
 
 *{box-sizing:border-box;}
 html{background:var(--canvas);color:var(--ink);scroll-behavior:smooth;}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto;}}
+[id]{scroll-margin-top:72px;}
 body{
   margin:0;padding:0;
-  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC","Helvetica Neue",Arial,sans-serif;
-  font-size:15px;line-height:1.62;-webkit-font-smoothing:antialiased;
+  font-family:var(--sans);
+  font-size:15px;line-height:1.62;
+  -webkit-font-smoothing:antialiased;
   font-variant-numeric:tabular-nums;
 }
-a{color:var(--obs);text-decoration:none;}
+a{color:var(--accent);text-decoration:none;}
 a:hover{text-decoration:underline;}
-code,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.88em;}
+code,.mono{font-family:var(--mono);font-size:.88em;}
 .muted{color:var(--ink-2);}
 .sm{font-size:12.5px;}
-.hatch{background-color:var(--hatch-bg);background-image:repeating-linear-gradient(45deg,transparent 0 4.5px,var(--hatch-ink) 4.5px 5.5px);}
-:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 
-/* Top chrome bar — identical to bear_render.py */
+/* Sticky Topbar */
 .topbar{
   position:sticky;top:0;z-index:40;
-  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;
-  padding:10px 24px;
-  background:color-mix(in srgb,var(--paper) 92%,transparent);
-  backdrop-filter:blur(8px);
+  background:color-mix(in srgb,var(--paper) 90%,transparent);
+  backdrop-filter:blur(10px);
   border-bottom:1px solid var(--rule);
 }
-.crumb{font-size:12px;letter-spacing:.05em;color:var(--ink-2);font-weight:600;}
-.bar-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.topbar-in{
+  max-width:1160px;margin:0 auto;padding:10px 24px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:700;font-size:13px;letter-spacing:.04em;text-decoration:none;}
+.brand:hover{text-decoration:none;}
+.brand-mark{
+  width:22px;height:22px;border-radius:6px;
+  background:var(--surface);border:1px solid var(--rule-2);
+  display:grid;place-items:center;color:var(--accent);flex:none;
+}
+.brand-mark svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.nav-links{display:flex;align-items:center;gap:18px;font-size:13.5px;font-weight:500;}
+.nav-links a{color:var(--ink-2);}
+.nav-links a:hover{color:var(--ink);text-decoration:none;}
+.bar-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+/* Controls */
 .btn{
-  appearance:none;display:inline-flex;align-items:center;gap:5px;
-  border:1px solid var(--rule-2);background:var(--paper);color:var(--ink);
-  border-radius:7px;padding:6px 12px;font-size:12.5px;font-weight:500;
-  cursor:pointer;line-height:1.2;white-space:nowrap;flex-shrink:0;text-decoration:none;
+  appearance:none;border:1px solid var(--rule-2);background:var(--paper);color:var(--ink);
+  border-radius:7px;padding:7px 13px;font-size:13px;font-weight:500;cursor:pointer;line-height:1.2;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;
+  transition:border-color .14s ease,background-color .14s ease;
 }
 .btn:hover{border-color:var(--ink-2);text-decoration:none;}
-.btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink);}
-.btn.pri:hover{opacity:.88;}
-.btn.sm{padding:4px 9px;font-size:12px;}
+.btn.pri{background:var(--accent);color:#ffffff;border-color:var(--accent);}
+html[data-theme="dark"] .btn.pri{color:#0f1422;font-weight:600;}
+@media(prefers-color-scheme:dark){html[data-theme="auto"] .btn.pri{color:#0f1422;font-weight:600;}}
+.btn.pri:hover{opacity:.92;}
+.btn.sm{padding:5px 10px;font-size:12.5px;}
 .seg{
-  display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule-2);
-  border-radius:7px;background:var(--surface);padding:2px;gap:2px;
+  display:inline-flex;border:1px solid var(--rule-2);border-radius:7px;overflow:hidden;
+  background:var(--surface);flex-wrap:wrap;
 }
 .seg button{
   appearance:none;border:0;background:transparent;color:var(--ink-2);
-  border-radius:5px;padding:4px 10px;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;
+  padding:5px 10px;font-size:12.5px;font-weight:500;cursor:pointer;line-height:1.2;
 }
-.seg button:hover{color:var(--ink);}
-.seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08);}
-
-/* Single-sheet editorial dossier — identical to bear_render.py */
-.sheet{
-  max-width:1040px;margin:24px auto 64px;
-  background:var(--paper);border:1px solid var(--rule);border-top:3px solid var(--skill);
-  border-radius:10px;padding:32px 38px;min-width:0;
-}
-.mast{padding-bottom:20px;border-bottom:1px solid var(--rule);margin-bottom:24px;}
-.mast-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;}
-.brand-lockup{display:flex;align-items:center;gap:9px;min-width:0;}
-.sigil{width:24px;height:24px;fill:none;stroke:var(--skill);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-.kicker{font-size:11.5px;letter-spacing:.08em;font-weight:700;color:var(--ink-2);}
-.meta{font-size:12.5px;color:var(--ink-2);}
-.h1{margin:0 0 4px;font-size:28px;line-height:1.25;letter-spacing:-.01em;font-weight:700;}
-.subkicker{margin:0;font-size:13px;color:var(--ink-2);}
-
-/* Verdict + 2x2 Metrics */
-.verdict{
-  display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:start;gap:20px;
-  background:var(--surface);border:1px solid var(--rule);border-radius:9px;
-  padding:20px 22px;margin-bottom:14px;
-}
-.verdict-main{min-width:0;}
-.eyebrow-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;}
-.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--ink-2);text-transform:uppercase;}
-.vsig{display:inline-flex;align-items:flex-end;gap:2px;height:12px;}
-.vsig i{width:4px;background:var(--rule-2);border-radius:1px;}
-.vsig i:nth-child(1){height:5px;}.vsig i:nth-child(2){height:8px;}.vsig i:nth-child(3){height:12px;}
-.vsig i.on{background:var(--obs);}
-.v-title{font-size:19px;font-weight:700;line-height:1.38;margin-bottom:6px;}
-.v-note{margin:0;color:var(--ink-2);font-size:14px;}
-.metrics-2x2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;}
-.metric{background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:10px 12px;min-width:0;}
-.m-val{font-size:18px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;}
-.m-lbl{font-size:11.5px;color:var(--ink-2);margin-top:2px;}
-.m-sub{font-size:11px;color:var(--ink-3);}
-
+.seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(20,27,45,.08);}
 .pill{
-  display:inline-flex;align-items:center;border:1px solid var(--rule-2);background:var(--paper);
-  border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500;color:var(--ink-2);white-space:nowrap;
+  display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;
+  padding:2px 8px;border-radius:999px;border:1px solid var(--rule);background:var(--surface);color:var(--ink-2);
+  white-space:nowrap;
 }
-.pill.sm{padding:1px 7px;font-size:11px;}
-.pill.obs{border-color:var(--obs);color:var(--obs);background:var(--obs-t);}
-.pill.tes{border:1px solid var(--tes);box-shadow:inset 0 0 0 1px var(--tes);color:var(--tes);background:var(--tes-t);}
-.pill.conj{border:1px dashed var(--conj);color:var(--conj);background:var(--conj-t);}
-.pill.lac{border-color:var(--lac);color:var(--lac);background:var(--lac-t);}
-.pill.con{border-color:var(--con);color:var(--con);background:var(--con-t);}
+.pill.accent{border-color:color-mix(in srgb,var(--accent) 40%,var(--rule));background:var(--accent-t);color:var(--accent);}
+.pill.copper{border-color:color-mix(in srgb,var(--copper) 40%,var(--rule));background:var(--copper-t);color:var(--copper);}
 
-.note-guard{
-  background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--obs);
-  border-radius:7px;padding:10px 14px;font-size:13px;color:var(--ink-2);
-  display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+/* Page container */
+.wrap{max-width:1160px;margin:0 auto;padding:28px 24px 64px;display:flex;flex-direction:column;gap:40px;}
+.panel{
+  background:var(--paper);border:1px solid var(--rule);border-radius:12px;
+  box-shadow:var(--shadow);padding:28px 32px;
 }
-
-.section{margin:30px 0 0;}
-.sec-h{margin:0 0 12px;font-size:17px;font-weight:700;padding-bottom:8px;border-bottom:1px solid var(--rule);display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-.sec-h small{font-weight:500;font-size:12.5px;color:var(--ink-2);}
-
-/* Opus 9-Skill Identity Matrix (.sk-row / .sk) */
-.sk-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
-.sk{
-  appearance:none;display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 10px;
-  align-items:center;text-align:left;border:1px solid var(--rule);background:var(--paper);
-  border-radius:8px;padding:10px 12px;cursor:pointer;color:var(--ink);font:inherit;min-width:0;
+.sec-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--rule);
 }
-.sk:hover{border-color:var(--rule-2);background:var(--surface);}
-.sk[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--surface);}
-.sk .sigil{grid-row:span 2;width:22px;height:22px;}
-.sk-name{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sk-sub{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sk[data-skill="bear-support"] .sigil{stroke:#5f7a68;}
-.sk[data-skill="bear-counter"] .sigil{stroke:#8a5f5c;}
-.sk[data-skill="bear-scoop"] .sigil{stroke:#5d6f8f;}
-.sk[data-skill="bear-map"] .sigil{stroke:#557b7e;}
-.sk[data-skill="bear-trace"] .sigil{stroke:#82704f;}
-.sk[data-skill="bear-review"] .sigil{stroke:#6f6488;}
-.sk[data-skill="bear-onboard"] .sigil{stroke:#58758f;}
-.sk[data-skill="bear-propose"] .sigil{stroke:#6f7650;}
-.sk[data-skill="bear-paper-evolve"] .sigil{stroke:#7d6273;}
-html[data-theme="dark"] .sk .sigil{filter:brightness(1.45);}
-@media(prefers-color-scheme:dark){html[data-theme="auto"] .sk .sigil{filter:brightness(1.45);}}
+.sec-kicker{font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--copper);text-transform:uppercase;display:block;margin-bottom:3px;}
+.sec-title{margin:0;font-family:var(--serif);font-size:23px;font-weight:700;line-height:1.28;letter-spacing:-.01em;}
+.sec-sub{margin:0;font-size:13.5px;color:var(--ink-2);}
 
-/* Folio bar & list — identical to bear_render.py */
-.folio-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;}
-.folio-ops{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.folio-list{display:flex;flex-direction:column;gap:10px;}
-.folio{background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden;min-width:0;}
-.folio[open]{border-color:var(--rule-2);box-shadow:0 1px 4px rgba(0,0,0,.04);}
-.folio[hidden]{display:none;}
-.f-sum{
-  list-style:none;display:flex;align-items:flex-start;gap:12px;
-  padding:14px 16px;cursor:pointer;background:var(--surface);
+/* 01 · Hero & Video Theater */
+.hero{
+  background:var(--paper);border:1px solid var(--rule);border-top:3px solid var(--accent);
+  border-radius:12px;box-shadow:var(--shadow);padding:32px;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:center;
 }
-.f-sum::-webkit-details-marker{display:none;}
-.f-sigil{width:22px;height:22px;fill:none;stroke:var(--ink-2);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-top:2px;}
-.folio[data-skill="bear-support"] .f-sigil{stroke:#5f7a68;}
-.folio[data-skill="bear-counter"] .f-sigil{stroke:#8a5f5c;}
-.folio[data-skill="bear-scoop"] .f-sigil{stroke:#5d6f8f;}
-.folio[data-skill="bear-map"] .f-sigil{stroke:#557b7e;}
-.folio[data-skill="bear-trace"] .f-sigil{stroke:#82704f;}
-.folio[data-skill="bear-review"] .f-sigil{stroke:#6f6488;}
-.folio[data-skill="bear-onboard"] .f-sigil{stroke:#58758f;}
-.folio[data-skill="bear-propose"] .f-sigil{stroke:#6f7650;}
-.folio[data-skill="bear-paper-evolve"] .f-sigil{stroke:#7d6273;}
-html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
-@media(prefers-color-scheme:dark){html[data-theme="auto"] .f-sigil{filter:brightness(1.45);}}
-.f-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
-.f-title{font-weight:700;font-size:15px;line-height:1.4;color:var(--ink);}
-.f-tags{margin-left:6px;vertical-align:middle;}
-.f-meta{font-size:12.5px;color:var(--ink-2);}
-.chev{margin-left:auto;color:var(--ink-3);transition:transform .16s ease;flex:none;}
-.folio[open] .chev{transform:rotate(180deg);}
+.hero-copy{display:flex;flex-direction:column;gap:16px;min-width:0;}
+.hero-eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);}
+.hero-h1{
+  margin:0;font-family:var(--serif);font-size:32px;font-weight:700;line-height:1.26;
+  letter-spacing:-.015em;color:var(--ink);
+}
+.hero-lead{margin:0;font-size:15.5px;color:var(--ink-2);line-height:1.65;}
+.hero-proof{
+  font-size:13px;color:var(--ink-2);padding:9px 12px;border-radius:8px;
+  background:var(--surface);border:1px solid var(--rule);
+}
+.hero-proof strong{color:var(--ink);}
+.cmd-box{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--surface);border:1px solid var(--rule-2);border-radius:8px;
+  padding:8px 10px 8px 14px;min-width:0;
+}
+.cmd-box code{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink);}
+.hero-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 
-.f-body{padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--rule);}
-.fb-strip{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px dashed var(--rule);font-size:13.5px;}
-.fb-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
-.link-btn{font-size:12.5px;font-weight:500;padding:4px 9px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);white-space:nowrap;display:inline-flex;align-items:center;}
-.link-btn:hover{border-color:var(--rule-2);text-decoration:none;}
-.fb{background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--rule-2);border-radius:6px;padding:10px 14px;font-size:13.5px;}
-.fb.obs{border-left-color:var(--obs);background:color-mix(in srgb,var(--obs-t) 35%,var(--surface));}
-.fb h5{margin:0 0 5px;font-size:12.5px;font-weight:700;color:var(--ink-2);}
-.fb p{margin:0;}
-
-/* Install action cards — matching .act-grid / .act-card */
-.act-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-.fig-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
-.fig-card{margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;min-width:0;}
-.fig-media{background:#ffffff;padding:10px;border-bottom:1px solid var(--rule);display:block;}
-.fig-media img{display:block;width:100%;height:auto;border-radius:4px;}
-.fig-cap{padding:11px 14px;display:flex;flex-direction:column;gap:3px;}
-.fig-cap strong{font-size:13.5px;color:var(--ink);}
-.fig-cap span{font-size:12.5px;color:var(--ink-2);}
-.act-card{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:16px 18px;font-size:14px;min-width:0;}
-.act-card h3{margin:0 0 6px;font-size:15.5px;}
-.act-h{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;}
-.cmd-line{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  background:var(--paper);border:1px solid var(--rule);border-radius:6px;
-  padding:7px 10px;margin:8px 0;min-width:0;
+/* Video Stage */
+.theater{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.stage{
+  position:relative;aspect-ratio:16/9;width:100%;border-radius:10px;overflow:hidden;
+  background:#141b2d;border:1px solid var(--rule-2);
 }
-.cmd-line code{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink);}
-.foot-note{margin-top:26px;padding-top:16px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--ink-2);}
-
-/* Modal report viewer */
-.modal{
-  position:fixed;inset:0;z-index:60;background:rgba(13,16,22,.62);
-  display:none;padding:16px;align-items:center;justify-content:center;
+.stage picture,.stage img,.stage video{
+  position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;
 }
-.modal.open{display:flex;}
-.modal-shell{
-  width:min(1180px,100%);height:min(94vh,960px);background:var(--paper);
-  border:1px solid var(--rule-2);border-top:3px solid var(--obs);border-radius:10px;
-  display:flex;flex-direction:column;overflow:hidden;
+.stage video[hidden]{display:none;}
+.play-cover{
+  position:absolute;inset:0;border:0;padding:0;margin:0;background:transparent;cursor:pointer;
+  display:flex;align-items:flex-end;justify-content:space-between;width:100%;height:100%;
+  text-align:left;
 }
-.modal-bar{
-  padding:9px 16px;border-bottom:1px solid var(--rule);background:var(--surface);
+.play-cover::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 55%,rgba(15,20,34,.52) 100%);
+  pointer-events:none;
+}
+.play-pill{
+  position:relative;z-index:2;margin:14px;
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(20,27,45,.88);color:#ffffff;border:1px solid rgba(255,255,255,.24);
+  border-radius:999px;padding:8px 15px;font-size:13px;font-weight:600;
+  box-shadow:0 4px 16px rgba(0,0,0,.24);transition:transform .14s ease,background-color .14s ease;
+}
+.play-cover:hover .play-pill{transform:translateY(-1px);background:var(--accent);}
+.play-pill svg{width:14px;height:14px;fill:currentColor;}
+.film-badge{
+  position:relative;z-index:2;margin:14px;
+  background:rgba(20,27,45,.76);color:#eef1f7;border-radius:999px;
+  padding:4px 10px;font-size:11.5px;backdrop-filter:blur(4px);
+}
+.film-fallback{
+  position:absolute;inset:0;z-index:4;background:rgba(15,20,34,.92);color:#eef1f7;
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;
+}
+.film-fallback.open{display:flex;}
+.film-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.film-tab{
+  appearance:none;border:1px solid var(--rule);background:var(--surface);color:var(--ink);
+  border-radius:8px;padding:9px 11px;text-align:left;cursor:pointer;
+  display:flex;flex-direction:column;gap:2px;min-width:0;
+  transition:border-color .14s ease,background-color .14s ease;
+}
+.film-tab:hover{border-color:var(--rule-2);}
+.film-tab[aria-pressed="true"]{background:var(--paper);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
+.film-tab-k{font-size:11.5px;color:var(--accent);font-weight:600;display:flex;justify-content:space-between;gap:6px;}
+.film-tab-t{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.film-meta-bar{
   display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:12.5px;color:var(--ink-2);
 }
-.modal-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 260px;}
-.modal-title .crumb{white-space:nowrap;flex-shrink:0;}
-.modal-title strong{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.modal-ctrls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.modal-stage{flex:1;background:var(--canvas);display:flex;justify-content:center;padding:10px;overflow:auto;}
-.modal-frame{width:100%;max-width:1080px;height:100%;border:1px solid var(--rule);border-radius:8px;background:var(--paper);transition:max-width .18s ease;}
-.modal-stage.mobile .modal-frame{max-width:390px;}
+.film-transcript{
+  background:var(--surface);border:1px solid var(--rule);border-radius:8px;
+  padding:8px 12px;font-size:13px;
+}
+.film-transcript summary{cursor:pointer;font-weight:600;color:var(--ink-2);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.film-transcript summary::-webkit-details-marker{display:none;}
+.film-transcript p{margin:8px 0 0;color:var(--ink-2);line-height:1.55;}
 
-@media(max-width:860px){
-  .sk-row{grid-template-columns:repeat(2,minmax(0,1fr));}
-  .verdict{grid-template-columns:minmax(0,1fr);}
-  .act-grid{grid-template-columns:minmax(0,1fr);}
-  .fig-grid{grid-template-columns:minmax(0,1fr);}
+/* 02 · Interactive 4-Scenario Router */
+.scen-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px;}
+.scen-tab{
+  appearance:none;border:1px solid var(--rule);background:var(--surface);color:var(--ink);
+  border-radius:9px;padding:12px 14px;text-align:left;cursor:pointer;
+  display:flex;flex-direction:column;gap:3px;transition:border-color .14s ease,background-color .14s ease;
 }
-@media(max-width:640px){
-  .topbar{padding:8px 14px;}
-  .sheet{margin:0;border:0;border-top:3px solid var(--skill);border-radius:0;padding:20px 16px 40px;}
-  .h1{font-size:22px;}
-  .sk-row{grid-template-columns:minmax(0,1fr);}
-  .modal{padding:6px;}
-  .modal-stage{padding:6px;}
+.scen-tab:hover{border-color:var(--rule-2);}
+.scen-tab[aria-pressed="true"]{background:var(--paper);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
+.scen-tab strong{font-size:14.5px;display:block;}
+.scen-tab span{font-size:12px;color:var(--ink-2);}
+.router-card{
+  background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:14px;
+}
+.sub-pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.sub-pill{
+  appearance:none;border:1px solid var(--rule-2);background:var(--paper);color:var(--ink-2);
+  border-radius:999px;padding:6px 13px;font-size:13px;font-weight:500;cursor:pointer;
+}
+.sub-pill[aria-pressed="true"]{background:var(--accent);color:#ffffff;border-color:var(--accent);}
+html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight:600;}
+@media(prefers-color-scheme:dark){html[data-theme="auto"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight:600;}}
+.router-res{
+  background:var(--paper);border:1px solid var(--rule);border-radius:9px;padding:16px 18px;
+  display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:center;
+}
+.router-skill-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
+.router-skill-name{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--ink);}
+.router-why{margin:0;font-size:14px;color:var(--ink-2);}
+.router-cmd-wrap{display:flex;flex-direction:column;gap:8px;min-width:0;}
+.router-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.router-note{font-size:12.5px;color:var(--ink-2);margin:0;}
+
+/* 03 · Reports Showcase (2-Column Native Directory + Detail) */
+.rep-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.rep-shell{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start;}
+.rep-list{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.rep-item{
+  appearance:none;width:100%;border:1px solid var(--rule);background:var(--surface);color:var(--ink);
+  border-radius:8px;padding:10px 12px;text-align:left;cursor:pointer;
+  display:flex;flex-direction:column;gap:4px;transition:border-color .14s ease,background-color .14s ease;
+}
+.rep-item:hover{border-color:var(--rule-2);}
+.rep-item[aria-selected="true"]{background:var(--paper);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
+.rep-item[hidden]{display:none;}
+.rep-it-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.rep-it-sk{font-family:var(--mono);font-size:12.5px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:6px;}
+.rep-it-sk svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.rep-it-title{font-size:13px;font-weight:600;line-height:1.38;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.rep-it-meta{font-size:11.5px;color:var(--ink-3);}
+
+.rep-detail{
+  background:var(--surface);border:1px solid var(--rule);border-radius:10px;
+  padding:22px 24px;display:flex;flex-direction:column;gap:16px;min-width:0;
+}
+.rd-head{display:flex;flex-direction:column;gap:8px;}
+.rd-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.rd-title{margin:0;font-family:var(--serif);font-size:21px;font-weight:700;line-height:1.32;color:var(--ink);}
+.rd-meta{font-size:13px;color:var(--ink-2);}
+.rd-card{
+  background:var(--paper);border:1px solid var(--rule);border-left:3px solid var(--accent);
+  border-radius:8px;padding:14px 16px;
+}
+.rd-card h4{margin:0 0 6px;font-size:12.5px;font-weight:700;color:var(--accent);letter-spacing:.03em;}
+.rd-card p{margin:0;font-size:14px;line-height:1.62;color:var(--ink);}
+.rd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.rd-sub{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;min-width:0;}
+.rd-sub h4{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--ink-2);}
+.rd-sub p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.55;}
+.rd-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px dashed var(--rule-2);}
+
+/* 04 · Install & Mechanisms */
+.inst-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px;}
+.inst-card{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:18px 20px;min-width:0;}
+.inst-card h3{margin:6px 0 8px;font-size:16px;}
+.inst-note{margin:0;font-size:13px;color:var(--ink-2);line-height:1.58;}
+.mech-fold{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:12px 16px;}
+.mech-fold summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;}
+.mech-fold summary::-webkit-details-marker{display:none;}
+.fig-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;}
+.fig-card{margin:0;background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;}
+.fig-media{background:#ffffff;padding:8px;border-bottom:1px solid var(--rule);display:block;}
+.fig-media img{display:block;width:100%;height:auto;border-radius:4px;}
+.fig-cap{padding:10px 12px;display:flex;flex-direction:column;gap:3px;}
+.fig-cap strong{font-size:13px;color:var(--ink);}
+.fig-cap span{font-size:12px;color:var(--ink-2);line-height:1.48;}
+
+.foot{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding-top:18px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-2);
+}
+.noscript-box{margin-top:16px;padding:14px 16px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;font-size:13px;}
+.noscript-box ul{margin:8px 0 0;padding-left:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;}
+
+@media(max-width:960px){
+  .hero{grid-template-columns:minmax(0,1fr);padding:24px;}
+  .rep-shell{grid-template-columns:minmax(0,1fr);}
+  .router-res{grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:760px){
+  .topbar-in{padding:9px 14px;}
+  .nav-links{display:none;}
+  .wrap{padding:16px 14px 44px;gap:24px;}
+  .panel{padding:20px 16px;}
+  .hero{padding:20px 16px;}
+  .hero-h1{font-size:25px;}
+  .play-pill{margin:10px;padding:6px 11px;font-size:12px;white-space:nowrap;}
+  .film-badge{margin:10px;padding:4px 9px;font-size:11px;white-space:nowrap;}
+  .film-tabs{grid-template-columns:minmax(0,1fr);}
+  .scen-tabs{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .rd-grid,.inst-grid,.fig-grid,.noscript-box ul{grid-template-columns:minmax(0,1fr);}
 }
 </style>
 </head>
@@ -315,521 +382,280 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
   </defs>
 </svg>
 
-<nav class="topbar" aria-label="样板官网工具栏">
-  <div class="crumb">BEAR · RESEARCH SKILLS · 跨学科实测样板总览</div>
-  <div class="bar-acts">
-    <a class="btn" href="#install">安装 CLI</a>
-    <a class="btn pri" href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 仓库</a>
-    <div class="seg" role="group" aria-label="配色模式">
-      <button type="button" data-theme-btn="light" aria-pressed="false">浅色</button>
-      <button type="button" data-theme-btn="auto" aria-pressed="true">自动</button>
-      <button type="button" data-theme-btn="dark" aria-pressed="false">深色</button>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#films">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5v15M6.5 19.5h11M5 7.5h14"/><path d="M5 7.5l-2.2 5.2h4.4zM19 7.5l-2.2 5.2h4.4z"/></svg></span>
+      <span>BEAR RESEARCH SKILLS · V1.2.0</span>
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#films">短片介绍</a>
+      <a href="#router">怎么选技能</a>
+      <a href="#reports">实测报告</a>
+      <a href="#install">安装使用</a>
+    </nav>
+    <div class="bar-acts">
+      <a class="btn sm" href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub</a>
+      <div class="seg" role="group" aria-label="配色模式">
+        <button type="button" data-theme-btn="light" aria-pressed="false">浅色</button>
+        <button type="button" data-theme-btn="auto" aria-pressed="true">自动</button>
+        <button type="button" data-theme-btn="dark" aria-pressed="false">深色</button>
+      </div>
     </div>
   </div>
-</nav>
+</header>
 
-<main class="sheet" id="main-sheet" data-skill="bear-review">
-  <header class="mast">
-    <div class="mast-top">
-      <div class="brand-lockup">
-        <svg class="sigil" id="mast-sigil" aria-hidden="true"><use href="#sg-bear-review"/></svg>
-        <span class="kicker">BEAR RESEARCH · INTERDISCIPLINARY SPECIMENS · V1.2.0</span>
+<main class="wrap">
+  <!-- 01 · Hero & Video Theater -->
+  <section class="hero" id="films" aria-labelledby="hero-h1">
+    <div class="hero-copy">
+      <div class="hero-eyebrow">
+        <span class="pill accent">1 路由 + 6 专题 + 3 工作流</span>
+        <span class="pill">零编造实证绑定</span>
       </div>
-      <div class="meta">9 个技能 · 8 大学科 · 94 篇真实文献 · 2026-12-12</div>
-    </div>
-    <h1 class="h1">Bear Research Skills 跨学科实测报告样板总览</h1>
-    <p class="subkicker">开源英文文献调研技能集 · 免安装页内审阅全部确定性交互报告、Markdown 与标准 BibTeX</p>
-  </header>
-
-  <section class="verdict">
-    <div class="verdict-main">
-      <div class="eyebrow-row">
-        <span class="eyebrow">核心契约与交付标准</span>
-        <span class="vsig" title="实测完整度 3/3"><i class="on"></i><i class="on"></i><i class="on"></i></span>
-        <span class="pill sm">零编造实证绑定</span>
+      <h1 class="hero-h1" id="hero-h1">从一个研究问题，到一份可核查的文献报告。</h1>
+      <p class="hero-lead">为 Claude Code、Codex、Cursor 等 AI 助手提供英文文献检索、正反证据分析与预印本版本追踪能力。所有引文来自真实检索结果与确定性脚本校验，绝不编造参考。</p>
+      <div class="hero-proof">
+        <strong>9 份跨学科实测报告 · 94 条真实参考文献</strong><span class="muted"> · 展示资源独立托管于展示分支，不计入技能安装内容</span>
       </div>
-      <div class="v-title">9 份跨学科样板均由真实多轮检索与确定性脚本直接渲染，点击下方任意技能或卷宗即可页内审阅</div>
-      <p class="v-note">
-        样板文件独立托管在 <code>gh-pages</code> 孤立分支，通过 <code>npx skills</code> 或插件安装技能时 0 字节额外下载（仓库克隆仅 <code>163 KB</code>）。全部报告默认采用简体中文 STE 短句规范。
-      </p>
+      <div class="cmd-box">
+        <code>npx skills add fei0810/bear-research-skills</code>
+        <button type="button" class="btn pri sm" data-copy="npx skills add fei0810/bear-research-skills">复制安装命令</button>
+      </div>
+      <div class="hero-acts">
+        <a class="btn" href="#reports">查看 9 份实测报告 ↓</a>
+        <a class="btn" href="#router">5 秒选对技能</a>
+      </div>
     </div>
-    <div class="metrics-2x2">
-      <div class="metric"><div class="m-val">6 + 3</div><div class="m-lbl">完整技能矩阵</div><div class="m-sub">基础专题＋工作流</div></div>
-      <div class="metric"><div class="m-val">8 大学科</div><div class="m-lbl">真实选题跨度</div><div class="m-sub">医/生/材/化/工/AI</div></div>
-      <div class="metric"><div class="m-val">94 篇</div><div class="m-lbl">实证绑定题录</div><div class="m-sub">全量真实源可核验</div></div>
-      <div class="metric"><div class="m-val">0 KB</div><div class="m-lbl">主分支体积增量</div><div class="m-sub">安装不拉取展示页</div></div>
-    </div>
-  </section>
 
-  <div class="note-guard">
-    <span><strong>报告统一视觉语法：</strong>
-      <span class="pill obs sm">实测证据</span> 来自原始摘要与检索库的一手实证；
-      <span class="pill tes sm">公开审稿实录</span> OpenReview 可验证审稿文本；
-      <span class="pill conj sm">Diff 推演 / 候选</span> 差异推断与待定假设；
-      <span class="pill lac sm hatch">检索空白</span> 未检出不等价于已证无误；
-      <span class="pill con sm">反方挑战</span> 脆弱性与反对证据
-    </span>
-  </div>
+    <div class="theater" aria-label="短片剧场">
+      <div class="stage" id="video-stage">
+        <picture id="poster-picture">
+          <source id="poster-srcset" type="image/webp" srcset="assets/films/01-poster-720.webp 720w, assets/films/01-poster-1440.webp 1440w" sizes="(max-width: 960px) 100vw, 620px">
+          <img id="poster-img" src="assets/films/01-poster-720.webp" alt="01 · Bear Research Skills 总览短片封面" width="1440" height="810" fetchpriority="high">
+        </picture>
+        <video id="film-video" controls playsinline hidden aria-label="Bear Research Skills 介绍短片"></video>
+        <button type="button" class="play-cover" id="play-trigger" aria-label="播放短片：01 · Bear Research Skills 文献调研工具集">
+          <span class="play-pill">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+            <span id="play-label">播放短片（0:38）</span>
+          </span>
+          <span class="film-badge" id="film-badge">原创配乐 · 中文屏幕文案</span>
+        </button>
+        <div class="film-fallback" id="film-fallback" role="status">
+          <p class="sm" style="margin:0;">当前网络加载视频较慢或被浏览器拦截，可直接打开 MP4 文件或阅读下方文字摘要。</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <a class="btn pri sm" id="film-direct-link" href="assets/films/01-overview.mp4" target="_blank" rel="noopener">独立打开 MP4 ↗</a>
+            <button type="button" class="btn sm" id="film-retry-btn">重试播放</button>
+          </div>
+        </div>
+      </div>
 
-  <!-- Section 01: Opus 9-Skill Identity Matrix -->
-  <section class="section">
-    <h2 class="sec-h">01 · 九大技能身份矩阵 <small>点击卡片切换刊头标识并定位对应实测卷宗</small></h2>
-    <div class="sk-row" role="group" aria-label="选择技能快速定位">
-      <button type="button" class="sk" data-skill="bear-support" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-support"/></svg>
-        <span class="sk-name">bear-support</span>
-        <span class="sk-sub">证据阶梯 · 临床肿瘤学</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-counter" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-counter"/></svg>
-        <span class="sk-name">bear-counter</span>
-        <span class="sk-sub">五维反证 · 临床神经病学</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-scoop" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-scoop"/></svg>
-        <span class="sk-name">bear-scoop</span>
-        <span class="sk-sub">查重雷达 · 固态电池材料</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-map" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-map"/></svg>
-        <span class="sk-name">bear-map</span>
-        <span class="sk-sub">邻域星图 · 空间转录组学</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-trace" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-trace"/></svg>
-        <span class="sk-name">bear-trace</span>
-        <span class="sk-sub">时间脊线 · 结构与蛋白设计</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-paper-evolve" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-paper-evolve"/></svg>
-        <span class="sk-name">bear-paper-evolve</span>
-        <span class="sk-sub">版本演进 · AI 与生信正刊</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-review" aria-pressed="true">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-review"/></svg>
-        <span class="sk-name">bear-review</span>
-        <span class="sk-sub">双侧天平 · 内分泌代谢医学</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-onboard" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-onboard"/></svg>
-        <span class="sk-name">bear-onboard</span>
-        <span class="sk-sub">冷启动 · 电催化 CO2 还原</span>
-      </button>
-      <button type="button" class="sk" data-skill="bear-propose" aria-pressed="false">
-        <svg class="sigil" aria-hidden="true"><use href="#sg-bear-propose"/></svg>
-        <span class="sk-name">bear-propose</span>
-        <span class="sk-sub">三阶开题 · 生物医学工程</span>
-      </button>
+      <div class="film-tabs" role="group" aria-label="选择短片">
+        <button type="button" class="film-tab" data-film="01" aria-pressed="true">
+          <span class="film-tab-k"><span>01 · 工具集总览</span><span>0:38</span></span>
+          <span class="film-tab-t">怎么按问题选对调研技能</span>
+        </button>
+        <button type="button" class="film-tab" data-film="02" aria-pressed="false">
+          <span class="film-tab-k"><span>02 · bear-onboard</span><span>0:24</span></span>
+          <span class="film-tab-t">新领域，先读哪几篇？</span>
+        </button>
+        <button type="button" class="film-tab" data-film="03" aria-pressed="false">
+          <span class="film-tab-k"><span>03 · bear-paper-evolve</span><span>0:24</span></span>
+          <span class="film-tab-t">这篇预印本，后来发在哪儿？</span>
+        </button>
+      </div>
+
+      <div class="film-meta-bar">
+        <span id="film-caption">01 总览：对比 6 个基础/专题动作、3 个组合工作流与 <code>bear-research</code> 路由入口。</span>
+        <a class="btn sm" id="film-cta" href="#router">去选对应技能 ↓</a>
+      </div>
+
+      <details class="film-transcript" id="film-transcript">
+        <summary>
+          <span>短片文字版（无旁白，屏幕文案要点与证据跳转）</span>
+          <span class="sm muted">展开 / 收起 ▾</span>
+        </summary>
+        <p id="film-transcript-body">本片介绍 Bear Research Skills 如何根据研究任务（找支撑、找反证、查撞车、画版图、溯源演进、追预印本）匹配独立技能或组合工作流，并统一输出 TUI 摘要、report.md、report.html 与 references.bib。不确定选哪个时，直接调用 bear-research 即可。</p>
+      </details>
     </div>
   </section>
 
-  <!-- Section 02: Core Skills, Workflows & Four-Piece Output Diagrams -->
-  <section class="section" id="architecture-diagrams">
-    <h2 class="sec-h">02 · 核心机制图解（基础动作 · 组合工作流 · 四件套输出） <small>从五大基础动作到三大组合工作流与统一可复查交付</small></h2>
-    <div class="fig-grid">
-      <figure class="fig-card">
-        <a class="fig-media" href="assets/core-skills.png" target="_blank" rel="noopener">
-          <img src="assets/core-skills.png" alt="Bear Research Skills 五大核心基础动作：支撑（bear-support）、挑战（bear-counter）、版图（bear-map）、撞车（bear-scoop）与溯源（bear-trace）" loading="lazy">
-        </a>
-        <figcaption class="fig-cap">
-          <strong>图 1 · 五大核心基础动作</strong>
-          <span>选对动作：支撑（<code>bear-support</code>）、挑战（<code>bear-counter</code>）、版图（<code>bear-map</code>）、撞车（<code>bear-scoop</code>）、溯源（<code>bear-trace</code>）；v1.2.0 另增 <code>bear-paper-evolve</code></span>
-        </figcaption>
-      </figure>
-      <figure class="fig-card">
-        <a class="fig-media" href="assets/workflows.png" target="_blank" rel="noopener">
-          <img src="assets/workflows.png" alt="Bear Research Skills 三个组合工作流：论点攻防（bear-review）、领域入门（bear-onboard）与立项评估（bear-propose）" loading="lazy">
-        </a>
-        <figcaption class="fig-cap">
-          <strong>图 2 · 三大组合工作流</strong>
-          <span>同一问题多视角串联：论点攻防（<code>bear-review</code>）、领域入门（<code>bear-onboard</code>）、立项评估与安静区定位（<code>bear-propose</code>）</span>
-        </figcaption>
-      </figure>
-      <figure class="fig-card">
-        <a class="fig-media" href="assets/four-piece-output.png" target="_blank" rel="noopener">
-          <img src="assets/four-piece-output.png" alt="Bear Research Skills 统一四件套交付：TUI 摘要、report.md、report.html 与 references.bib" loading="lazy">
-        </a>
-        <figcaption class="fig-cap">
-          <strong>图 3 · 统一四件套可复查输出</strong>
-          <span>每次运行按 <code>./&lt;topic-slug&gt;/</code> 统一打包 TUI 摘要、<code>report.md</code>、<code>report.html</code> 与 <code>references.bib</code>，全链路可溯源</span>
-        </figcaption>
-      </figure>
+  <!-- 02 · Interactive 4-Scenario Router -->
+  <section class="panel" id="router" aria-labelledby="router-h">
+    <div class="sec-head">
+      <div>
+        <span class="sec-kicker">02 · 场景分诊</span>
+        <h2 class="sec-title" id="router-h">我想解决什么问题？</h2>
+      </div>
+      <p class="sec-sub">对应 <code>bear-research</code> 二维路由规则：先选手里有什么对象，再选具体目标</p>
+    </div>
+
+    <div class="scen-tabs" role="group" aria-label="选择研究对象">
+      <button type="button" class="scen-tab" data-scen="field" aria-pressed="true">
+        <strong>一个新领域 / 概念</strong>
+        <span>画版图 · 溯历史 · 快速入门</span>
+      </button>
+      <button type="button" class="scen-tab" data-scen="claim" aria-pressed="false">
+        <strong>一条科学主张 / 假设</strong>
+        <span>找支撑 · 找反证 · 双侧评估</span>
+      </button>
+      <button type="button" class="scen-tab" data-scen="idea" aria-pressed="false">
+        <strong>一个新想法 / 开题方向</strong>
+        <span>查撞车 · 三阶可行性评估</span>
+      </button>
+      <button type="button" class="scen-tab" data-scen="paper" aria-pressed="false">
+        <strong>一篇预印本或 .bib</strong>
+        <span>版本溯源 · Diff · 引文升级</span>
+      </button>
+    </div>
+
+    <div class="router-card">
+      <div class="sub-pills" id="sub-pills" role="group" aria-label="选择具体诉求"></div>
+      <div class="router-res">
+        <div>
+          <div class="router-skill-line">
+            <span class="router-skill-name" id="rt-skill">bear-onboard</span>
+            <span class="pill accent" id="rt-kind">组合工作流</span>
+            <span class="pill" id="rt-field">化学与电催化</span>
+          </div>
+          <p class="router-why" id="rt-why"></p>
+        </div>
+        <div class="router-cmd-wrap">
+          <div class="cmd-box">
+            <code id="rt-cmd"></code>
+            <button type="button" class="btn sm" id="rt-copy">复制示例指令</button>
+          </div>
+          <div class="router-acts">
+            <button type="button" class="btn pri sm" id="rt-jump-report">在下方查看实测报告 ↓</button>
+            <a class="btn sm" id="rt-open-html" href="cases/bear-onboard/report.html" target="_blank" rel="noopener">直接打开 HTML ↗</a>
+          </div>
+        </div>
+      </div>
+      <p class="router-note">拿不准时，直接对 AI 说 <code>/bear-research 我想调研……</code>，路由入口会在最多 1 轮澄清后自动交接给对应技能。</p>
     </div>
   </section>
 
-  <!-- Section 03: Unified Folio Dossiers -->
-  <section class="section">
-    <h2 class="sec-h">03 · 跨学科实测报告卷宗 <small>按学科或类型筛选，支持页内对比审阅与原文件下载</small></h2>
-    <div class="folio-bar">
-      <div class="seg" role="group" aria-label="筛选跨学科样板">
+  <!-- 03 · Real Case Reports Showcase -->
+  <section class="panel" id="reports" aria-labelledby="reports-h">
+    <div class="sec-head">
+      <div>
+        <span class="sec-kicker">03 · 实测报告</span>
+        <h2 class="sec-title" id="reports-h">9 份跨学科真实检索报告</h2>
+      </div>
+      <p class="sec-sub">每份均由多轮真实英文检索与确定性脚本生成，点击完整报告可直接交互审阅图表与原文摘要</p>
+    </div>
+
+    <div class="rep-bar">
+      <div class="seg" role="group" aria-label="按技能定位筛选">
         <button type="button" data-flt="all" aria-pressed="true">全部 (9)</button>
-        <button type="button" data-flt="base" aria-pressed="false">基础专题 (6)</button>
+        <button type="button" data-flt="base" aria-pressed="false">基础与专题 (6)</button>
         <button type="button" data-flt="workflow" aria-pressed="false">组合工作流 (3)</button>
-        <button type="button" data-flt="med" aria-pressed="false">临床医学 (3)</button>
-        <button type="button" data-flt="bio" aria-pressed="false">生命与结构 (2)</button>
-        <button type="button" data-flt="mat" aria-pressed="false">材料与化学 (2)</button>
-        <button type="button" data-flt="eng" aria-pressed="false">医工与 AI (2)</button>
       </div>
-      <div class="folio-ops">
-        <span class="muted sm" id="folio-count">共 9 份样板</span>
-        <button type="button" class="btn sm" id="fold-open">全部展开</button>
-        <button type="button" class="btn sm" id="fold-close">全部折叠</button>
-      </div>
+      <span class="sm muted" id="rep-count">共 9 份实测报告 · 94 条参考文献</span>
     </div>
 
-    <div class="folio-list" id="folio-list">
-
-      <!-- 1. bear-support -->
-      <details class="folio" id="case-bear-support" data-skill="bear-support" data-kind="base" data-field="med" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-support"/></svg>
-          <span class="f-main">
-            <span class="f-title">ctDNA 微小残留病灶（MRD）指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级 <span class="f-tags"><span class="pill sm">临床肿瘤学</span></span></span>
-            <span class="f-meta">bear-support · 证据阶梯报告 · 3 轮 10 条检索 · 采纳 11 篇真实文献（4 直接 / 5 部分 / 2 间接）</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>三档证据强度阶梯图 ＋ 未获支持主张警示区（<code>C3</code>）</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-support">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-support/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-support/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-support/references.bib" download="bear-support-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-support 循环肿瘤 DNA（ctDNA）MRD 检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>II 期结直肠癌术后 ctDNA 阴性免除化疗获 DYNAMIC 试验（NEJM 2022 / Nature Medicine 2025，n=455）5 年随机非劣效确认（88% vs. 87%），而 III 期升降级在 DYNAMIC-III（n=968）与 ALTAIR III 期试验均未达到预设优效终点，肺或腹膜转移亦存在脱落低假阴性风险。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>涵盖 DYNAMIC（Tie et al., NEJM 2022）、GALAXY（n=2,240, Nature Medicine 2024）及组织免活检表观 MRD 器官敏感性对照；复现指令：<code>/bear-support ctDNA MRD 检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 2. bear-counter -->
-      <details class="folio" id="case-bear-counter" data-skill="bear-counter" data-kind="base" data-field="med" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-counter"/></svg>
-          <span class="f-main">
-            <span class="f-title">抗淀粉样蛋白（Aβ）单抗清除脑内斑块即可阻止或逆转早期阿尔茨海默病长期认知衰退压测 <span class="f-tags"><span class="pill sm">临床神经病学</span></span></span>
-            <span class="f-meta">bear-counter · 五维反证威胁矩阵 · 3 轮 12 条检索 · 采纳 11 篇核心反证 · 5/5 维度全覆盖</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>5×3 朱红反证威胁矩阵（每格斜线标记未检出项＋对应回应预案）</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-counter">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-counter/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-counter/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-counter/references.bib" download="bear-counter-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-counter 抗淀粉样蛋白（Aβ）单抗清除脑内斑块即可显著阻止或逆转早期阿尔茨海默病长期认知衰退">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>GRADUATE I/II（n=985/980）等 17 项 RCT 汇总显示 18 个月认知 SMD 仅 -0.11，不足以阻断进展；22 项试验（最多 23,120 例）证实 ARIA-E 上升至 OR 7.93 且真实记忆门诊约 86%–89% 患者因共病或 MRI 禁忌不符合入组标准。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>系统拆解直接矛盾（NEJM 2023）、ARIA 边界（Neurology 2023）、突触 Tau 替代机制（JAMA Neurology 2023）、MCID 争议及 MemClin（Eur J Neurol 2026）；指令：<code>/bear-counter 抗 Aβ 单抗清除斑块阻止阿尔茨海默病认知衰退反证压测</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 3. bear-scoop -->
-      <details class="folio" id="case-bear-scoop" data-skill="bear-scoop" data-kind="base" data-field="mat" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-scoop"/></svg>
-          <span class="f-main">
-            <span class="f-title">原位聚合氟代凝胶界面层抑制硫化物全固态锂金属电池枝晶穿透与界面阻抗近两年查重 <span class="f-tags"><span class="pill sm">固态电池材料</span></span></span>
-            <span class="f-meta">bear-scoop · 极坐标查重雷达 · 2 轮 11 条检索（-r 近 2 年预印本融汇）· 采纳 11 篇高相关竞品</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>六角度极坐标防重叠雷达（内环直接撞车 / 中环孪生 / 斜纹零命中安静扇区）</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-scoop">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-scoop/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-scoop/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-scoop/references.bib" download="bear-scoop-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-scoop -r 原位聚合氟代凝胶界面层抑制硫化物全固态锂金属电池枝晶穿透与固固界面阻抗">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>发现 1 篇在 LGPS 硫化物表面采用 PDOL/PVDF-HFP 原位聚合保护层的高逼近撞车工作（Zhang et al., 2024），以及 8 篇氟代凝胶方法孪生与 Li6PS5Cl 无机 LiF 界面层问题孪生；而极片界面「低外压共固化凝胶」扇区呈零命中斜纹安静区。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>覆盖 JACS 2025 Poly-FR、EES 2025 氟代凝胶、Angew 2026（3 MPa 下超 8000 小时稳定循环）及 arXiv 2026 机器学习力场预印本；指令：<code>/bear-scoop -r 原位聚合氟代凝胶界面层抑制硫化物全固态锂金属电池枝晶穿透</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 4. bear-map -->
-      <details class="folio" id="case-bear-map" data-skill="bear-map" data-kind="base" data-field="bio" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-map"/></svg>
-          <span class="f-main">
-            <span class="f-title">空间转录组学（Spatial Transcriptomics）测序捕获与原位成像流派、单细胞解卷积及微环境版图 <span class="f-tags"><span class="pill sm">生命与空间组学</span></span></span>
-            <span class="f-meta">bear-map · 概念邻域知识星图 · 2 轮 12 条检索 · 采纳 11 篇文献 · 6 个全实证邻域分支</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>防碰撞 SVG 椭圆胶囊知识星图 ＋ 6 组邻域流派精讲卡片</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-map">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-map/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-map/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-map/references.bib" download="bear-map-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-map 空间转录组学测序捕获与原位成像流派、单细胞解卷积算法及组织微环境互作知识版图">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>领域已形成「空间条形码测序」「原位杂交与测序」「单细胞参考解卷积」「配体-受体微环境互作」「空间多组学融合」「三维连续切片重构」六大相互耦合方向，技术正从二维切片表达图谱迈向亚细胞分辨率与三维多组学整合。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>纳入 Stereo-seq（Cell 2022）、STARmap（Science 2018）、SPATCH 四平台横评（Nat Commun 2025）、Cell2location/COMMOT 基准及 3D 肿瘤图谱（Nature 2024）；指令：<code>/bear-map 空间转录组学测序与成像流派及微环境互作版图</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 5. bear-trace -->
-      <details class="folio" id="case-bear-trace" data-skill="bear-trace" data-kind="base" data-field="bio" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-trace"/></svg>
-          <span class="f-main">
-            <span class="f-title">从共进化接触图预测到 AlphaFold2/3 与扩散生成模型从头蛋白质设计的学术演进脉络 <span class="f-tags"><span class="pill sm">结构与计算生物</span></span></span>
-            <span class="f-meta">bear-trace · 历史演化时间脊线 · 2 轮 10 条检索 · 采纳 11 篇文献 · 2011–2024 八节点＋1 处缺口</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>贯穿核心问题 / 开放边缘 / 主要缺口三栏 ＋ 贯通时间脊线与斜线断口</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-trace">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-trace/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-trace/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-trace/references.bib" download="bear-trace-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-trace 从共进化接触图预测到 AlphaFold2/3 与扩散生成模型从头蛋白质设计的学术演进脉络">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>2011–2024 年间计算结构生物学跨越了共进化统计耦合、端到端等变结构预测与扩散骨架生成三次范式跃迁，但显式标注构象系综、内在无序蛋白与变构动态机制仍脱离静态晶体基准，构成当前最主要的开放边缘。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>串联 EVfold（2011）、RaptorX-Contact（2017）、AlphaFold1/2（2020/2021）、ProteinMPNN（Science 2022）、ESMFold（Science 2023）、RFdiffusion（Nature 2023）与 AlphaFold 3（Nature 2024 前沿）；指令：<code>/bear-trace 从共进化接触预测到 AlphaFold3 与扩散蛋白设计演进</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 6. bear-paper-evolve -->
-      <details class="folio" id="case-bear-paper-evolve" data-skill="bear-paper-evolve" data-kind="base" data-field="eng" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-paper-evolve"/></svg>
-          <span class="f-main">
-            <span class="f-title">双向演化实测：Exact Flow（NeurIPS 2026）、StreamingLLM（ICLR 2024）与 scGPT（bioRxiv → Nature Methods） <span class="f-tags"><span class="pill sm">AI 系统＋生信交叉</span></span></span>
-            <span class="f-meta">bear-paper-evolve · 生命周期泳道与版本 Diff · 1 反向 ＋ 2 正向双源实测 · 3 篇跨域对照</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>相对天/日历双视角泳道图 ＋ 章节图表引文偏移哑铃矩阵 ＋ 三层证据边界滤镜</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-paper-evolve">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-paper-evolve/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-paper-evolve/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-paper-evolve/references.bib" download="bear-paper-evolve-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-paper-evolve Exact Flow Linear Attention: Exact Solution from Continuous-Time Dynamics 和 arXiv:2309.17453">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>Exact Flow（arXiv v1→v5，288 天）从标题删除「Error-Free / Free Lunch」绝对宣称并将正文精简重组（35→24 节，图表 3→7）；StreamingLLM（ICLR 2024，245 天）不改标题与摘要而扩充 12 节附录及 37 张图表回应长程问答；scGPT 经 bioRxiv 配对 Nature Methods（301 天），在缺乏开放正刊全文 XML 时诚实停留在元数据比对层。</p>
-          </div>
-          <div class="fb">
-            <h5>能力特性与指令</h5>
-            <p>强制隔离已正式出版（245 / 301 天）与未出版时间锚点，自动剔除正式引文中的 <code>10.48550/arXiv.*</code> 与 <code>10.1101/*</code> 预印本 DOI；指令：<code>/bear-paper-evolve Exact Flow Linear Attention 和 arXiv:2309.17453</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 7. bear-review -->
-      <details class="folio" id="case-bear-review" data-skill="bear-review" data-kind="workflow" data-field="med" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-review"/></svg>
-          <span class="f-main">
-            <span class="f-title">GLP-1 受体激动剂（司美格鲁肽 / 替尔泊肽）减重伴随瘦体重流失：生理适应还是肌少症隐患？ <span class="f-tags"><span class="pill sm">内分泌与代谢医学</span></span></span>
-            <span class="f-meta">bear-review · 双侧天平组合工作流 · 2 轮 11 条检索 · 正反各 6 篇共 12 篇文献</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>三栏分层裁决 ＋ 中轴双侧证据张力图 ＋ 有反无支交叉脆弱区</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-review">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-review/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-review/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-review/references.bib" download="bear-review-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-review GLP-1 受体激动剂减重伴随的瘦体重与骨骼肌流失是正常生理适应还是肌少症隐患">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>对常规非老年成人，SURPASS-3 MRI、STEP UP 与 SEMALEAN 显示瘦体重降幅呈比例调节且肌肉脂肪浸润改善；但在高龄伴衰弱者、高剂量长期用药及停药后体重脂肪优先反弹阶段，真实世界耐力下滑表型达 6.7%–10.3%，构成最脆弱缺口。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>对撞呈现 Lancet Diabetes Endocrinol 2025、Annals of Internal Medicine 2026（35 项 RCT 综述）及 2026 EHR 真实世界队列；指令：<code>/bear-review GLP-1 受体激动剂减重伴随瘦体重与骨骼肌流失风险双侧评估</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 8. bear-onboard -->
-      <details class="folio" id="case-bear-onboard" data-skill="bear-onboard" data-kind="workflow" data-field="mat" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-onboard"/></svg>
-          <span class="f-main">
-            <span class="f-title">跨界冷启动：铜基催化剂电催化二氧化碳还原（CO2RR）高选择性制备多碳（C2+）产物入门 <span class="f-tags"><span class="pill sm">化学与电催化</span></span></span>
-            <span class="f-meta">bear-onboard · 版图＋演进组合工作流 · 2 轮 9 条检索 · 采纳 12 篇文献 · 3 个跨域共享枢纽</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>3 大共享枢纽卡片 → 6 邻域星图 → 2011–2025 演进脊线（全纵向零折叠标签页）</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-onboard">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-onboard/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-onboard/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-onboard/references.bib" download="bear-onboard-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-onboard 铜基催化剂电催化二氧化碳还原（CO2RR）高选择性制备多碳（C2+）乙烯与乙醇">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>跨界入门须同时扣紧三条主线：表面 <code>*CO</code> 中间体二聚 C–C 耦合动力学、<code>Cu(100)</code> 晶面与 <code>Cu⁰/Cu⁺</code> 共存氧化态，以及气体扩散电极与膜电极（GDE/MEA）局域碱性微环境与碳酸盐沉降长程稳定性瓶颈。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>贯通 Schouten 2011（Chem. Sci.）、Montoya 2015（J. Phys. Chem. Lett.）、PNAS 2023、Nature Energy 2024 与 Angew 2025；指令：<code>/bear-onboard 铜基催化剂电催化 CO2RR 制多碳产物 C2+ 快速入门</code></p>
-          </div>
-        </div>
-      </details>
-
-      <!-- 9. bear-propose -->
-      <details class="folio" id="case-bear-propose" data-skill="bear-propose" data-kind="workflow" data-field="eng" open>
-        <summary class="f-sum">
-          <svg class="f-sigil" aria-hidden="true"><use href="#sg-bear-propose"/></svg>
-          <span class="f-main">
-            <span class="f-title">开题评估：融合智能手表多波长 PPG 心率变异性与稀疏指尖校准的夜间低血糖提前预警模型 <span class="f-tags"><span class="pill sm">生物医学工程</span></span></span>
-            <span class="f-meta">bear-propose · 三阶段开题压力评审 · 2 轮 12 条检索 · 12 篇三阶文献 · 3 个推荐安静区</span>
-          </span>
-          <span class="chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="f-body">
-          <div class="fb-strip">
-            <span><strong>签名图版：</strong>三阶段导航 → 查重雷达（虚线标出安静切入角）→ 支撑阶梯 → 五维反证矩阵</span>
-            <span class="fb-acts">
-              <button type="button" class="btn pri sm" data-preview="bear-propose">页内审阅报告</button>
-              <a class="link-btn" href="cases/bear-propose/report.html" target="_blank" rel="noopener">独立打开 HTML ↗</a>
-              <a class="link-btn" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/bear-propose/report.md" target="_blank" rel="noopener">Markdown ↗</a>
-              <a class="link-btn" href="cases/bear-propose/references.bib" download="bear-propose-references.bib">下载 .bib</a>
-              <button type="button" class="btn sm" data-copy-txt="/bear-propose 融合智能手表多波长 PPG 心率变异性与稀疏指尖校准的夜间低血糖提前预警模型">复制指令</button>
-            </span>
-          </div>
-          <div class="fb obs">
-            <h5>实测核心判断</h5>
-            <p>纯无创 PPG 连续血糖数值回归赛道已极拥挤且长程误差明显恶化（32 项研究 N=1,693 荟萃 MARD 由 8.7% 升至 15.2%，且仅 15% 验证低血糖区）。建议收缩主张：改做睡前稀疏指尖锚定校准 ＋ 夜间自主神经 HRV 偏移的二阶段阈值预警，同时前置解决 β 受体阻滞剂、自主神经病变、深肤色光吸收及高假阳性报警（PPV 0.13）四类混杂。</p>
-          </div>
-          <div class="fb">
-            <h5>代表文献与指令</h5>
-            <p>整合 2026 arXiv 基准数据集与 medRxiv 荟萃、JDST 2025 手表多晚实测（AUROC 0.83）及光学与药理混杂文献；指令：<code>/bear-propose 多波长 PPG HRV 融合稀疏校准夜间低血糖预警开题评估</code></p>
-          </div>
-        </div>
-      </details>
-
+    <div class="rep-shell">
+      <div class="rep-list" id="rep-list" role="listbox" aria-label="选择实测报告"></div>
+      <article class="rep-detail" id="rep-detail" aria-live="polite"></article>
     </div>
+
+    <noscript>
+      <div class="noscript-box">
+        <strong>JavaScript 未启用，可直接访问全部 9 份实测报告：</strong>
+        <ul>
+          <li><a href="cases/bear-support/report.html">bear-support · ctDNA MRD 临床证据分级</a>（<a href="cases/bear-support/report.md">MD</a> / <a href="cases/bear-support/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-counter/report.html">bear-counter · 抗 Aβ 单抗认知衰退反证压测</a>（<a href="cases/bear-counter/report.md">MD</a> / <a href="cases/bear-counter/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-scoop/report.html">bear-scoop · 硫化物全固态电池氟代凝胶查重</a>（<a href="cases/bear-scoop/report.md">MD</a> / <a href="cases/bear-scoop/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-map/report.html">bear-map · 空间转录组学技术与微环境版图</a>（<a href="cases/bear-map/report.md">MD</a> / <a href="cases/bear-map/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-trace/report.html">bear-trace · 从共进化到扩散蛋白设计演进</a>（<a href="cases/bear-trace/report.md">MD</a> / <a href="cases/bear-trace/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-paper-evolve/report.html">bear-paper-evolve · Exact Flow / StreamingLLM / scGPT 演化</a>（<a href="cases/bear-paper-evolve/report.md">MD</a> / <a href="cases/bear-paper-evolve/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-review/report.html">bear-review · GLP-1 减重与瘦体重流失双侧评估</a>（<a href="cases/bear-review/report.md">MD</a> / <a href="cases/bear-review/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-onboard/report.html">bear-onboard · 铜基 CO2RR 电催化冷启动</a>（<a href="cases/bear-onboard/report.md">MD</a> / <a href="cases/bear-onboard/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-propose/report.html">bear-propose · 多波长 PPG 夜间低血糖预警开题</a>（<a href="cases/bear-propose/report.md">MD</a> / <a href="cases/bear-propose/references.bib">.bib</a>）</li>
+        </ul>
+      </div>
+    </noscript>
   </section>
 
-  <!-- Section 04: Install & Architecture -->
-  <section class="section" id="install">
-    <h2 class="sec-h">04 · 安装技能集与双分支零增量架构 <small>仅约 163 KB 纯代码，下载技能不拉取演示报告</small></h2>
-    <div class="act-grid">
-      <article class="act-card">
-        <div class="act-h"><span class="pill obs sm">个人推荐</span><span class="muted sm">Claude Code / Codex / Cursor / Antigravity</span></div>
-        <h3>方式 A：通用 Agent Skills CLI</h3>
-        <div class="cmd-line">
+  <!-- 04 · Install & Architecture -->
+  <section class="panel" id="install" aria-labelledby="install-h">
+    <div class="sec-head">
+      <div>
+        <span class="sec-kicker">04 · 安装与机制</span>
+        <h2 class="sec-title" id="install-h">安装技能集与工作原理</h2>
+      </div>
+      <p class="sec-sub">安装时仅拉取 <code>main</code> 分支核心文本与纯标准库 Python 脚本，不包含本展示页的视频与报告文件</p>
+    </div>
+
+    <div class="inst-grid">
+      <article class="inst-card">
+        <span class="pill accent">个人推荐 · 跨宿主通用</span>
+        <h3>方式 A：Agent Skills CLI（Claude Code / Codex / Cursor / Antigravity）</h3>
+        <div class="cmd-box">
           <code>npx skills add fei0810/bear-research-skills</code>
-          <button type="button" class="btn sm" data-copy-txt="npx skills add fei0810/bear-research-skills">复制</button>
+          <button type="button" class="btn sm" data-copy="npx skills add fei0810/bear-research-skills">复制</button>
         </div>
-        <p class="sm muted" style="margin:0;">自动安装全部 9 个技能到标准技能目录，仅克隆 <code>main</code> 分支核心文本与脚本，不含 <code>gh-pages</code> 样板文件。</p>
+        <p class="inst-note">自动安装全部 <strong>1 个路由入口 + 6 个基础/专题技能 + 3 个组合工作流</strong>。零 pip 依赖，安装后即可用 <code>/bear-research</code> 唤醒分诊向导，或直呼任意专项技能。</p>
       </article>
-      <article class="act-card">
-        <div class="act-h"><span class="pill sm">插件市场</span><span class="muted sm">Claude Code Plugin</span></div>
-        <h3>方式 B：Claude Code 插件安装</h3>
-        <div class="cmd-line">
+
+      <article class="inst-card">
+        <span class="pill">Claude Code 插件市场</span>
+        <h3>方式 B：Plugin Marketplace 安装</h3>
+        <div class="cmd-box">
           <code>/plugin marketplace add fei0810/bear-research-skills</code>
-          <button type="button" class="btn sm" data-copy-txt="/plugin marketplace add fei0810/bear-research-skills">复制</button>
+          <button type="button" class="btn sm" data-copy="/plugin marketplace add fei0810/bear-research-skills">复制</button>
         </div>
-        <div class="cmd-line">
+        <div class="cmd-box" style="margin-top:8px;">
           <code>/plugin install bear-research@bear-research</code>
-          <button type="button" class="btn sm" data-copy-txt="/plugin install bear-research@bear-research">复制</button>
+          <button type="button" class="btn sm" data-copy="/plugin install bear-research@bear-research">复制</button>
         </div>
-        <p class="sm muted" style="margin:0;">首次运行自动检测 <code>bohr-cli</code>、旧版 <code>sci</code> 或八大开源学术引擎（PubMed / Europe PMC / OpenAlex / Crossref / arXiv / bioRxiv / medRxiv / S2）。</p>
+        <p class="inst-note" style="margin-top:8px;">首次运行自动检测 <code>bohr-cli</code>、兼容版 <code>sci</code> 与八大免费开源学术引擎（PubMed / Europe PMC / OpenAlex / Crossref / arXiv / bioRxiv / medRxiv / S2）。配置细节见 <a href="https://github.com/fei0810/bear-research-skills#检索通道与-api-key-配置指南" target="_blank" rel="noopener">GitHub 配置文档 ↗</a>。</p>
       </article>
     </div>
+
+    <details class="mech-fold">
+      <summary>
+        <span>机制图解：基础动作 · 组合工作流 · 四件套输出（点击展开 3 张手绘示意图）</span>
+        <span class="sm muted">展开 / 收起 ▾</span>
+      </summary>
+      <div class="fig-grid">
+        <figure class="fig-card">
+          <a class="fig-media" href="assets/core-skills.png" target="_blank" rel="noopener">
+            <img src="assets/core-skills-640.webp" alt="五大核心基础动作图解：支撑、挑战、版图、撞车与溯源" width="640" height="361" loading="lazy">
+          </a>
+          <figcaption class="fig-cap">
+            <strong>图 1 · 五大核心基础动作（点击看原图）</strong>
+            <span>覆盖支撑（<code>bear-support</code>）、挑战（<code>bear-counter</code>）、版图（<code>bear-map</code>）、撞车（<code>bear-scoop</code>）、溯源（<code>bear-trace</code>）；v1.2.0 另增 <code>bear-paper-evolve</code>。</span>
+          </figcaption>
+        </figure>
+        <figure class="fig-card">
+          <a class="fig-media" href="assets/workflows.png" target="_blank" rel="noopener">
+            <img src="assets/workflows-640.webp" alt="三大组合工作流图解：论点攻防、领域入门与立项评估" width="640" height="361" loading="lazy">
+          </a>
+          <figcaption class="fig-cap">
+            <strong>图 2 · 三大组合工作流（点击看原图）</strong>
+            <span>同一问题多视角因果串联：论点攻防（<code>bear-review</code>）、领域入门（<code>bear-onboard</code>）、立项评估（<code>bear-propose</code>）。</span>
+          </figcaption>
+        </figure>
+        <figure class="fig-card">
+          <a class="fig-media" href="assets/four-piece-output.png" target="_blank" rel="noopener">
+            <img src="assets/four-piece-output-640.webp" alt="统一四件套输出图解：TUI 摘要、report.md、report.html 与 references.bib" width="640" height="361" loading="lazy">
+          </a>
+          <figcaption class="fig-cap">
+            <strong>图 3 · 统一四件套可复查输出（点击看原图）</strong>
+            <span>每次运行按 <code>./&lt;topic-slug&gt;/</code> 打包 TUI 摘要、<code>report.md</code>、<code>report.html</code> 与 <code>references.bib</code>，全链路可溯源。</span>
+          </figcaption>
+        </figure>
+      </div>
+    </details>
   </section>
 
-  <footer class="foot-note">
+  <footer class="foot">
     <span>代码协议：MIT License · 技能文档与模板：CC BY-NC-SA 4.0</span>
-    <span>样板源码分支：<a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">github.com/fei0810/bear-research-skills (gh-pages)</a></span>
+    <span><a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 主仓库</a> · <a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">展示页分支 (gh-pages)</a></span>
   </footer>
 </main>
-
-<!-- Modal Report Previewer — matches Bear Editorial topbar + sheet chrome -->
-<div class="modal" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-txt">
-  <div class="modal-shell">
-    <div class="modal-bar">
-      <div class="modal-title">
-        <span class="crumb" id="modal-skill-badge">BEAR · BEAR-SUPPORT</span>
-        <strong id="modal-title-txt">交互报告审阅</strong>
-      </div>
-      <div class="modal-ctrls">
-        <div class="seg" role="group" aria-label="预览视口宽度">
-          <button type="button" data-vp="desktop" aria-pressed="true">桌面视图</button>
-          <button type="button" data-vp="mobile" aria-pressed="false">手机 390px</button>
-        </div>
-        <button type="button" class="btn sm" id="modal-prev">上一份</button>
-        <button type="button" class="btn sm" id="modal-next">下一份</button>
-        <a class="btn sm" id="modal-open-new" href="#" target="_blank" rel="noopener">新窗口 ↗</a>
-        <a class="btn sm" id="modal-open-md" href="#" target="_blank" rel="noopener">Markdown ↗</a>
-        <button type="button" class="btn pri sm" id="modal-close">关闭 Esc</button>
-      </div>
-    </div>
-    <div class="modal-stage" id="modal-stage">
-      <iframe class="modal-frame" id="modal-frame" title="Bear Research Report Preview"></iframe>
-    </div>
-  </div>
-</div>
 
 <script>
 (() => {
@@ -841,127 +667,485 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
     });
     try { localStorage.setItem("bear_theme", mode); } catch (_) {}
   };
-  try {
-    const saved = localStorage.getItem("bear_theme");
-    if (saved && ["light", "auto", "dark"].includes(saved)) setTheme(saved);
-  } catch (_) {}
+  const qTheme = new URLSearchParams(location.search).get("theme");
+  if (qTheme && ["light", "auto", "dark"].includes(qTheme)) {
+    setTheme(qTheme);
+  } else {
+    try {
+      const saved = localStorage.getItem("bear_theme");
+      if (saved && ["light", "auto", "dark"].includes(saved)) setTheme(saved);
+    } catch (_) {}
+  }
 
-  const sheet = document.getElementById("main-sheet");
-  const mastUse = document.querySelector("#mast-sigil use");
-  const skBtns = Array.from(document.querySelectorAll(".sk[data-skill]"));
-  const folios = Array.from(document.querySelectorAll("#folio-list > .folio"));
-  const cntEl = document.getElementById("folio-count");
+  async function copyText(text, btn) {
+    let ok = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (_) {}
+    }
+    if (!ok) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+      ta.remove();
+    }
+    const orig = btn.dataset.origLabel || btn.textContent;
+    btn.dataset.origLabel = orig;
+    btn.textContent = ok ? "已复制" : "请手动复制";
+    setTimeout(() => { btn.textContent = orig; }, 1600);
+  }
 
-  function selectIdentity(sk, scrollToFolio) {
-    sheet.setAttribute("data-skill", sk);
-    if (mastUse) mastUse.setAttribute("href", "#sg-" + sk);
-    skBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.skill === sk)));
-    if (scrollToFolio) {
-      const target = document.getElementById("case-" + sk);
-      if (target) {
-        target.hidden = false;
-        target.open = true;
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+  // Single source of truth for all 9 verified case studies
+  const CASES = [
+    {
+      id: "bear-onboard",
+      kind: "workflow",
+      kindLabel: "组合工作流",
+      field: "化学与电催化",
+      shortTag: "冷启动入门",
+      title: "跨界冷启动：铜基催化剂电催化二氧化碳还原（CO2RR）高选择性制备多碳（C2+）产物入门",
+      meta: "2 轮 9 条检索 · 采纳 12 篇文献 · 3 个跨域共享枢纽 · 2011–2025",
+      sig: "3 大共享枢纽卡片 → 6 邻域星图 → 2011–2025 演进脊线 ＋ 三周精读课表",
+      judgment: "跨界入门须同时扣紧三条主线：表面 *CO 中间体二聚 C–C 耦合动力学、Cu(100) 晶面与 Cu0/Cu+ 共存氧化态，以及气体扩散电极与膜电极（GDE/MEA）局域碱性微环境与碳酸盐沉降长程稳定性瓶颈。",
+      papers: "贯通 Schouten 2011（Chem. Sci.）、Montoya 2015（J. Phys. Chem. Lett.）、PNAS 2023、Nature Energy 2024 与 Angew 2025。",
+      cmd: "/bear-onboard 铜基催化剂电催化二氧化碳还原（CO2RR）高选择性制备多碳（C2+）乙烯与乙醇",
+      film: "02",
+      filmLabel: "观看 24s 案例短片 ▶"
+    },
+    {
+      id: "bear-paper-evolve",
+      kind: "base",
+      kindLabel: "基础与专题",
+      field: "AI 系统＋生信交叉",
+      shortTag: "版本与审稿追踪",
+      title: "双向演化实测：Exact Flow（NeurIPS 2026）、StreamingLLM（ICLR 2024）与 scGPT（bioRxiv → Nature Methods）",
+      meta: "1 反向 ＋ 2 正向双源实测 · 3 篇跨域对照 · 3 条完整引用",
+      sig: "相对天/日历双视角泳道图 ＋ 章节/题注/引文偏移哑铃矩阵 ＋ 三层证据边界滤镜",
+      judgment: "Exact Flow（arXiv v1→v5，288 天）从标题删除「Error-Free / Free Lunch」绝对宣称并将正文精简重组（35→24 节，题注 3→7 条）；StreamingLLM（ICLR 2024，245 天）不改标题与摘要而扩充 12 节正文与附录及 37 条图表题注（含子图题注，总题注 12→49 条）回应长程问答；scGPT 经 bioRxiv 配对 Nature Methods（301 天），在缺乏开放正刊全文 XML 时诚实停留在元数据比对层。",
+      papers: "强制隔离已正式出版（245 / 301 天）与未出版时间锚点，自动剔除正式引文中的 10.48550/arXiv.* 与 10.1101/* 预印本 DOI。",
+      cmd: "/bear-paper-evolve Exact Flow Linear Attention: Exact Solution from Continuous-Time Dynamics 和 arXiv:2309.17453",
+      film: "03",
+      filmLabel: "观看 24s 案例短片 ▶"
+    },
+    {
+      id: "bear-support",
+      kind: "base",
+      kindLabel: "基础与专题",
+      field: "临床肿瘤学",
+      shortTag: "正面支撑分级",
+      title: "ctDNA 微小残留病灶（MRD）指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级",
+      meta: "3 轮 10 条检索 · 采纳 11 篇真实文献（4 直接 / 5 部分 / 2 间接）",
+      sig: "三档证据强度阶梯图 ＋ 未获支持主张警示区（C3）",
+      judgment: "II 期结直肠癌术后 ctDNA 阴性免除化疗获 DYNAMIC 试验（NEJM 2022 / Nature Medicine 2025，n=455）5 年随机非劣效确认（88% vs. 87%），而 III 期升降级在 DYNAMIC-III（n=968）与 ALTAIR III 期试验均未达到预设优效终点，肺或腹膜转移亦存在脱落低假阴性风险。",
+      papers: "涵盖 DYNAMIC（Tie et al., NEJM 2022）、GALAXY（n=2,240, Nature Medicine 2024）及组织免活检表观 MRD 器官敏感性对照。",
+      cmd: "/bear-support 循环肿瘤 DNA（ctDNA）MRD 检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据"
+    },
+    {
+      id: "bear-counter",
+      kind: "base",
+      kindLabel: "基础与专题",
+      field: "临床神经病学",
+      shortTag: "五维反证压测",
+      title: "抗淀粉样蛋白（Aβ）单抗清除脑内斑块即可阻止或逆转早期阿尔茨海默病长期认知衰退压测",
+      meta: "3 轮 12 条检索 · 采纳 11 篇核心反证 · 5/5 维度全覆盖",
+      sig: "5×3 朱红反证威胁矩阵（每格斜线标记未检出项＋对应回应预案）",
+      judgment: "GRADUATE I/II（n=985/980）等 17 项 RCT 汇总显示 18 个月认知 SMD 仅 -0.11，不足以阻断进展；22 项试验（最多 23,120 例）证实 ARIA-E 上升至 OR 7.93 且真实记忆门诊约 86%–89% 患者因共病或 MRI 禁忌不符合入组标准。",
+      papers: "系统拆解直接矛盾（NEJM 2023）、ARIA 边界（Neurology 2023）、突触 Tau 替代机制（JAMA Neurology 2023）、MCID 争议及 MemClin（Eur J Neurol 2026）。",
+      cmd: "/bear-counter 抗淀粉样蛋白（Aβ）单抗清除脑内斑块即可显著阻止或逆转早期阿尔茨海默病长期认知衰退"
+    },
+    {
+      id: "bear-scoop",
+      kind: "base",
+      kindLabel: "基础与专题",
+      field: "固态电池材料",
+      shortTag: "查重与抢发排查",
+      title: "原位聚合氟代凝胶界面层抑制硫化物全固态锂金属电池枝晶穿透与界面阻抗近两年查重",
+      meta: "2 轮 11 条检索（-r 近 2 年预印本融汇）· 采纳 11 篇高相关竞品",
+      sig: "六角度极坐标防重叠雷达（内环直接撞车 / 中环孪生 / 斜纹零命中安静扇区）",
+      judgment: "发现 1 篇在 LGPS 硫化物表面采用 PDOL/PVDF-HFP 原位聚合保护层的高逼近撞车工作（Zhang et al., 2024），以及 8 篇氟代凝胶方法孪生与 Li6PS5Cl 无机 LiF 界面层问题孪生；而极片界面「低外压共固化凝胶」扇区呈零命中斜纹安静区。",
+      papers: "覆盖 JACS 2025 Poly-FR、EES 2025 氟代凝胶、Angew 2026（3 MPa 下超 8000 小时稳定循环）及 arXiv 2026 机器学习力场预印本。",
+      cmd: "/bear-scoop -r 原位聚合氟代凝胶界面层抑制硫化物全固态锂金属电池枝晶穿透与固固界面阻抗"
+    },
+    {
+      id: "bear-map",
+      kind: "base",
+      kindLabel: "基础与专题",
+      field: "生命与空间组学",
+      shortTag: "周边概念版图",
+      title: "空间转录组学（Spatial Transcriptomics）测序捕获与原位成像流派、单细胞解卷积及微环境版图",
+      meta: "2 轮 12 条检索 · 采纳 11 篇文献 · 6 个全实证邻域分支",
+      sig: "防碰撞 SVG 椭圆胶囊知识星图 ＋ 6 组邻域流派精讲卡片",
+      judgment: "领域已形成「空间条形码测序」「原位杂交与测序」「单细胞参考解卷积」「配体-受体微环境互作」「空间多组学融合」「三维连续切片重构」六大相互耦合方向，技术正从二维切片表达图谱迈向亚细胞分辨率与三维多组学整合。",
+      papers: "纳入 Stereo-seq（Cell 2022）、STARmap（Science 2018）、SPATCH 四平台横评（Nat Commun 2025）、Cell2location/COMMOT 基准及 3D 肿瘤图谱（Nature 2024）。",
+      cmd: "/bear-map 空间转录组学测序捕获与原位成像流派、单细胞解卷积算法及组织微环境互作知识版图"
+    },
+    {
+      id: "bear-trace",
+      kind: "base",
+      kindLabel: "基础与专题",
+      field: "结构与计算生物",
+      shortTag: "历史演进脉络",
+      title: "从共进化接触图预测到 AlphaFold2/3 与扩散生成模型从头蛋白质设计的学术演进脉络",
+      meta: "2 轮 10 条检索 · 采纳 11 篇文献 · 2011–2024 八节点＋1 处缺口",
+      sig: "贯穿核心问题 / 开放边缘 / 主要缺口三栏 ＋ 贯通时间脊线与斜线断口",
+      judgment: "2011–2024 年间计算结构生物学跨越了共进化统计耦合、端到端等变结构预测与扩散骨架生成三次范式跃迁，但显式标注构象系综、内在无序蛋白与变构动态机制仍脱离静态晶体基准，构成当前最主要的开放边缘。",
+      papers: "串联 EVfold（2011）、RaptorX-Contact（2017）、AlphaFold1/2（2020/2021）、ProteinMPNN（Science 2022）、ESMFold（Science 2023）、RFdiffusion（Nature 2023）与 AlphaFold 3（Nature 2024 前沿）。",
+      cmd: "/bear-trace 从共进化接触图预测到 AlphaFold2/3 与扩散生成模型从头蛋白质设计的学术演进脉络"
+    },
+    {
+      id: "bear-review",
+      kind: "workflow",
+      kindLabel: "组合工作流",
+      field: "内分泌与代谢医学",
+      shortTag: "双侧正反裁决",
+      title: "GLP-1 受体激动剂（司美格鲁肽 / 替尔泊肽）减重伴随瘦体重流失：生理适应还是肌少症隐患？",
+      meta: "2 轮 11 条检索 · 正反各 6 篇共 12 篇文献",
+      sig: "三栏分层裁决 ＋ 中轴双侧证据张力图 ＋ 有反无支交叉脆弱区",
+      judgment: "对常规非老年成人，SURPASS-3 MRI、STEP UP 与 SEMALEAN 显示瘦体重降幅呈比例调节且肌肉脂肪浸润改善；但在高龄伴衰弱者、高剂量长期用药及停药后体重脂肪优先反弹阶段，真实世界耐力下滑表型达 6.7%–10.3%，构成最脆弱缺口。",
+      papers: "对撞呈现 Lancet Diabetes Endocrinol 2025、Annals of Internal Medicine 2026（35 项 RCT 综述）及 2026 EHR 真实世界队列。",
+      cmd: "/bear-review GLP-1 受体激动剂减重伴随的瘦体重与骨骼肌流失是正常生理适应还是肌少症隐患"
+    },
+    {
+      id: "bear-propose",
+      kind: "workflow",
+      kindLabel: "组合工作流",
+      field: "生物医学工程",
+      shortTag: "三阶开题评估",
+      title: "开题评估：融合智能手表多波长 PPG 心率变异性与稀疏指尖校准的夜间低血糖提前预警模型",
+      meta: "2 轮 12 条检索 · 12 篇三阶文献 · 3 个推荐安静区",
+      sig: "三阶段导航 → 查重雷达（虚线标出安静切入角）→ 支撑阶梯 → 五维反证矩阵",
+      judgment: "纯无创 PPG 连续血糖数值回归赛道已极拥挤且长程误差明显恶化（32 项研究 N=1,693 荟萃 MARD 由 8.7% 升至 15.2%，且仅 15% 验证低血糖区）。建议收缩主张：改做睡前稀疏指尖锚定校准 ＋ 夜间自主神经 HRV 偏移的二阶段阈值预警，同时前置解决 β 受体阻滞剂、自主神经病变、深肤色光吸收及高假阳性报警（PPV 0.13）四类混杂。",
+      papers: "整合 2026 arXiv 基准数据集与 medRxiv 荟萃、JDST 2025 手表多晚实测（AUROC 0.83）及光学与药理混杂文献。",
+      cmd: "/bear-propose 融合智能手表多波长 PPG 心率变异性与稀疏指尖校准的夜间低血糖提前预警模型"
+    }
+  ];
+  const CASE_MAP = Object.fromEntries(CASES.map((c) => [c.id, c]));
+
+  // Video Theater
+  const FILMS = {
+    "01": {
+      src: "assets/films/01-overview.mp4",
+      p720: "assets/films/01-poster-720.webp",
+      p1440: "assets/films/01-poster-1440.webp",
+      alt: "01 · Bear Research Skills 总览短片封面",
+      dur: "0:38",
+      playLabel: "播放短片（0:38）",
+      caption: "01 总览：对比 6 个基础/专题动作、3 个组合工作流与 bear-research 路由入口。",
+      ctaLabel: "去选对应技能 ↓",
+      ctaHref: "#router",
+      ctaNew: false,
+      transcript: "本片介绍 Bear Research Skills 如何根据研究任务（找支撑、找反证、查撞车、画版图、溯源演进、追预印本）匹配独立技能或组合工作流，并统一输出 TUI 摘要、report.md、report.html 与 references.bib。不确定选哪个时，直接调用 bear-research 即可。"
+    },
+    "02": {
+      src: "assets/films/02-onboard.mp4",
+      p720: "assets/films/02-poster-720.webp",
+      p1440: "assets/films/02-poster-1440.webp",
+      alt: "02 · bear-onboard 新领域先读哪几篇封面",
+      dur: "0:24",
+      playLabel: "播放短片（0:24）",
+      caption: "02 案例（bear-onboard）：以铜基电催化 CO2RR 制多碳产物为例，拆解枢纽概念与三周精读计划。",
+      ctaLabel: "查看电催化三周阅读计划 ↗",
+      ctaHref: "cases/bear-onboard/report.html#reading-plan",
+      ctaNew: true,
+      transcript: "新领域冷启动案例（bear-onboard · 铜基 CO2RR 制 C2+）：Round 1 先扫空间邻域锁定 *CO 二聚动力学、Cu(100) 与 Cu0/Cu+ 共存态、GDE/MEA 微环境三大枢纽概念；Round 2 沿枢纽梳理 2011–2025 演进脉络，输出第 1 周建框架 → 第 2 周读方法 → 第 3 周追前沿的三周精读课表。"
+    },
+    "03": {
+      src: "assets/films/03-paper-evolve.mp4",
+      p720: "assets/films/03-poster-720.webp",
+      p1440: "assets/films/03-poster-1440.webp",
+      alt: "03 · bear-paper-evolve 追踪预印本封面",
+      dur: "0:24",
+      playLabel: "播放短片（0:24）",
+      caption: "03 案例（bear-paper-evolve）：追踪 StreamingLLM（arXiv:2309.17453 → ICLR 2024），新增 37 条图表题注（含子图题注）。",
+      ctaLabel: "直达 StreamingLLM 档案 E2 ↗",
+      ctaHref: "cases/bear-paper-evolve/report.html#E2",
+      ctaNew: true,
+      transcript: "预印本追踪案例（bear-paper-evolve · StreamingLLM）：正向追踪 arXiv:2309.17453 v1 至 v4 并最终发表于 ICLR 2024（累计 245 天）。标题与摘要零改动，但正文与附录净增 12 节、图表题注从 12 条增至 49 条（新增 37 条，含子图题注），并补充 Appendix C 表 7（StreamEval）与 Appendix D 表 8（LongBench 对照），同时自动升级 .bib 为会议录条目。"
+    }
+  };
+
+  let activeFilm = "01";
+  let playReqToken = 0;
+  const videoEl = document.getElementById("film-video");
+  const playBtn = document.getElementById("play-trigger");
+  const playLabel = document.getElementById("play-label");
+  const posterImg = document.getElementById("poster-img");
+  const posterSrcset = document.getElementById("poster-srcset");
+  const fallbackBox = document.getElementById("film-fallback");
+  const directLink = document.getElementById("film-direct-link");
+  const filmCaption = document.getElementById("film-caption");
+  const filmCta = document.getElementById("film-cta");
+  const filmTrans = document.getElementById("film-transcript-body");
+
+  function resetVideo() {
+    playReqToken++;
+    videoEl.pause();
+    videoEl.removeAttribute("src");
+    videoEl.load();
+    videoEl.hidden = true;
+    playBtn.hidden = false;
+    fallbackBox.classList.remove("open");
+  }
+
+  function selectFilm(id) {
+    const f = FILMS[id];
+    if (!f) return;
+    activeFilm = id;
+    resetVideo();
+    posterSrcset.srcset = `${f.p720} 720w, ${f.p1440} 1440w`;
+    posterImg.src = f.p720;
+    posterImg.alt = f.alt;
+    playLabel.textContent = f.playLabel;
+    playBtn.setAttribute("aria-label", `播放短片：${f.alt}`);
+    directLink.href = f.src;
+    filmCaption.textContent = f.caption;
+    filmCta.textContent = f.ctaLabel;
+    filmCta.href = f.ctaHref;
+    if (f.ctaNew) {
+      filmCta.target = "_blank";
+      filmCta.rel = "noopener";
+    } else {
+      filmCta.removeAttribute("target");
+      filmCta.removeAttribute("rel");
+    }
+    filmTrans.textContent = f.transcript;
+    document.querySelectorAll("[data-film]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.film === id));
+    });
+  }
+
+  function startPlayback() {
+    const f = FILMS[activeFilm];
+    const token = ++playReqToken;
+    fallbackBox.classList.remove("open");
+    playBtn.hidden = true;
+    videoEl.hidden = false;
+    videoEl.src = f.src;
+    const p = videoEl.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {
+        if (token !== playReqToken) return;
+        videoEl.hidden = true;
+        playBtn.hidden = false;
+        fallbackBox.classList.add("open");
+      });
     }
   }
 
-  function applyFilter(key) {
-    document.querySelectorAll("[data-flt]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset.flt === key));
+  videoEl.addEventListener("error", () => {
+    if (!videoEl.getAttribute("src")) return;
+    videoEl.hidden = true;
+    playBtn.hidden = false;
+    fallbackBox.classList.add("open");
+  });
+  playBtn.addEventListener("click", startPlayback);
+  document.getElementById("film-retry-btn").addEventListener("click", startPlayback);
+
+  // Interactive 4-Scenario Router (mirrors bear-research/SKILL.md)
+  const SCENARIOS = {
+    field: {
+      subs: [
+        { skill: "bear-onboard", label: "完整入门路线", why: "先用版图锁定 2–4 个跨界枢纽概念，再沿枢纽梳理历史脉络，输出 3 周精读课表。" },
+        { skill: "bear-map", label: "只看横向技术版图", why: "梳理核心概念的周边流派、上下游方法与平行竞争路线，绘制防碰撞椭圆胶囊星图。" },
+        { skill: "bear-trace", label: "只看纵向历史演进", why: "按时间轴还原早期奠基、范式转折与开放前沿，遇到缺失过渡年代诚实标出断层。" }
+      ]
+    },
+    claim: {
+      subs: [
+        { skill: "bear-review", label: "正反综合判断", why: "在同一文献池内交叉对照正面支撑与五维反证，生成三栏分层裁决与焦点张力图。" },
+        { skill: "bear-support", label: "只找正面支撑", why: "拆解原子主张，按直接、部分或间接三档证据强度分级，未获支持的主张单独警示。" },
+        { skill: "bear-counter", label: "只做五维反证压测", why: "专查直接矛盾、失效边界、替代机制、方法缺陷与复现失败，提前备好审稿回应预案。" }
+      ]
+    },
+    idea: {
+      subs: [
+        { skill: "bear-propose", label: "三阶可行性开题评估", why: "先查重定位避开撞车的安静区，再携带安静切入点深挖前提支撑与审稿漏洞。" },
+        { skill: "bear-scoop", label: "只查撞车与近 2 年抢发", why: "六视角正交查重（支持 -r 融汇 bioRxiv/medRxiv/arXiv 近两年预印本），输出极坐标撞车雷达。" }
+      ]
+    },
+    paper: {
+      subs: [
+        { skill: "bear-paper-evolve", label: "版本追踪、Diff 与 .bib 升级", why: "预印本 ⇄ 正式会议/期刊双向溯源、开放全文结构化 Diff、审稿剖析，并保留原 Citation Key 升级 .bib。" }
+      ]
+    }
+  };
+  let activeScen = "field";
+  let activeSubIdx = 0;
+
+  function renderRouter() {
+    const sc = SCENARIOS[activeScen];
+    if (activeSubIdx >= sc.subs.length) activeSubIdx = 0;
+    const sub = sc.subs[activeSubIdx];
+    const c = CASE_MAP[sub.skill];
+    const subBox = document.getElementById("sub-pills");
+    subBox.innerHTML = sc.subs.map((item, idx) =>
+      `<button type="button" class="sub-pill" data-sub="${idx}" aria-pressed="${idx === activeSubIdx}">${item.label}</button>`
+    ).join("");
+    document.getElementById("rt-skill").textContent = c.id;
+    document.getElementById("rt-kind").textContent = c.kindLabel;
+    document.getElementById("rt-field").textContent = c.field;
+    document.getElementById("rt-why").textContent = sub.why;
+    document.getElementById("rt-cmd").textContent = c.cmd;
+    document.getElementById("rt-open-html").href = `cases/${c.id}/report.html`;
+    document.getElementById("rt-jump-report").dataset.targetSkill = c.id;
+    document.querySelectorAll("[data-scen]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.scen === activeScen));
     });
+  }
+
+  // Reports Showcase (Native 2-column directory + detail)
+  let activeFilter = "all";
+  let activeCase = "bear-onboard";
+  const repList = document.getElementById("rep-list");
+  const repDetail = document.getElementById("rep-detail");
+  const repCount = document.getElementById("rep-count");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function renderList() {
     let vis = 0;
-    folios.forEach((f) => {
-      const hit = key === "all" || f.dataset.kind === key || f.dataset.field === key;
-      f.hidden = !hit;
-      if (hit) vis++;
-    });
-    if (cntEl) cntEl.textContent = vis === folios.length ? `共 ${folios.length} 份样板` : `显示 ${vis} / ${folios.length} 份`;
-  }
-
-  // Modal viewer
-  const order = folios.map((f) => ({
-    skill: f.dataset.skill,
-    title: f.querySelector(".f-title").childNodes[0].textContent.trim()
-  }));
-  let curIdx = 0;
-  const modal = document.getElementById("preview-modal");
-  const stage = document.getElementById("modal-stage");
-  const frame = document.getElementById("modal-frame");
-  const badgeEl = document.getElementById("modal-skill-badge");
-  const titleEl = document.getElementById("modal-title-txt");
-  const openNewEl = document.getElementById("modal-open-new");
-  const openMdEl = document.getElementById("modal-open-md");
-
-  function showCase(idx) {
-    curIdx = (idx + order.length) % order.length;
-    const item = order[curIdx];
-    badgeEl.textContent = "BEAR · " + item.skill.toUpperCase();
-    titleEl.textContent = item.title;
-    frame.src = `cases/${item.skill}/report.html`;
-    openNewEl.href = `cases/${item.skill}/report.html`;
-    openMdEl.href = `https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/${item.skill}/report.md`;
-    modal.classList.add("open");
-    document.body.style.overflow = "hidden";
-  }
-  function closeModal() {
-    modal.classList.remove("open");
-    frame.src = "about:blank";
-    document.body.style.overflow = "";
-  }
-
-  document.addEventListener("click", async (e) => {
-    const thBtn = e.target.closest("[data-theme-btn]");
-    if (thBtn) { setTheme(thBtn.dataset.themeBtn); return; }
-
-    const skBtn = e.target.closest(".sk[data-skill]");
-    if (skBtn) { selectIdentity(skBtn.dataset.skill, true); return; }
-
-    const fltBtn = e.target.closest("[data-flt]");
-    if (fltBtn) { applyFilter(fltBtn.dataset.flt); return; }
-
-    if (e.target.closest("#fold-open")) { folios.forEach((f) => { f.open = true; }); return; }
-    if (e.target.closest("#fold-close")) { folios.forEach((f) => { f.open = false; }); return; }
-
-    const prevBtn = e.target.closest("[data-preview]");
-    if (prevBtn) {
-      const idx = order.findIndex((x) => x.skill === prevBtn.dataset.preview);
-      if (idx >= 0) { selectIdentity(prevBtn.dataset.preview, false); showCase(idx); }
-      return;
-    }
-
-    const cpBtn = e.target.closest("[data-copy-txt]");
-    if (cpBtn) {
-      const text = cpBtn.dataset.copyTxt || "";
-      try { await navigator.clipboard.writeText(text); } catch (_) {
-        const ta = document.createElement("textarea");
-        ta.value = text; document.body.appendChild(ta); ta.select();
-        document.execCommand("copy"); ta.remove();
+    let firstVis = null;
+    let activeIsVis = false;
+    repList.innerHTML = CASES.map((c) => {
+      const hit = activeFilter === "all" || c.kind === activeFilter;
+      if (hit) {
+        vis++;
+        if (!firstVis) firstVis = c.id;
+        if (c.id === activeCase) activeIsVis = true;
       }
-      const orig = cpBtn.textContent;
-      cpBtn.textContent = "已复制";
-      setTimeout(() => { cpBtn.textContent = orig; }, 1400);
+      return `<button type="button" class="rep-item" role="option" data-case="${c.id}" aria-selected="${c.id === activeCase}" ${hit ? "" : "hidden"}>
+        <span class="rep-it-top">
+          <span class="rep-it-sk"><svg aria-hidden="true"><use href="#sg-${c.id}"/></svg>${c.id}</span>
+          <span class="pill">${esc(c.field)}</span>
+        </span>
+        <span class="rep-it-title">${esc(c.title)}</span>
+        <span class="rep-it-meta">${esc(c.shortTag)} · ${esc(c.meta.split("·")[1] || c.meta)}</span>
+      </button>`;
+    }).join("");
+    if (!activeIsVis && firstVis) activeCase = firstVis;
+    repList.querySelectorAll(".rep-item").forEach((b) => {
+      b.setAttribute("aria-selected", String(b.dataset.case === activeCase));
+    });
+    repCount.textContent = activeFilter === "all"
+      ? "共 9 份实测报告 · 94 条参考文献"
+      : `显示 ${vis} / 9 份实测报告`;
+  }
+
+  function renderDetail() {
+    const c = CASE_MAP[activeCase] || CASES[0];
+    const filmBtn = c.film
+      ? `<button type="button" class="btn sm" data-jump-film="${c.film}">${esc(c.filmLabel)}</button>`
+      : "";
+    repDetail.innerHTML = `
+      <div class="rd-head">
+        <div class="rd-badges">
+          <span class="pill accent">${esc(c.id)}</span>
+          <span class="pill">${esc(c.kindLabel)}</span>
+          <span class="pill copper">${esc(c.field)}</span>
+        </div>
+        <h3 class="rd-title">${esc(c.title)}</h3>
+        <div class="rd-meta">${esc(c.meta)}</div>
+      </div>
+      <div class="rd-card">
+        <h4>实测核心判断</h4>
+        <p>${esc(c.judgment)}</p>
+      </div>
+      <div class="rd-grid">
+        <div class="rd-sub">
+          <h4>交互报告签名图版</h4>
+          <p>${esc(c.sig)}</p>
+        </div>
+        <div class="rd-sub">
+          <h4>代表文献与核验特征</h4>
+          <p>${esc(c.papers)}</p>
+        </div>
+      </div>
+      <div class="cmd-box">
+        <code>${esc(c.cmd)}</code>
+        <button type="button" class="btn sm" data-copy-case="${esc(c.id)}">复制指令</button>
+      </div>
+      <div class="rd-acts">
+        <a class="btn pri" href="cases/${c.id}/report.html" target="_blank" rel="noopener">阅读完整交互报告 ↗</a>
+        <a class="btn sm" href="https://github.com/fei0810/bear-research-skills/blob/gh-pages/cases/${c.id}/report.md" target="_blank" rel="noopener">Markdown ↗</a>
+        <a class="btn sm" href="cases/${c.id}/references.bib" download="${c.id}-references.bib">下载 .bib</a>
+        ${filmBtn}
+      </div>
+    `;
+  }
+
+  function selectCase(id) {
+    if (!CASE_MAP[id]) return;
+    activeCase = id;
+    renderList();
+    renderDetail();
+  }
+
+  document.addEventListener("click", (e) => {
+    const th = e.target.closest("[data-theme-btn]");
+    if (th) { setTheme(th.dataset.themeBtn); return; }
+
+    const cp = e.target.closest("[data-copy]");
+    if (cp) { copyText(cp.dataset.copy, cp); return; }
+
+    const cpCase = e.target.closest("[data-copy-case]");
+    if (cpCase) {
+      const c = CASE_MAP[cpCase.dataset.copyCase];
+      if (c) copyText(c.cmd, cpCase);
       return;
     }
 
-    const vpBtn = e.target.closest("[data-vp]");
-    if (vpBtn) {
-      stage.classList.toggle("mobile", vpBtn.dataset.vp === "mobile");
-      document.querySelectorAll("[data-vp]").forEach((b) => b.setAttribute("aria-pressed", String(b === vpBtn)));
+    if (e.target.closest("#rt-copy")) {
+      copyText(document.getElementById("rt-cmd").textContent, e.target.closest("#rt-copy"));
       return;
     }
 
-    if (e.target.closest("#modal-prev")) { showCase(curIdx - 1); return; }
-    if (e.target.closest("#modal-next")) { showCase(curIdx + 1); return; }
-    if (e.target.closest("#modal-close") || e.target === modal) { closeModal(); return; }
+    const ft = e.target.closest("[data-film]");
+    if (ft) { selectFilm(ft.dataset.film); return; }
+
+    const jf = e.target.closest("[data-jump-film]");
+    if (jf) {
+      selectFilm(jf.dataset.jumpFilm);
+      document.getElementById("films").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+
+    const sc = e.target.closest("[data-scen]");
+    if (sc) { activeScen = sc.dataset.scen; activeSubIdx = 0; renderRouter(); return; }
+
+    const sb = e.target.closest("[data-sub]");
+    if (sb) { activeSubIdx = Number(sb.dataset.sub); renderRouter(); return; }
+
+    const jr = e.target.closest("#rt-jump-report");
+    if (jr && jr.dataset.targetSkill) {
+      activeFilter = "all";
+      document.querySelectorAll("[data-flt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.flt === "all")));
+      selectCase(jr.dataset.targetSkill);
+      document.getElementById("reports").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+
+    const flt = e.target.closest("[data-flt]");
+    if (flt) {
+      activeFilter = flt.dataset.flt;
+      document.querySelectorAll("[data-flt]").forEach((b) => b.setAttribute("aria-pressed", String(b === flt)));
+      renderList();
+      renderDetail();
+      return;
+    }
+
+    const ri = e.target.closest("[data-case]");
+    if (ri) { selectCase(ri.dataset.case); return; }
   });
 
-  document.addEventListener("keydown", (e) => {
-    if (!modal.classList.contains("open")) return;
-    if (e.key === "Escape") closeModal();
-    if (e.key === "ArrowLeft") showCase(curIdx - 1);
-    if (e.key === "ArrowRight") showCase(curIdx + 1);
-  });
+  selectFilm("01");
+  renderRouter();
+  selectCase("bear-onboard");
 })();
 </script>
 </body>
