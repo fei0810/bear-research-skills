@@ -1,6 +1,6 @@
 # Bear Research Skills
 
-一套给科研与学术写作 AI Agent（Claude Code、Codex、Cursor 等）使用的开源英文文献调研技能集（**6 个基础/专题技能 + 3 个组合工作流**）。  
+一套给科研与学术写作 AI Agent（Claude Code、Codex、Cursor 等）使用的开源英文文献调研技能集（**1 个智能路由入口 + 6 个基础/专题技能 + 3 个组合工作流**）。  
 核心原则：**只引用真实检索返回的英文文献、作者、年份与 DOI，由确定性脚本统一生成结构化报告与可交互 SVG 可视化，绝不编造参考。**
 
 ---
@@ -31,7 +31,7 @@ for d in bear-research-skills/skills/bear-*; do
 done
 ```
 
-> 所有用户默认均为常规个人用户安装路径，无需企业 SSO 或额外跳转步骤。
+> 上述通配符 `bear-research-skills/skills/bear-*` 已同步包含路由入口 `bear-research` 与全部 9 个执行技能；所有用户默认均为常规个人用户安装路径，无需企业 SSO 或额外跳转步骤。
 
 ---
 
@@ -55,7 +55,7 @@ npm install -g @dptech-corp/bohr-cli
 bohr auth login --ak "<AccessKey>"
 ```
 
-若本机尚未安装或未登录 `bohr-cli`，**无论你先运行 9 个中的哪一个技能，首次运行时都会自动检测到当前环境与密钥缺失状况**，在 `~/.bear-research/.env` 生成模板并清晰提示安装引导、`BOHR_ACCESS_KEY` / 各开源引擎 Key 配置路径，同时**自动切换公开免费英文学术引擎继续检索**（附带检索深度与重排质量折扣说明），不会阻塞任务。
+若本机尚未安装或未登录 `bohr-cli`，**无论你先运行 9 个执行技能中的哪一个，首次运行时都会自动检测到当前环境与密钥缺失状况**，在 `~/.bear-research/.env` 生成模板并清晰提示安装引导、`BOHR_ACCESS_KEY` / 各开源引擎 Key 配置路径，同时**自动切换公开免费英文学术引擎继续检索**（附带检索深度与重排质量折扣说明），不会阻塞任务。
 
 若你已在 `~/.bear-research/.env` 填入 `BOHR_ACCESS_KEY=<你的AccessKey>`，脚本也会在检测到未登录时自动桥接完成 `bohr auth login`。
 
@@ -116,7 +116,13 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 
 ---
 
-## 9 个技能与统一交付结构
+## 技能总览与统一交付结构
+
+### 1 个智能路由入口（`bear-research`）
+
+- **何时调用 `bear-research`**：当你只有宽泛想法、不确定该选哪款 `bear-*` 技能、需要规划多阶段串联路线（如先 `bear-onboard` 冷启动再 `bear-propose` 开题评估），或想做套件环境与密钥体检时，直接触发 `bear-research`（如说「帮我做文献调研」「不知道用哪个 bear 技能」「规划调研路径」）。它会在最多 1 轮澄清后推荐合适方案并交接执行。
+- **何时直调专项技能**：如果需求已经明确指向具体任务（例如查重用 `bear-scoop`、找反证用 `bear-counter`、预印本双向溯源或 `.bib` 升级用 `bear-paper-evolve`），直接调用对应技能即可，无需经由路由中转。
+- **轻量结构**：`skills/bear-research/` 仅含 `SKILL.md`，不内置重复脚本与参考文档，实际检索、版图生成与渲染均由交接后的目标执行技能完成。
 
 ### 6 个基础与专题技能
 
@@ -141,7 +147,7 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 
 ## 跨学科实测样板库（免安装直接预览）
 
-无需安装任何技能包或配置检索密钥，即可直接查看全部 9 个技能在不同学科上的真实检索结果、图表排版与文献溯源。  
+无需安装任何技能包或配置检索密钥，即可直接查看全部 9 个执行技能在不同学科上的真实检索结果、图表排版与文献溯源。  
 所有样板报告均独立托管在 **`gh-pages` 孤立分支**（与 `main` 代码完全隔离）：使用 `npx skills add` 或 Claude Code 插件安装时 **不会下载任何样板报告、0 字节额外体积增量**。
 
 - **在线官网（互动筛选＋页内报告对比）**：<https://fei0810.github.io/bear-research-skills/>

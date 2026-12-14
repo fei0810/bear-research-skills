@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize shared scripts/references across all 9 bear-* skills and validate repo invariants."""
+"""Synchronize shared scripts/references across all 9 execution bear-* skills and validate repo invariants."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SHARED_DIR = ROOT / "shared"
 SKILLS_DIR = ROOT / "skills"
+ROUTER_SKILL = "bear-research"
 SKILL_NAMES = [
     "bear-support",
     "bear-counter",
@@ -74,7 +75,7 @@ def sync_all() -> None:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
 
-    print(f"Synced {len(src_scripts)} scripts and {len(src_refs)} references into {len(SKILL_NAMES)} skills.")
+    print(f"Synced {len(src_scripts)} scripts and {len(src_refs)} references into {len(SKILL_NAMES)} execution skills.")
 
 
 def _readme_outside_changelog(text: str) -> str:
@@ -89,6 +90,36 @@ def _readme_outside_changelog(text: str) -> str:
     return before + after
 
 
+def _validate_skill_md(skill: str, skill_md: Path, errors: list[str]) -> tuple[str, str] | None:
+    if not skill_md.is_file():
+        errors.append(f"Missing SKILL.md in {skill_md.parent}")
+        return None
+    skill_text = skill_md.read_text(encoding="utf-8")
+    if "scimaster" in skill_text.lower():
+        errors.append(f"Forbidden 'scimaster' mention in {skill_md}")
+
+    # Agent Skills specification checks (frontmatter, line cap)
+    skill_lines = skill_text.splitlines()
+    if len(skill_lines) >= 500:
+        errors.append(f"SKILL.md exceeds 500-line soft cap ({len(skill_lines)} lines): {skill_md}")
+    fm_match = re.match(r"^---\n(.*?)\n---\n", skill_text, flags=re.DOTALL)
+    body_text = skill_text
+    if not fm_match:
+        errors.append(f"Missing YAML frontmatter block in {skill_md}")
+    else:
+        fm = fm_match.group(1)
+        body_text = skill_text[fm_match.end():]
+        for req_key in ("name:", "description:", "license:", "compatibility:", "metadata:"):
+            if req_key not in fm:
+                errors.append(f"Missing '{req_key.rstrip(':')}' frontmatter field in {skill_md}")
+        name_m = re.search(r"(?m)^name:\s*(\S+)\s*$", fm)
+        if not name_m or name_m.group(1) != skill:
+            errors.append(f"Frontmatter name mismatch in {skill_md} (expected '{skill}')")
+        elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?", name_m.group(1)):
+            errors.append(f"Invalid Agent Skills name format in {skill_md}: {name_m.group(1)}")
+    return skill_text, body_text
+
+
 def check_all() -> int:
     errors: list[str] = []
     src_scripts = sorted(p for p in (SHARED_DIR / "scripts").glob("*.py") if p.is_file())
@@ -97,30 +128,10 @@ def check_all() -> int:
     for skill in SKILL_NAMES:
         sdir = SKILLS_DIR / skill
         skill_md = sdir / "SKILL.md"
-        if not skill_md.is_file():
-            errors.append(f"Missing SKILL.md in {sdir}")
+        parsed = _validate_skill_md(skill, skill_md, errors)
+        if parsed is None:
             continue
-        skill_text = skill_md.read_text(encoding="utf-8")
-        if "scimaster" in skill_text.lower():
-            errors.append(f"Forbidden 'scimaster' mention in {skill_md}")
-
-        # Agent Skills specification checks (frontmatter, line cap, relative links, executable PEP 723 scripts)
-        skill_lines = skill_text.splitlines()
-        if len(skill_lines) >= 500:
-            errors.append(f"SKILL.md exceeds 500-line soft cap ({len(skill_lines)} lines): {skill_md}")
-        fm_match = re.match(r"^---\n(.*?)\n---\n", skill_text, flags=re.DOTALL)
-        if not fm_match:
-            errors.append(f"Missing YAML frontmatter block in {skill_md}")
-        else:
-            fm = fm_match.group(1)
-            for req_key in ("name:", "description:", "license:", "compatibility:", "metadata:"):
-                if req_key not in fm:
-                    errors.append(f"Missing '{req_key.rstrip(':')}' frontmatter field in {skill_md}")
-            name_m = re.search(r"(?m)^name:\s*(\S+)\s*$", fm)
-            if not name_m or name_m.group(1) != skill:
-                errors.append(f"Frontmatter name mismatch in {skill_md} (expected '{skill}')")
-            elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?", name_m.group(1)):
-                errors.append(f"Invalid Agent Skills name format in {skill_md}: {name_m.group(1)}")
+        skill_text, _ = parsed
         for req_link in ("(references/search-backends.md)", "(references/output-system.md)"):
             if req_link not in skill_text:
                 errors.append(f"Missing clickable relative link {req_link} in {skill_md}")
@@ -137,6 +148,20 @@ def check_all() -> int:
             dst = sdir / "references" / src.name
             if not dst.is_file() or _sha256(dst) != _sha256(src):
                 errors.append(f"Reference drift: {dst} differs from {src}")
+
+    # Lightweight router skill validation (no mirrored shared scripts/references)
+    router_dir = SKILLS_DIR / ROUTER_SKILL
+    router_md = router_dir / "SKILL.md"
+    router_parsed = _validate_skill_md(ROUTER_SKILL, router_md, errors)
+    if router_parsed is not None:
+        _, router_body = router_parsed
+        for target_skill in SKILL_NAMES:
+            if not re.search(rf"(?<![a-z0-9-]){re.escape(target_skill)}(?![a-z0-9-])", router_body):
+                errors.append(f"Router SKILL.md missing reference to '{target_skill}': {router_md}")
+    for forbidden_subdir in ("scripts", "references"):
+        sub = router_dir / forbidden_subdir
+        if sub.exists():
+            errors.append(f"Router skill '{ROUTER_SKILL}' must not contain {forbidden_subdir}/: {sub}")
 
     for ref in src_refs:
         if "scimaster" in ref.read_text(encoding="utf-8").lower():
@@ -175,7 +200,13 @@ def check_all() -> int:
             errors.append(f"Non-SPDX license in {src}: {obj_src.get('license')}")
 
     # Global forbidden strings check across docs & skills
-    scan_targets = [ROOT / "README.md", ROOT / "CLAUDE.md", *[SKILLS_DIR / s / "SKILL.md" for s in SKILL_NAMES], *src_refs]
+    scan_targets = [
+        ROOT / "README.md",
+        ROOT / "CLAUDE.md",
+        SKILLS_DIR / ROUTER_SKILL / "SKILL.md",
+        *[SKILLS_DIR / s / "SKILL.md" for s in SKILL_NAMES],
+        *src_refs,
+    ]
     for path in scan_targets:
         if not path.is_file():
             continue
@@ -188,13 +219,16 @@ def check_all() -> int:
         for e in errors:
             print(f"[FAIL] {e}")
         return 1
-    print(f"[PASS] All {len(SKILL_NAMES)} skills, shared scripts/references, and manifests verified cleanly.")
+    print(
+        f"[PASS] All {len(SKILL_NAMES)} execution skills, {ROUTER_SKILL} router skill, "
+        f"shared scripts/references, and manifests verified cleanly."
+    )
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sync shared assets and verify bear-research-skills parity.")
-    parser.add_argument("--sync", action="store_true", help="Copy shared assets to all 9 skills and sync plugin manifests.")
+    parser.add_argument("--sync", action="store_true", help="Copy shared assets to all 9 execution skills and sync plugin manifests.")
     parser.add_argument("--check", action="store_true", help="Verify parity, JSON syntax, and documentation constraints.")
     args = parser.parse_args()
     if not args.sync and not args.check:
