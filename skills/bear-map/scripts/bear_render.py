@@ -1896,7 +1896,7 @@ def _render_evolve_dumbbell(models: list[dict[str, Any]]) -> str:
     """HTML-percentage dumbbell chart: Cobalt for ALL measured change (growth & contraction)."""
     metrics = [
         ("sec", "章节结构", "sec_v1", "sec_fin", "节", "b_sec"),
-        ("fig", "图表数量", "fig_v1", "fig_fin", "张", "b_cap"),
+        ("fig", "图表题注", "fig_v1", "fig_fin", "条", "b_cap"),
         ("ref", "参考文献", "ref_v1", "ref_fin", "篇", "b_ref"),
     ]
     scales: dict[str, int] = {}
@@ -2199,9 +2199,9 @@ def _render_folio(
         if d.get("captions_added"):
             cap_txt = "；".join(d["captions_added"][:3])
             fig_v1, fig_fin = d.get("captions_v1_count"), d.get("captions_final_count")
-            fig_pre = f"{fig_v1}→{fig_fin} 张（代表新增：" if (isinstance(fig_v1, int) and isinstance(fig_fin, int)) else "新增图表："
+            fig_pre = f"{fig_v1}→{fig_fin} 条（含子图题注；代表新增：" if (isinstance(fig_v1, int) and isinstance(fig_fin, int)) else "新增题注："
             fig_suf = "）" if fig_pre.endswith("：") else ""
-            diff_items.append(f'<div class="ed-row"><span class="ed-k">图表变动</span><span>{_esc(fig_pre)}{_esc(cap_txt)}{fig_suf}</span></div>')
+            diff_items.append(f'<div class="ed-row"><span class="ed-k">图表题注</span><span>{_esc(fig_pre)}{_esc(cap_txt)}{fig_suf}</span></div>')
         c_refs = len(d.get("added_references") or [])
         t_refs = d.get("refs_added_total") or d.get("added_references_total") or d.get("added_references_count")
         tot_r = int(t_refs) if isinstance(t_refs, (int, float)) else c_refs
@@ -2939,6 +2939,7 @@ html[data-theme="dark"] .sheet{{{skill_dark.replace(".sheet", "")}}}
 @media(prefers-color-scheme:dark){{html[data-theme="auto"]{{{dark_vars}}}{skill_dark}}}
 *{{box-sizing:border-box;}}
 html{{background:var(--canvas);color:var(--ink);scroll-behavior:smooth;}}
+.folio[id],section[id],[id]{{scroll-margin-top:72px;}}
 body{{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC","Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.62;-webkit-font-smoothing:antialiased;}}
 a{{color:var(--obs);text-decoration:none;}}
 a:hover{{text-decoration:underline;}}
