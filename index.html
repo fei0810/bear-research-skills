@@ -243,7 +243,7 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
 
 /* Install action cards — matching .act-grid / .act-card */
 .act-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-.fig-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.fig-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
 .fig-card{margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;min-width:0;}
 .fig-media{background:#ffffff;padding:10px;border-bottom:1px solid var(--rule);display:block;}
 .fig-media img{display:block;width:100%;height:auto;border-radius:4px;}
@@ -423,16 +423,25 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
     </div>
   </section>
 
-  <!-- Section 02: Workflow & Four-Piece Output Diagrams -->
+  <!-- Section 02: Core Skills, Workflows & Four-Piece Output Diagrams -->
   <section class="section" id="architecture-diagrams">
-    <h2 class="sec-h">02 · 工作流与四件套交付图解 <small>三个组合工作流的串联逻辑与每次运行的统一产出目录</small></h2>
+    <h2 class="sec-h">02 · 核心机制图解（基础动作 · 组合工作流 · 四件套输出） <small>从五大基础动作到三大组合工作流与统一可复查交付</small></h2>
     <div class="fig-grid">
+      <figure class="fig-card">
+        <a class="fig-media" href="assets/core-skills.png" target="_blank" rel="noopener">
+          <img src="assets/core-skills.png" alt="Bear Research Skills 五大核心基础动作：支撑（bear-support）、挑战（bear-counter）、版图（bear-map）、撞车（bear-scoop）与溯源（bear-trace）" loading="lazy">
+        </a>
+        <figcaption class="fig-cap">
+          <strong>图 1 · 五大核心基础动作</strong>
+          <span>选对动作：支撑（<code>bear-support</code>）、挑战（<code>bear-counter</code>）、版图（<code>bear-map</code>）、撞车（<code>bear-scoop</code>）、溯源（<code>bear-trace</code>）；v1.2.0 另增 <code>bear-paper-evolve</code></span>
+        </figcaption>
+      </figure>
       <figure class="fig-card">
         <a class="fig-media" href="assets/workflows.png" target="_blank" rel="noopener">
           <img src="assets/workflows.png" alt="Bear Research Skills 三个组合工作流：论点攻防（bear-review）、领域入门（bear-onboard）与立项评估（bear-propose）" loading="lazy">
         </a>
         <figcaption class="fig-cap">
-          <strong>图 1 · 三大组合工作流</strong>
+          <strong>图 2 · 三大组合工作流</strong>
           <span>同一问题多视角串联：论点攻防（<code>bear-review</code>）、领域入门（<code>bear-onboard</code>）、立项评估与安静区定位（<code>bear-propose</code>）</span>
         </figcaption>
       </figure>
@@ -441,7 +450,7 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
           <img src="assets/four-piece-output.png" alt="Bear Research Skills 统一四件套交付：TUI 摘要、report.md、report.html 与 references.bib" loading="lazy">
         </a>
         <figcaption class="fig-cap">
-          <strong>图 2 · 统一四件套可复查输出</strong>
+          <strong>图 3 · 统一四件套可复查输出</strong>
           <span>每次运行按 <code>./&lt;topic-slug&gt;/</code> 统一打包 TUI 摘要、<code>report.md</code>、<code>report.html</code> 与 <code>references.bib</code>，全链路可溯源</span>
         </figcaption>
       </figure>
