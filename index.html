@@ -219,11 +219,6 @@ html[data-theme="dark"] .btn.pri{color:#0f1422;font-weight:600;}
 }
 .play-cover:hover .play-pill{transform:translateY(-1px);background:var(--accent);}
 .play-pill svg{width:14px;height:14px;fill:currentColor;}
-.film-badge{
-  position:relative;z-index:2;margin:14px;
-  background:rgba(20,27,45,.76);color:#eef1f7;border-radius:999px;
-  padding:4px 10px;font-size:11.5px;backdrop-filter:blur(4px);
-}
 .film-fallback{
   position:absolute;inset:0;z-index:4;background:rgba(15,20,34,.92);color:#eef1f7;
   display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;
@@ -360,7 +355,6 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
   .hero{padding:20px 16px;}
   .hero-h1{font-size:25px;}
   .play-pill{margin:10px;padding:6px 11px;font-size:12px;white-space:nowrap;}
-  .film-badge{margin:10px;padding:4px 9px;font-size:11px;white-space:nowrap;}
   .film-tabs{grid-template-columns:minmax(0,1fr);}
   .scen-tabs{grid-template-columns:repeat(2,minmax(0,1fr));}
   .rd-grid,.inst-grid,.fig-grid,.noscript-box ul{grid-template-columns:minmax(0,1fr);}
@@ -440,7 +434,6 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
             <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
             <span id="play-label">播放短片（0:38）</span>
           </span>
-          <span class="film-badge" id="film-badge">原创配乐 · 中文屏幕文案</span>
         </button>
         <div class="film-fallback" id="film-fallback" role="status">
           <p class="sm" style="margin:0;">当前网络加载视频较慢或被浏览器拦截，可直接打开 MP4 文件或阅读下方文字摘要。</p>
@@ -473,7 +466,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
 
       <details class="film-transcript" id="film-transcript">
         <summary>
-          <span>短片文字版（无旁白，屏幕文案要点与证据跳转）</span>
+          <span>短片内容文字版</span>
           <span class="sm muted">展开 / 收起 ▾</span>
         </summary>
         <p id="film-transcript-body">本片介绍 Bear Research Skills 如何根据研究任务（找支撑、找反证、查撞车、画版图、溯源演进、追预印本）匹配独立技能或组合工作流，并统一输出 TUI 摘要、report.md、report.html 与 references.bib。不确定选哪个时，直接调用 bear-research 即可。</p>
