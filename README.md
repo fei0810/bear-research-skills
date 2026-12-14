@@ -135,6 +135,8 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 | **`bear-trace`** | 研究问题历史脉络与范式演进 | 贯通时间脊线图 + 空白年代诚实断层标记 |
 | **`bear-paper-evolve`** | 预印本⇄正式发表双向溯源、版本 Diff 与审稿解剖 | 生命周期泳道（`Since v1 ↔ 日历轴`）与结构偏移哑铃图 + `.bib` 保 Key 升级 + `watchlist.json` 增量追更 |
 
+![Bear Research Skills 五大核心基础动作：支撑、挑战、版图、撞车与溯源（v1.2.0 另增 bear-paper-evolve）](https://raw.githubusercontent.com/fei0810/bear-research-skills/gh-pages/assets/core-skills.png)
+
 ### 3 个组合工作流
 
 | 工作流 | 串联阶段 | 典型使用场景 |
