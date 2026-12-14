@@ -243,6 +243,13 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
 
 /* Install action cards — matching .act-grid / .act-card */
 .act-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.fig-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.fig-card{margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;min-width:0;}
+.fig-media{background:#ffffff;padding:10px;border-bottom:1px solid var(--rule);display:block;}
+.fig-media img{display:block;width:100%;height:auto;border-radius:4px;}
+.fig-cap{padding:11px 14px;display:flex;flex-direction:column;gap:3px;}
+.fig-cap strong{font-size:13.5px;color:var(--ink);}
+.fig-cap span{font-size:12.5px;color:var(--ink-2);}
 .act-card{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:16px 18px;font-size:14px;min-width:0;}
 .act-card h3{margin:0 0 6px;font-size:15.5px;}
 .act-h{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;}
@@ -281,6 +288,7 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
   .sk-row{grid-template-columns:repeat(2,minmax(0,1fr));}
   .verdict{grid-template-columns:minmax(0,1fr);}
   .act-grid{grid-template-columns:minmax(0,1fr);}
+  .fig-grid{grid-template-columns:minmax(0,1fr);}
 }
 @media(max-width:640px){
   .topbar{padding:8px 14px;}
@@ -415,9 +423,34 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
     </div>
   </section>
 
-  <!-- Section 02: Unified Folio Dossiers -->
+  <!-- Section 02: Workflow & Four-Piece Output Diagrams -->
+  <section class="section" id="architecture-diagrams">
+    <h2 class="sec-h">02 · 工作流与四件套交付图解 <small>三个组合工作流的串联逻辑与每次运行的统一产出目录</small></h2>
+    <div class="fig-grid">
+      <figure class="fig-card">
+        <a class="fig-media" href="assets/workflows.png" target="_blank" rel="noopener">
+          <img src="assets/workflows.png" alt="Bear Research Skills 三个组合工作流：论点攻防（bear-review）、领域入门（bear-onboard）与立项评估（bear-propose）" loading="lazy">
+        </a>
+        <figcaption class="fig-cap">
+          <strong>图 1 · 三大组合工作流</strong>
+          <span>同一问题多视角串联：论点攻防（<code>bear-review</code>）、领域入门（<code>bear-onboard</code>）、立项评估与安静区定位（<code>bear-propose</code>）</span>
+        </figcaption>
+      </figure>
+      <figure class="fig-card">
+        <a class="fig-media" href="assets/four-piece-output.png" target="_blank" rel="noopener">
+          <img src="assets/four-piece-output.png" alt="Bear Research Skills 统一四件套交付：TUI 摘要、report.md、report.html 与 references.bib" loading="lazy">
+        </a>
+        <figcaption class="fig-cap">
+          <strong>图 2 · 统一四件套可复查输出</strong>
+          <span>每次运行按 <code>./&lt;topic-slug&gt;/</code> 统一打包 TUI 摘要、<code>report.md</code>、<code>report.html</code> 与 <code>references.bib</code>，全链路可溯源</span>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Section 03: Unified Folio Dossiers -->
   <section class="section">
-    <h2 class="sec-h">02 · 跨学科实测报告卷宗 <small>按学科或类型筛选，支持页内对比审阅与原文件下载</small></h2>
+    <h2 class="sec-h">03 · 跨学科实测报告卷宗 <small>按学科或类型筛选，支持页内对比审阅与原文件下载</small></h2>
     <div class="folio-bar">
       <div class="seg" role="group" aria-label="筛选跨学科样板">
         <button type="button" data-flt="all" aria-pressed="true">全部 (9)</button>
@@ -728,9 +761,9 @@ html[data-theme="dark"] .f-sigil{filter:brightness(1.45);}
     </div>
   </section>
 
-  <!-- Section 03: Install & Architecture -->
+  <!-- Section 04: Install & Architecture -->
   <section class="section" id="install">
-    <h2 class="sec-h">03 · 安装技能集与双分支零增量架构 <small>仅约 163 KB 纯代码，下载技能不拉取演示报告</small></h2>
+    <h2 class="sec-h">04 · 安装技能集与双分支零增量架构 <small>仅约 163 KB 纯代码，下载技能不拉取演示报告</small></h2>
     <div class="act-grid">
       <article class="act-card">
         <div class="act-h"><span class="pill obs sm">个人推荐</span><span class="muted sm">Claude Code / Codex / Cursor / Antigravity</span></div>
