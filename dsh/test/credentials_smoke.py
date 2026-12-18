@@ -103,6 +103,42 @@ def check(page, folder, env, logfile, shots):
     expect(section.get_by_text("已保存", exact=True)).to_have_count(7)
     page.screenshot(path=str(shots / "saved.png"))
     probe("saved", saved, full=True)
+    # Model and vendor traffic stay disabled. Only the OS dialog result is simulated.
+    def paid_probe(suite, stage):
+        code = """
+import sys
+from unittest.mock import patch
+sys.path.insert(0,sys.argv[1])
+import bear_evolve as be
+be.bs.load_credentials()
+stage = sys.argv[2]
+assert be.bs.paid_consent_status() == ("enabled" if stage == "reuse" else "ask")
+with patch.object(be, "_confirm_paid", return_value="confirmed" if stage == "first" else "declined_or_unavailable") as confirm, patch.object(be.bs,"_pace_host"), patch.object(be.urllib.request,"build_opener") as mock:
+    opener = mock.return_value.open
+    opener.return_value.__enter__.return_value.status = 200
+    opener.return_value.__enter__.return_value.read.return_value = b'{"results":[]}'
+    budget = be.PaidBudgetTracker(allow_paid=True, max_searches=2, max_extracts=1)
+    if stage == "first":
+        be._paid_exa_search("test", budget)
+    else:
+        be._paid_parallel_search("test", "test", budget)
+    assert confirm.call_count == int(stage != "reuse")
+    assert opener.call_count == int(stage != "revoked")
+"""
+        subprocess.run([sys.executable, "-B", "-c", code, str(suites[suite] / "bear-paper-evolve/scripts"), stage],
+                       env=clean, cwd=folder, check=True, timeout=15)
+        checks.append(dict(suite=suite, consent=stage))
+    paid_probe("plugin", "first")
+    paid_probe("standalone", "reuse")
+    section.get_by_role("button", name="刷新", exact=True).click()
+    revoke = section.get_by_role("button", name="撤销授权", exact=True)
+    expect(revoke).to_be_visible()
+    page.screenshot(path=str(shots / "consent.png"))
+    revoke.click()
+    expect(revoke).to_have_count(0)
+    expect(section.get_by_text("已保存", exact=True)).to_have_count(7)
+    paid_probe("standalone", "revoked")
+    print("DSH to standalone consent and revocation OK")
     saved["EXA_API_KEY"] = "FixtureReplacement"
     put("EXA_API_KEY", saved["EXA_API_KEY"], replace=True)
     probe("replaced", saved)

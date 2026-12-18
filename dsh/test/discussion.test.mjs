@@ -65,3 +65,11 @@ test('citations match exact IDs, exclude duplicates and tolerate old reports', (
   assert.deepEqual(citations(md, 'E1 和截断的 [E3', true), [])
   assert.deepEqual(citations(md, 'E1 和 E3'), ['E3  Third  10.1234/E3', 'E1  First  10.1234/E1'])
 })
+
+test('numeric references require a complete label and an explicit, unique index match', () => {
+  const evidence = [{id:'sc-2',citation_number:1,title:'First'}, {id:'sp-1',citation_number:2,title:'Second'},
+    {id:'E4',citation_number:3,title:'Bad'}, {id:'E5',citation_number:3,title:'Duplicate'}, {id:'E6',title:'Old'}]
+  const md = '\n```json\n'+JSON.stringify({evidence})+'\n```'
+  assert.deepEqual(citations(md,'2年RFS[1, 2] [1] [3] [6]',true),['[1]  First','[2]  Second'])
+  assert.deepEqual(citations(md,'HR1.0 1E3 [2, [1](url)',true),[])
+})

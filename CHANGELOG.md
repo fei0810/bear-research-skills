@@ -1,6 +1,15 @@
 # Changelog
 
-Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.5.0 bundles Skills 1.4.0.
+Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.6.0 bundles Skills 1.5.0.
+
+## [DSH 0.6.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0) and [Skills 1.5.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.0) (2026-12-18)
+
+正文引用改用普通数字编号，如 `[1, 2]`。每个数字都能跳到对应文献，段落下方不再重复显示引用色块。Markdown 使用相同编号。
+
+论文版本追踪首次付费时确认一次，DSH 和独立 Skills 共用授权。可随时撤销，单次任务仍可指定仅用公开来源。旧版的单次确认不会自动转换为长期授权。
+
+- Show plain numbered references in HTML and Markdown. Keep individual source links and the stable IDs used by follow-up questions.
+- Request durable local approval before the first paid lookup. Both distributions share the decision for Exa and Parallel. Revocation keeps the keys. Public-only runs and per-run limits still apply.
 
 ## [DSH 0.5.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.5.0) and [Skills 1.4.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.4.0) (2026-12-18)
 

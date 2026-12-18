@@ -10,7 +10,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # bear-review — 正反双侧文献审视工作流

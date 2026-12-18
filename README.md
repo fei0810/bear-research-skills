@@ -10,16 +10,16 @@
 
 ## 安装 DSH 插件
 
-以下命令适用于已安装 `dsh` 命令行的 macOS。先启动一次 DeepSeek Harness 桌面版，保存工作并完全退出。首次安装和从旧版升级都用以下命令。下载 [0.5.0 安装包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.5.0/dsh-bear-research-0.5.0.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.5.0/SHA256SUMS)，保留原名并放在同一个新目录，避免误用旧版校验文件。在该目录的终端中运行以下命令。
+以下命令适用于已安装 `dsh` 命令行的 macOS。先启动一次 DeepSeek Harness 桌面版，保存工作并完全退出。首次安装和从旧版升级都用以下命令。下载 [0.6.0 安装包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/dsh-bear-research-0.6.0.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/SHA256SUMS)，保留原名并放在同一个新目录，避免误用旧版校验文件。在该目录的终端中运行以下命令。
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&
-dsh plugin --profile desktop add --offline "$PWD/dsh-bear-research-0.5.0.tgz"
+dsh plugin --profile desktop add --offline "$PWD/dsh-bear-research-0.6.0.tgz"
 ```
 
 重新打开 DSH，在「插件」中确认 Bear Research 已启用。在「设置 → 模型」选好模型，选择工作区，在「Bear Research 文献调研」里提问。报告生成后，打开「报告中心」，选中一句话点「追问选段」，检查草稿并补充问题后再发送。追问会话每轮最多补查一次 Europe PMC，不能写文件或生成新报告。需要独立报告时，点「另开调研」，在新会话中写明问题并发送。模型费用按 DSH 中所选服务计算。
 
-Web 版请把命令中的 `desktop` 换成 `web`。[模型与检索密钥设置](#检索通道与-api-key-配置指南)　[安装与卸载说明](https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md)　[插件源码](https://github.com/fei0810/bear-research-skills/tree/main/dsh)　[发布记录](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.5.0)
+Web 版请把命令中的 `desktop` 换成 `web`。[模型与检索密钥设置](#检索通道与-api-key-配置指南)　[安装与卸载说明](https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md)　[插件源码](https://github.com/fei0810/bear-research-skills/tree/main/dsh)　[发布记录](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0)
 
 ## 第一次在玻尔科学空间使用
 
@@ -31,7 +31,7 @@ Web 版请把命令中的 `desktop` 换成 `web`。[模型与检索密钥设置]
 
 ## 快速安装
 
-独立使用请安装 [Skills 1.4.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.4.0)。升级时请更新实际启用的技能副本并新建会话。仅更新 DSH 插件不会升级 Codex 或 Claude Code 中的旧版。也可下载 [Skills 压缩包](https://github.com/fei0810/bear-research-skills/releases/download/v1.4.0/bear-research-skills-1.4.0.zip)与[校验文件](https://github.com/fei0810/bear-research-skills/releases/download/v1.4.0/SHA256SUMS)，在专用目录执行 `shasum -a 256 -c SHA256SUMS` 后解压，将所需的 `skills/bear-*` 文件夹放入项目的 `.agents/skills/` 或 `.claude/skills/`。可只装需要的技能。建议同时更新路由入口与已使用的执行技能。
+独立使用请安装 [Skills 1.5.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.0)。升级时请更新实际启用的技能副本并新建会话。仅更新 DSH 插件不会升级 Codex 或 Claude Code 中的旧版。也可下载 [Skills 压缩包](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.0/bear-research-skills-1.5.0.zip)与[校验文件](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.0/SHA256SUMS)，在专用目录执行 `shasum -a 256 -c SHA256SUMS` 后解压，将所需的 `skills/bear-*` 文件夹放入项目的 `.agents/skills/` 或 `.claude/skills/`。可只装需要的技能。建议同时更新路由入口与已使用的执行技能。
 
 ### 方式 A：通用 Agent Skills CLI（Claude Code / Codex / Antigravity / Cursor 等）
 
@@ -63,11 +63,13 @@ done
 
 ## 检索通道与 API Key 配置指南
 
-**先分清三个入口。** DSH 的「设置 → 模型」用于模型服务。「设置 → Bear Research」保存来源、范围和语言偏好。DSH 插件 0.5.0 新增「设置 → 检索资源与密钥」，可分别保存、更换和移除玻尔 AccessKey、PubMed、OpenAlex、Semantic Scholar、Exa 和 Parallel 的密钥，以及 Crossref 联系邮箱。普通检索可直接用公开库。
+**先分清三个入口。** DSH 的「设置 → 模型」用于模型服务。「设置 → Bear Research」保存来源、范围和语言偏好。DSH 插件提供「设置 → 检索资源与密钥」，可分别保存、更换和移除玻尔 AccessKey、PubMed、OpenAlex、Semantic Scholar、Exa 和 Parallel 的密钥，以及 Crossref 联系邮箱。普通检索可直接用公开库。
 
 **插件和独立 Skills 共用一份设置。** 更新后的执行技能随下次运行读取同一系统账户下的 `~/.bear-research/retrieval-keys.json`。这是本机明文文件，macOS 和 Linux 保存时文件权限为 0600。同一账号下的其他进程也可能读取它。不要上传或提交该文件。另设 `BEAR_STATE_DIR` 时，双方需指向同一绝对目录。插件不会改写旧的 `.env`。移除只清除此页写入的值，旧配置仍可能生效。卸载插件不会删除这份共享文件。Skills 1.3.0 及更早版本不会读取此文件，需单独升级。
 
-**每次付费请求都要你确认。** 论文版本追踪在公开库证据不足时，可以用 [Exa](https://dashboard.exa.ai/api-keys) 或 [Parallel](https://platform.parallel.ai/) 补查网页。默认关闭。助手应先说明用途、服务和次数上限。保存 Key、同意联网、在聊天里回复同意或传入 `--allow-paid` 都不能直接发起付费请求。请在运行脚本的电脑上核对服务商、操作和内容，每次确认只放行一个 HTTP 请求。macOS 上请填数字 `1`，再点「仅同意这一次」。留空或填错都会停止付费。正文提取可能包含多个网页，实际费用按服务商套餐计算。重试、换服务和断点续跑的新请求都要重新确认。取消、超时或无法显示窗口会停止本轮后续付费调用。
+**付费补查只需确认一次。** 配置密钥后，论文版本追踪首次需要用 Exa 或 Parallel 补查时，由本机系统窗口请求一次长期授权。保存密钥不会自动授权。macOS 请填数字 `1`，再点「同意并记住」。授权覆盖两家服务的网页检索和正文提取，包括以后新增或更换的密钥，费用按服务商套餐计算。同一账户、同一配置目录下的 DSH 和独立 Skills 共用授权，以后不再询问。取消、超时或无法弹窗时，本轮停止付费。
+
+可在「设置 → 检索资源与密钥」点「撤销授权」，或在源码仓库根目录运行 `python3 "skills/bear-paper-evolve/scripts/bear_evolve.py" --revoke-paid`。撤销会保留密钥。指定 `--no-paid` 可仅对当前任务停用付费。
 
 系统确认支持 macOS、Windows 和安装了 `/usr/bin/zenity` 的 Linux 图形桌面。无窗口环境仍可使用公开库。`--no-paid` 始终优先。可用 `--paid-provider exa` 或 `--paid-provider parallel` 限定一家服务，用 `--max-paid-searches` 和 `--max-paid-extracts` 限制请求次数。此保护覆盖 Bear 自带的 Exa 和 Parallel 请求，模型用量、其他工具或用户自行调用的 API 由各自服务管理。
 
@@ -191,11 +193,17 @@ python3 skills/bear-support/scripts/bear_search.py --init-env
 
 DSH 插件和 Skills 单独编号。完整记录见 [CHANGELOG](CHANGELOG.md)。
 
+### DSH 插件 0.6.0 和 Skills 1.5.0（2026 年 12 月 18 日）
+
+正文引用改用普通数字编号，如 `[1, 2]`。每个数字都能跳到对应文献，段落下方不再重复显示引用色块。Markdown 使用相同编号。
+
+论文版本追踪首次付费时确认一次，DSH 和独立 Skills 共用授权。可随时撤销，单次任务仍可指定仅用公开来源。旧版的单次确认不会自动转换为长期授权。
+
 ### DSH 插件 0.5.0 和 Skills 1.4.0（2026 年 12 月 18 日）
 
 [DSH 0.5.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.5.0) 内置 Skills 1.4.0，新增「设置 → 检索资源与密钥」。模型密钥仍在「设置 → 模型」。同一账户、同一配置目录下的[独立 Skills 1.4.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.4.0) 可直接读取插件保存的检索配置。只读体检标明实际来源，不会自动创建模板。识别到字段不等于验证了服务可用。
 
-两种安装方式都默认关闭 Exa 和 Parallel。付费请求须在本机系统窗口逐次确认，拒绝后不会切换供应商继续付费。旧版用户请同时升级自己使用的插件和独立 Skills。
+在这个旧版本中，两种安装方式都默认关闭 Exa 和 Parallel。付费请求须在本机系统窗口逐次确认，拒绝后不会切换供应商继续付费。旧版用户请同时升级自己使用的插件和独立 Skills。
 
 ### DSH 插件 0.4.1（2026 年 12 月 18 日）
 

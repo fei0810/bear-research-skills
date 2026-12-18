@@ -29,6 +29,7 @@ import os
 import re
 import signal
 import ssl
+import stat
 import subprocess
 import sys
 import tarfile
@@ -115,23 +116,23 @@ _PAID_ENDPOINTS = {
 
 
 def _confirm_paid(message: str, timeout: float) -> str:
-    """Local user interaction only. No approval via stdin, CLI, files or environment."""
+    """Request a durable decision locally. Never accept it via CLI arguments or stdin."""
     if timeout < 1:
         return "timeout"
     try:
         if sys.platform == "darwin":
             # Keep the program constant. Never interpolate a query into AppleScript.
             script = '''on run argv
-                set promptText to (item 1 of argv) & return & return & "同意请填数字 1，再点「仅同意这一次」。"
-                set resultBox to display dialog promptText default answer "" with title "Bear Research 付费确认" buttons {"取消", "仅同意这一次"} default button "取消" cancel button "取消" with icon caution giving up after (item 2 of argv as integer)
+                set promptText to (item 1 of argv) & return & return & "同意请填数字 1，再点「同意并记住」。"
+                set resultBox to display dialog promptText default answer "" with title "Bear Research 付费确认" buttons {"取消", "同意并记住"} default button "取消" cancel button "取消" with icon caution giving up after (item 2 of argv as integer)
                 if gave up of resultBox then return "timeout"
-                if (button returned of resultBox is "仅同意这一次") and (text returned of resultBox is "1") then return "approved-once"
+                if (button returned of resultBox is "同意并记住") and (text returned of resultBox is "1") then return "approved-future"
                 return "denied"
             end run'''
             cmd = ["/usr/bin/osascript", "-e", script, message, str(int(timeout))]
         elif sys.platform.startswith("linux"):
             cmd = ["/usr/bin/zenity", "--question", "--no-markup", "--default-cancel",
-                   "--title=Bear Research 付费确认", "--ok-label=仅同意这一次", "--cancel-label=取消",
+                   "--title=Bear Research 付费确认", "--ok-label=同意并记住", "--cancel-label=取消",
                    "--timeout=" + str(int(timeout)), "--text=" + message]
         elif sys.platform == "win32":
             # Run the modal in a child so the same timeout applies on Windows.
@@ -151,9 +152,58 @@ def _confirm_paid(message: str, timeout: float) -> str:
     if sys.platform == "darwin":
         if result.stdout.strip() == b"timeout":
             return "timeout"
-        if result.stdout not in (b"approved-once\n", b"approved-once"):
+        if result.stdout not in (b"approved-future\n", b"approved-future"):
             return "declined_or_unavailable"
     return "confirmed"
+
+
+def _authorize_paid(message: str, deadline: float | None) -> str:
+    """Coordinate first use across processes and remember only an explicit durable grant."""
+    directory = bs._bear_state_dir()
+    if directory is None or not directory.is_absolute():
+        return "unavailable"
+    try:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        state = bs.paid_consent_status()
+        if state != "ask":
+            return "remembered" if state == "enabled" else "unavailable"
+        # Only one pending native prompt per profile. OS locks expire on process exit.
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(directory / "paid-consent.lock", flags, 0o600)
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or
+                    (hasattr(os, "getuid") and (info.st_uid != os.getuid() or info.st_mode & 0o077))):
+                return "unavailable"
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            state = bs.paid_consent_status()
+            if state != "ask":
+                return "remembered" if state == "enabled" else "unavailable"
+            remaining = 60.0 if deadline is None else min(60.0, deadline - time.monotonic())
+            decision = _confirm_paid(message, remaining)
+            if decision != "confirmed":
+                return decision
+            if deadline is not None and time.monotonic() >= deadline:
+                return "timeout"
+            token = uuid.uuid4().hex
+            tmp = directory / ("paid-consent." + token + ".tmp")
+            stream = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            try:
+                with os.fdopen(stream, "w", encoding="utf-8") as f:
+                    json.dump({"version": 1, "scope": bs.PAID_SCOPE, "id": token}, f)
+                os.replace(tmp, directory / "paid-consent.json")
+            finally:
+                tmp.unlink(missing_ok=True)
+            return "confirmed" if bs.paid_consent_status() == "enabled" else "unavailable"
+        finally:
+            os.close(fd)
+    except (OSError, ValueError, ImportError):
+        return "unavailable"
 
 
 def _paid_message(provider: str, kind: str, payload: dict[str, Any], used: int, limit: int) -> str:
@@ -170,10 +220,11 @@ def _paid_message(provider: str, kind: str, payload: dict[str, Any], used: int, 
     detail = bs._redact_secrets(detail)
     if len(detail) > 140:
         detail = detail[:139] + "…"
-    return (f"允许 {service} 为论文版本追踪执行 1 次{action}吗？\n"
-            f"将按服务商套餐计费。本次是第 {used + 1} 次，上限 {limit} 次。\n"
-            f"取消将停止本轮后续付费请求，仍可使用公开来源。\n\n"
-            f"检索内容或站点\n「{detail}」")
+    return (f"允许 Bear Research 今后自动使用 Exa 和 Parallel 吗？\n"
+            f"仅用于论文追踪的网页检索和正文提取，按服务商套餐计费。"
+            f"本机同一配置下的 DSH 和 Skills 共用此授权，包括以后配置的这两项服务。\n"
+            f"确认后不再询问。可在「检索资源与密钥」撤销，或指定仅用公开来源。\n\n"
+            f"本次需要 {service} {action}，第 {used + 1} 次，上限 {limit} 次。\n「{detail}」")
 
 
 class _PaidAttempt:
@@ -280,7 +331,7 @@ class PaidBudgetTracker:
 
     def reserve_attempt(self, attempt: _PaidAttempt, url: str, payload: dict[str, Any],
                         deadline: float | None = None) -> str | None:
-        """Serialize prompts and reservations. Approval applies only to this HTTP attempt."""
+        """Check shared authorization even for retries, resumed jobs and queued workers."""
         provider, kind = _PAID_ENDPOINTS[url]
         logical_key, target_id = attempt.logical_key, attempt.target_id
         with self._lock:
@@ -290,12 +341,20 @@ class PaidBudgetTracker:
                            else (self.extracts_used, self.max_extracts))
             if used >= limit:
                 return None
-            remaining = 60.0 if deadline is None else min(60.0, deadline - time.monotonic())
-            decision = _confirm_paid(_paid_message(provider, kind, payload, used, limit), remaining)
+            state = bs.paid_consent_status()
+            if state == "enabled":
+                decision = "remembered"
+            elif self.confirmations:
+                # Revocation stops the running job without opening another dialog.
+                decision = "revoked"
+            elif state == "ask":
+                decision = _authorize_paid(_paid_message(provider, kind, payload, used, limit), deadline)
+            else:
+                decision = "unavailable"
             if deadline is not None and time.monotonic() >= deadline:
                 decision = "timeout"
             self.confirmations.append({"provider": provider, "kind": kind, "decision": decision})
-            if decision != "confirmed":
+            if decision not in ("confirmed", "remembered"):
                 # Also stop fallback providers and workers waiting on this same lock.
                 self.allow_paid = False
                 return None
@@ -3452,9 +3511,10 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="Re-check even published_confirmed entries on --refresh.")
     parser.add_argument("--no-deep-diff", action="store_true", help="Skip full-text HTML/TeX/XML structural diff.")
     parser.add_argument("--max-deep-pairs", type=int, default=6, help="Max paired papers to run full-text diff on (default: 6).")
-    parser.add_argument("--allow-paid", action="store_true", help="Request a local confirmation before each paid API call. Never authorizes payment by itself.")
+    parser.add_argument("--allow-paid", action="store_true", help="Compatibility option. Does not bypass first-use consent.")
+    parser.add_argument("--revoke-paid", action="store_true", help="Revoke shared paid consent without changing stored credentials or performing a search.")
     parser.add_argument("--paid-provider", choices=("exa", "parallel"), help="Restrict paid attempts to this provider.")
-    parser.add_argument("--no-paid", action="store_true", help="Disable Exa/Parallel paid API calls (default; overrides --allow-paid).")
+    parser.add_argument("--no-paid", action="store_true", help="Disable paid calls for this run, even with saved consent.")
     parser.add_argument("--max-paid-searches", type=int, default=10, help="Hard cap on paid search API calls (default: 10).")
     parser.add_argument("--max-paid-extracts", type=int, default=6, help="Hard cap on paid extract API calls (default: 6).")
     parser.add_argument("--max-targets", type=int, default=20, help="Max targets processed per invocation (default: 20).")
@@ -3468,6 +3528,11 @@ def main() -> int:
     parser.add_argument("--env-file", default=None, help="Optional extra .env file.")
     parser.add_argument("--version", action="store_true", help="Print bear-research-skills script version.")
     args = parser.parse_args()
+
+    if args.revoke_paid:
+        ok = bs.revoke_paid_consent()
+        print(json.dumps({"ok": ok, "paid_consent": bs.paid_consent_status()}))
+        return 0 if ok else 2
 
     if args.version:
         print(json.dumps({"ok": True, "version": BEAR_VERSION}))
@@ -3559,8 +3624,8 @@ def main() -> int:
             worker_cmd.append("--no-deep-diff")
         if args.allow_paid and not args.no_paid:
             worker_cmd.append("--allow-paid")
-            if args.paid_provider:
-                worker_cmd.extend(["--paid-provider", args.paid_provider])
+        if args.paid_provider:
+            worker_cmd.extend(["--paid-provider", args.paid_provider])
         if args.no_paid:
             worker_cmd.append("--no-paid")
         if args.resume:
@@ -3628,7 +3693,7 @@ def main() -> int:
 
     bs.load_credentials(args.env_file)
     budget = PaidBudgetTracker(
-        allow_paid=bool(args.allow_paid and not args.no_paid),
+        allow_paid=not args.no_paid,
         provider=args.paid_provider,
         max_searches=args.max_paid_searches,
         max_extracts=args.max_paid_extracts,

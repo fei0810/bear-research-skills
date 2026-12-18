@@ -81,7 +81,7 @@ class FirstUseTests(unittest.TestCase):
         override.write_text("PARALLEL_API_KEYS=FakeSecret9\nEXA_API_KEY=FakeSecret10\n")
         r = self.cli("--check", "--onboarding")
         self.assertEqual(r["credentials"]["providers"]["exa"]["pool_size"], 1)
-        self.assertIn("付费增强默认关闭", r["onboarding_notice"])
+        self.assertIn("首次付费补查", r["onboarding_notice"])
         self.env["BEAR_EXA_API_KEYS"] = "FakeSecret11,FakeSecret12"
         r = self.cli("--check", "--digest", "--env-file", str(override))
         self.assertEqual(r["credentials"]["detected_sources"], {
@@ -131,7 +131,7 @@ class FirstUseTests(unittest.TestCase):
             r = self.cli("--bib", str(bib), "--out", str(self.root / str(n)), *args, script="bear_evolve.py")
             usage = r["paid_usage"]
             self.assertTrue(usage["exa_key_configured"] and usage["parallel_key_configured"])
-            self.assertEqual(usage["paid_requested"], n == 1)
+            self.assertEqual(usage["paid_requested"], n != 2)
             self.assertFalse(usage["paid_enabled"])
             self.assertEqual((usage["searches_used"], usage["extracts_used"], usage["calls"]), (0, 0, []))
         self.assertFalse((state / ".env").exists())

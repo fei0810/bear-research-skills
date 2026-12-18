@@ -62,12 +62,12 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest
 
 ### 可选付费增强通道（`EXA_API_KEY` / `PARALLEL_API_KEY`）
 
-普通检索、报告追问和首次使用不主动推荐付费服务。只有用户问配置或论文版本追踪确需补查时，说明 [Exa](https://dashboard.exa.ai/api-keys) 和 [Parallel](https://platform.parallel.ai/) 的用途、费用由对应服务商收取、可继续用公开库。没有插件时让用户自己在本机个人配置里填对应字段。已保存、询问价格、同意联网和同意生成报告都不授权付费。先说明本次可能用到的服务、用途和调用上限，单独取得本次同意。限定一家服务时必须使用 `--paid-provider exa` 或 `--paid-provider parallel`。
+普通检索、报告追问和首次使用不主动推荐付费服务。只有用户问配置或论文版本追踪确需补查时，说明 [Exa](https://dashboard.exa.ai/api-keys) 和 [Parallel](https://platform.parallel.ai/) 的用途、费用由对应服务商收取、可继续用公开库。没有插件时让用户自己在本机个人配置里填对应字段。追踪论文版本时，已配置 Exa 或 Parallel 且确需补查才使用付费通道。首次付费由脚本弹出本机窗口，请用户本人确认一次长期授权。已授权时不再询问。用户要求免费或仅公开来源时必须传 --no-paid，限定服务时传 --paid-provider exa 或 --paid-provider parallel。保留调用次数上限。禁止代点、模拟确认、写入授权记录或绕过脚本。取消、超时或无法确认后本轮只用公开来源。
 
 - 供 `bear-paper-evolve`（`scripts/bear_evolve.py`）在免费开放学术源（arXiv / OpenAlex / S2 / Crossref / OpenReview / bioRxiv）遇盲区时**按需补充**：
   1. 穿透非 OpenReview 最新顶会日程页（如 `neurips.cc/virtual`、`openaccess.thecvf.com`、`aclanthology.org`）与官方 GitHub 录用声明；
   2. 提取公开 OpenReview 论坛同行评议意见与出版社 OA 网页正文 Markdown。
-- **逐次确认**。`bear_evolve.py` 默认关闭付费。`--allow-paid` 只请求本机窗口，`--no-paid` 优先。明确传入本次同意的 `--max-paid-searches` 和 `--max-paid-extracts`，不用的设为 0，未指定时脚本上限分别为 10 和 6。每个请求都须由用户本人确认，一次提取可能包含多个网页。macOS 请提示用户填数字 `1` 并点击「仅同意这一次」。重试、切换服务和续跑也要重新确认。不得代点、模拟确认、绕过脚本或直接调用付费接口。取消、超时或无法弹窗后，本次运行停止付费。依照 `paid_usage.confirmations` 报告是否获准，实际预留次数见 `searches_used` 与 `extracts_used`，不能据此推断服务商结算。
+- **首次授权**。配置密钥后，论文版本追踪首次需要用 Exa 或 Parallel 补查时，由本机系统窗口请求一次长期授权。保存密钥不会自动授权。macOS 请填数字 `1`，再点「同意并记住」。授权覆盖两家服务的网页检索和正文提取，包括以后新增或更换的密钥，费用按服务商套餐计算。同一账户、同一配置目录下的 DSH 和独立 Skills 共用授权，以后不再询问。取消、超时或无法弹窗时，本轮停止付费。可在「设置 → 检索资源与密钥」点「撤销授权」，或运行 `python3 "$SKILL_DIR/scripts/bear_evolve.py" --revoke-paid`。撤销会保留密钥。指定 `--no-paid` 可仅对当前任务停用付费。`--allow-paid` 兼容旧命令，无法跳过首次授权。`--max-paid-searches` 和 `--max-paid-extracts` 的默认上限分别为 10 和 6，不用的设为 0。一次提取可能包含多个网页。依照 `paid_usage.confirmations` 报告是否获准，实际预留次数见 `searches_used` 与 `extracts_used`，不能据此推断服务商结算。
 
 ---
 

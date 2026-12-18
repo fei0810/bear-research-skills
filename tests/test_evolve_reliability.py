@@ -47,7 +47,7 @@ class TestEvolveReliability(unittest.TestCase):
     def test_paid_ledger_reserves_before_http_and_prevents_double_bill_on_resume(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             ledger_path = Path(td) / "paid_budget_ledger.json"
-            with patch.dict("os.environ", {"EXA_API_KEY": "fake-exa-key-12345"}, clear=False):
+            with patch.dict("os.environ", {"HOME": td, "USERPROFILE": td, "BEAR_STATE_DIR": td, "EXA_API_KEY": "fake-exa-key-12345"}, clear=False):
                 tracker1 = be.PaidBudgetTracker(
                     allow_paid=True,
                     max_searches=2,

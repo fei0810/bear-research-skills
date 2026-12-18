@@ -1,6 +1,6 @@
 {
   "name": "bear-research",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "科研文献调研技能集（1 个 bear-research 智能路由入口 + 6 个基础/专题技能 + 3 个组合工作流）：先按研究对象分诊或直接调用对应技能，优先通过玻尔 CLI（bohr-cli）检索并兼容旧版 CLI 与八大开源/预印本英文学术引擎及可选 Exa/Parallel 增强，涵盖支撑、反证、撞车、版图、脉络、开题评估与 bear-paper-evolve 双向版本/审稿解剖及 .bib 保 Key 升级。",
   "author": {
     "name": "熊言熊语"

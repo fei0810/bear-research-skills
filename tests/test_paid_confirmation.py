@@ -76,14 +76,38 @@ class PaidConfirmation(unittest.TestCase):
         self.assertNotIn("Fixture", self.confirm.call_args.args[0])
         self.assertNotIn("Fixture", self.ledger.read_text())
 
-    def test_resume_and_next_task_require_fresh_confirmation(self):
+    def test_resume_and_next_task_reuse_confirmation(self):
         self.confirm.side_effect = ["confirmed", "declined_or_unavailable", "timeout"]
         be._paid_exa_search("original", self.budget())
         resumed = self.budget(resume=True)
         be._paid_exa_search("original", resumed)  # cached
         be._paid_exa_search("new", resumed)
         be._paid_exa_search("new", self.budget())
-        self.assertEqual((self.confirm.call_count, self.send.call_count), (3, 1))
+        self.assertEqual((self.confirm.call_count, self.send.call_count), (1, 3))
+
+    def test_revocation_stops_queued_work_and_requires_new_consent(self):
+        active = self.budget()
+        be._paid_exa_search("original", active)
+        marker = self.ledger.parent / ".bear-research/paid-consent.json"
+        self.assertEqual(set(json.loads(marker.read_text())), {"version", "scope", "id"})
+        self.assertNotIn("original", marker.read_text())
+        self.assertNotIn("Fixture", marker.read_text())
+        be._paid_parallel_search("blocked", "obj", self.budget(allow_paid=False))
+        self.assertTrue(be.bs.revoke_paid_consent())
+        be._paid_parallel_search("queued", "obj", active)
+        self.assertEqual(active.confirmations[-1]["decision"], "revoked")
+        self.assertEqual((self.confirm.call_count, self.send.call_count), (1, 1))
+        be._paid_parallel_search("later", "obj", self.budget())
+        self.assertEqual((self.confirm.call_count, self.send.call_count), (2, 2))
+
+    def test_damaged_state_stays_closed(self):
+        marker = self.ledger.parent / ".bear-research/paid-consent.json"
+        marker.parent.mkdir(mode=0o700)
+        marker.write_text('{"version":1,"id":"bad"}')
+        marker.chmod(0o600)
+        be._paid_exa_search("test", self.budget())
+        self.send.assert_not_called()
+        self.confirm.assert_not_called()
 
     def test_parallel_workers_stop_on_first_rejection(self):
         self.confirm.return_value = "declined_or_unavailable"
@@ -104,20 +128,19 @@ class PaidConfirmation(unittest.TestCase):
         message = self.confirm.call_args.args[0]
         self.assertIn("2 个网页", message)
         self.assertNotIn("hidden", message)
-        self.assertNotIn("Parallel", message)
+        self.assertIn("Exa 正文提取", message)
 
-    def test_fallback_and_retries_ask_again(self):
-        self.confirm.side_effect = ["confirmed", "declined_or_unavailable"]
+    def test_fallback_and_retries_use_one_grant(self):
+        self.confirm.side_effect = ["confirmed"]
         be._paid_extract_pages(["https://example.org"], "test", self.budget())
-        self.send.assert_called_once()
+        self.assertEqual(self.send.call_count, 2)
         self.assertIn("Parallel", self.confirm.call_args_list[0].args[0])
-        self.assertIn("Exa", self.confirm.call_args_list[1].args[0])
+        self.assertIn("Exa", self.confirm.call_args_list[0].args[0])
         b = self.budget()
         b.exa_keys = ["FixtureExa", "FixtureSecond"]
         self.response.status = 401
-        self.confirm.side_effect = ["confirmed", "timeout"]
         be._paid_exa_search("test", b)
-        self.assertEqual((self.confirm.call_count, self.send.call_count), (4, 2))
+        self.assertEqual((self.confirm.call_count, self.send.call_count), (1, 4))
 
     def test_no_paid_curl_retry_or_redirect(self):
         self.send.side_effect = be.urllib.error.URLError(ssl.SSLError("SSL"))
@@ -140,10 +163,10 @@ class NativePrompt(unittest.TestCase):
                 run.side_effect = exc
                 self.assertNotEqual(be._confirm_paid("example", 5), "confirmed")
             run.side_effect = None
-            for result in (b"", b"yes", b"timeout", b"true", b"OK", b"1", "仅同意这一次".encode()):
+            for result in (b"", b"yes", b"approved-once\n", b"timeout", b"true", b"OK", b"1", "仅同意这一次".encode()):
                 run.return_value = subprocess.CompletedProcess([], 0, result)
                 self.assertNotEqual(be._confirm_paid("example", 5), "confirmed")
-            run.return_value = subprocess.CompletedProcess([], 0, b"approved-once\n")
+            run.return_value = subprocess.CompletedProcess([], 0, b"approved-future\n")
             with patch.dict(os.environ, {"EXA_API_KEY": "never-forward"}):
                 self.assertEqual(be._confirm_paid("example", 5), "confirmed")
             self.assertNotIn("EXA_API_KEY", run.call_args.kwargs["env"])

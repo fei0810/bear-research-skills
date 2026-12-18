@@ -19,6 +19,8 @@ export const resources = [
 export function resourceRequest(request) {
   if (!request || typeof request !== 'object' || Array.isArray(request)) throw Error('Invalid request')
   if (request.op === 'status' && Object.keys(request).length === 1) return request
+  if (request.op === 'revoke' && Object.keys(request).length === 2 &&
+      typeof request.id === 'string' && /^[0-9a-f]{32}$/.test(request.id)) return request
   const { op, key, value, revision } = request
   if (!['save', 'remove'].includes(op) || !resources.some(item => item[0] === key)
       || typeof revision !== 'string' || !/^(?:new|[a-f0-9-]{36})$/.test(revision)
@@ -45,10 +47,10 @@ function owned(stat, file) {
       (stat.uid !== process.getuid() || (stat.mode & (file ? 0o077 : 0o022)))) throw Error('Unsafe permissions')
 }
 
-function readKeys(path) {
+function readPrivate(path) {
   let info
   try { info = fs.lstatSync(path) } catch (err) {
-    if (err.code === 'ENOENT') return { revision: 'new', keys: {} }
+    if (err.code === 'ENOENT') return undefined
     throw err
   }
   owned(info, true)
@@ -58,14 +60,19 @@ function readKeys(path) {
     const opened = fs.fstatSync(fd)
     owned(opened, true)
     if (opened.size > 16384 || opened.ino !== info.ino || opened.dev !== info.dev) throw Error('File changed')
-    const data = JSON.parse(fs.readFileSync(fd, 'utf8'))
-    if (data?.version !== 1 || typeof data.revision !== 'string' || !/^[a-f0-9-]{36}$/.test(data.revision)
-        || !data.keys || typeof data.keys !== 'object' || Array.isArray(data.keys)
-        || Object.keys(data).length !== 3) throw Error('Unknown format')
-    for (const [key, value] of Object.entries(data.keys))
-      resourceRequest({ op: 'save', key, value, revision: data.revision })
-    return data
+    return JSON.parse(fs.readFileSync(fd, 'utf8'))
   } finally { fs.closeSync(fd) }
+}
+
+function readKeys(path) {
+  const data = readPrivate(path)
+  if (data === undefined) return { revision:'new', keys:{} }
+  if (data?.version !== 1 || typeof data.revision !== 'string' || !/^[a-f0-9-]{36}$/.test(data.revision)
+      || !data.keys || typeof data.keys !== 'object' || Array.isArray(data.keys)
+      || Object.keys(data).length !== 3) throw Error('Unknown format')
+  for (const [key, value] of Object.entries(data.keys))
+    resourceRequest({ op: 'save', key, value, revision: data.revision })
+  return data
 }
 
 export function changeResource(request, env = process.env, home = homedir()) {
@@ -78,8 +85,19 @@ export function changeResource(request, env = process.env, home = homedir()) {
   const dir = override || join(home, '.bear-research')
   if (!isAbsolute(dir)) return { error: 'unavailable' }
   const path = join(dir, 'retrieval-keys.json')
+  const consent = join(dir, 'paid-consent.json')
+  function approval() {
+    try {
+      const record = readPrivate(consent)
+      if (record === undefined) return { state:'ask' }
+      if (record?.version !== 1 || record.scope !== 'bear-paper-evolve:exa+parallel'
+          || typeof record.id !== 'string' || !/^[a-f0-9]{32}$/.test(record.id)
+          || Object.keys(record).length !== 3) return { state:'unavailable' }
+      return { state:'enabled', id:record.id }
+    } catch { return { state:'unavailable' } }
+  }
   function status(data) {
-    return { revision: data.revision, configured: Object.keys(data.keys), custom: Boolean(override),
+    return { paid:approval(), revision: data.revision, configured: Object.keys(data.keys), custom: Boolean(override),
       environment: resources.map(r => r[0]).filter(key => [key, ...(alternatives[key] || [])].some(k => env[k]?.trim())) }
   }
   try {
@@ -89,6 +107,11 @@ export function changeResource(request, env = process.env, home = homedir()) {
       throw err
     }
     if (request.op === 'status') return status(readKeys(path))
+    if (request.op === 'revoke') {
+      if (approval().id !== request.id) return { error:'conflict' }
+      fs.unlinkSync(consent)
+      return status(readKeys(path))
+    }
     // Serialize writers from different DSH profiles, reject stale edits, and
     // never truncate an existing file on error. No secret is passed in argv.
     const lock = path + '.lock'

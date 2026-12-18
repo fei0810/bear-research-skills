@@ -107,7 +107,7 @@ test('preview pins both the previous and the bundled renderer, with no wildcard 
   const script = code.match(/INTERACTIVE_JS = r"""([\s\S]*?)"""/)[1]
   const policy = registerReportCenter.toString().split("script-src ")[1].split("; base-uri")[0]
   assert.deepEqual(policy.match(/'sha256-[A-Za-z0-9+/=]{44}'/g), [
-    "'sha256-Q+DDPNPqxxT2Z68FLQTG8EUM5J8H+Vg0HStbOq0bRi8='", "'sha256-" + sha(script).digest('base64') + "'"
+    "'sha256-Q+DDPNPqxxT2Z68FLQTG8EUM5J8H+Vg0HStbOq0bRi8='", "'sha256-2scAEapGzQk9+Fs542K8fGQMMQpRu+rljElT6w0+PXI='", "'sha256-" + sha(script).digest('base64') + "'"
   ])
   assert(!/unsafe-inline|unsafe-eval|https?:|\*/.test(policy))
 })

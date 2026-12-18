@@ -84,3 +84,19 @@ test('refuse broken or unsafe private files without replacing them', t => {
     assert.deepEqual(call(save), {error:'unavailable'})
   }
 })
+
+test('read and revoke a local decision without exposing keys or accepting grants from chat', t => {
+  const {dir,call}=sandbox(t)
+  call(save)
+  const file=join(dir,'paid-consent.json')
+  assert.equal(call(status).paid.state,'ask')
+  assert.deepEqual(call({op:'approve'}),{error:'invalid'})
+  fs.writeFileSync(file,'{}',{mode:0o600})
+  assert.equal(call(status).paid.state,'unavailable')
+  const id='a'.repeat(32)
+  fs.writeFileSync(file,JSON.stringify({version:1,scope:'bear-paper-evolve:exa+parallel',id}))
+  assert.deepEqual(call(status).paid,{state:'enabled',id})
+  assert.deepEqual(call({op:'revoke',id:'b'.repeat(32)}),{error:'conflict'})
+  assert.equal(call({op:'revoke',id}).paid.state,'ask')
+  assert.deepEqual(call(status).configured,['EXA_API_KEY'])
+})

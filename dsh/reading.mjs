@@ -84,7 +84,11 @@ export function citations(markdown, excerpt, htmlSelection = false) {
   const ids = new Set(htmlSelection
     ? Array.from(excerpt.matchAll(/\[(E[1-9]\d{0,3})\]/g), m => m[1])
     : excerpt.match(/\bE[1-9]\d{0,3}\b/g))
-  if (!ids.size) return []
+  const numbers = new Set()
+  for (const match of excerpt.matchAll(/\[([1-9]\d{0,3}(?:,\s*[1-9]\d{0,3})*)\](?!\()/g)) {
+    for (const n of match[1].split(',')) numbers.add(Number(n))
+  }
+  if (!ids.size && !numbers.size) return []
   const marker = '\n```json\n'
   const start = markdown.lastIndexOf(marker)
   if (start < 0) return []
@@ -95,9 +99,11 @@ export function citations(markdown, excerpt, htmlSelection = false) {
   if (!Array.isArray(data)) return []
   const matches = new Map()
   for (const value of data) {
-    if (!ids.has(value?.id)) continue
-    matches.set(value.id, matches.has(value.id) ? null : value)
+    if (typeof value?.id !== 'string') continue
+    const label = numbers.has(value.citation_number) ? '[' + value.citation_number + ']' : ids.has(value.id) ? value.id : ''
+    if (!label) continue
+    matches.set(label, matches.has(label) ? null : value)
   }
-  return [...matches.values()].filter(item => typeof item?.title === 'string').slice(0, 3)
-    .map(item => [item.id, item.title.slice(0, 200), typeof item.doi === 'string' ? item.doi.slice(0, 140) : ''].filter(Boolean).join('  '))
+  return [...matches].filter(([,item]) => typeof item?.title === 'string').slice(0, 3)
+    .map(([label,item]) => [label, item.title.slice(0, 200), typeof item.doi === 'string' ? item.doi.slice(0, 140) : ''].filter(Boolean).join('  '))
 }

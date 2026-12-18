@@ -16,6 +16,9 @@ SELECTION = (
 )
 
 
+DISPLAY = SELECTION.replace("[E2][E1]", "[2, 1]").replace("[E1]", "[1]")
+
+
 def seed_library(root, folder, env):
     home = Path(env["DSH_HOME"])
     assert home.parent == Path(folder)
@@ -37,6 +40,13 @@ def seed_library(root, folder, env):
         subprocess.run([os.getenv("PYTHON", sys.executable), "-B", str(installed / name / "scripts/bear_render.py"),
                         "--spec", str(raw / "report_spec.json"), "--out-dir", str(output)],
                        cwd=folder, env=env, check=True, stdout=subprocess.DEVNULL, timeout=20)
+        document = (output / "report.html").read_text()
+        assert all(old not in document for old in ('class="tok ', 'class="eid-chip', 'class="theme-refs"', 'class="tbars"')), name
+        markdown = (output / "report.md").read_text()
+        evidence = json.loads(markdown.rsplit("\n```json\n", 1)[1].split("\n```")[0])["evidence"]
+        for number, item in enumerate(evidence, 1):
+            assert item["citation_number"] == number
+            assert f'id="{item["id"]}"' in document and f'class="ref-number">[{number}]' in document, name
     shutil.copytree(workspace / "报告/bear-map", workspace / "待核对样本")
     (workspace / "待核对样本/report.md").write_text("changed")
     (workspace / "报告/bear-map/.raw/common_raw.json").unlink()
@@ -131,6 +141,13 @@ def check_library(page, workspace):
     button("刷新").click()
     expect(cards).to_have_count(1)
     frame = center.locator("iframe").content_frame
+    cite = frame.locator(".citation a.eref").first
+    expect(cite).to_be_visible()
+    assert cite.evaluate("a => getComputedStyle(a).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(a).borderWidth === '0px'")
+    expect(frame.locator("a.tok, .eid-chip, .theme-refs")).to_have_count(0)
+    href = cite.get_attribute("href")
+    cite.click()
+    expect(frame.locator("details" + href)).to_have_attribute("open", "")
     target = frame.locator("h2").last
     target.scroll_into_view_if_needed()
     frame.locator("html").evaluate("el => el.ownerDocument.defaultView.scrollTo(0,document.body.scrollHeight)")
@@ -142,21 +159,22 @@ def check_library(page, workspace):
     button("阅读报告").click()
     expect(target).to_be_visible()
     page.wait_for_timeout(450)
-    assert abs(target.evaluate("el => window.scrollY") - offset) < 15
+    restored = target.evaluate("el => window.scrollY")
+    assert abs(restored - offset) < 15, (restored, offset)
     paragraph = frame.locator("p").filter(has_text="选段回归样本")
     preview = center.locator(".br-selection q")
     # The end lies just outside the second link. Do not infer it from the paragraph.
     paragraph.evaluate("""p => {
         const a = p.querySelectorAll('a.eref')
-        window.getSelection().setBaseAndExtent(p.firstChild, 0, a[1].firstChild, 0)
+        window.getSelection().setBaseAndExtent(p.firstChild, 0, a[1].parentElement, 0)
     }""")
-    expect(preview).to_have_text("选段回归样本 2年RFS[E1]，HR10.62")
+    expect(preview).to_have_text("选段回归样本 2年RFS[1]，HR10.62")
     paragraph.evaluate("el => window.getSelection().selectAllChildren(el)")
-    expect(preview).to_have_text(SELECTION)
+    expect(preview).to_have_text(DISPLAY)
     button("追问选段").click()
     editor = page.locator("[contenteditable=true]").first
     expect(editor).to_contain_text("选段")
-    expect(editor).to_contain_text(SELECTION)
+    expect(editor).to_contain_text(DISPLAY)
     expect(editor).to_contain_text("【追问报告】")
     draft = editor.inner_text().lower()
     assert draft.count("10.1056/nejmoa2200075") == draft.count("10.1001/jamaoncol.2019.0528") == 1, draft
@@ -171,7 +189,8 @@ def check_library(page, workspace):
     expect(cards).to_have_count(1, timeout=15000)
     expect(target).to_be_visible()
     page.wait_for_timeout(400)
-    assert abs(target.evaluate("el => window.scrollY") - offset) < 15
+    restored = target.evaluate("el => window.scrollY")
+    assert abs(restored - offset) < 15, (restored, offset)
     select_type("bear-scoop")
     button("追问报告").click()
     expect(center).to_contain_text("已有未发送的 Bear Research 草稿")

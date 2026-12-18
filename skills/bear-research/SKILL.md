@@ -11,7 +11,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access when dispatching to execution skills. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # bear-research — 文献调研分诊路由与路径规划入口
@@ -85,7 +85,7 @@ python3 "$SKILL_ROOT/bear-support/scripts/bear_search.py" --check --onboarding -
 
 用户问检索 Key 时，使用新版 DSH 插件可到「设置 → 检索资源与密钥」，在对应服务点「设置」后通过「获取密钥」前往服务商，由用户自行填写并保存。对话模型另在「设置 → 模型」配置。新版独立技能自动复用同账户、同配置目录的 `retrieval-keys.json`，环境变量、显式 `--env-file` 优先，旧的个人 `.env` 作后备。看 `credentials.config_file.retrieval_status` 单独判断共享文件可读性。旧插件无该菜单时给个人终端方案。
 
-仅在用户询问付费配置或论文版本追踪确需补查时，说明 [Exa](https://dashboard.exa.ai/api-keys) 和 [Parallel](https://platform.parallel.ai/) 分别对应 `EXA_API_KEY` 和 `PARALLEL_API_KEY`，用于补查会议录用或公开正文。按服务商规则计费，缺少密钥可继续用公开来源。保存密钥不授权使用，先说明服务和本次调用上限，明确同意本次付费才可用 `--allow-paid` 请求本机逐次确认。限定服务用 `--paid-provider exa` 或 `--paid-provider parallel`。不得替用户确认或绕过脚本。
+仅在用户询问付费配置或论文版本追踪确需补查时，说明 [Exa](https://dashboard.exa.ai/api-keys) 和 [Parallel](https://platform.parallel.ai/) 分别对应 `EXA_API_KEY` 和 `PARALLEL_API_KEY`，用于补查会议录用或公开正文。按服务商规则计费，缺少密钥可继续用公开来源。追踪论文版本时，已配置 Exa 或 Parallel 且确需补查才使用付费通道。首次付费由脚本弹出本机窗口，请用户本人确认一次长期授权。已授权时不再询问。用户要求免费或仅公开来源时必须传 --no-paid，限定服务时传 --paid-provider exa 或 --paid-provider parallel。保留调用次数上限。禁止代点、模拟确认、写入授权记录或绕过脚本。取消、超时或无法确认后本轮只用公开来源。
 
 在个人终端使用时，玻尔可运行 `bohr auth login` 通过浏览器登录。若确需个人 Key，[玻尔账户与安全](https://www.bohrium.com/settings/account)中 AccessKey → 创建对应 `BOHR_ACCESS_KEY`，[OpenAlex API 设置](https://openalex.org/settings/api)对应 `OPENALEX_API_KEY`。仅在用户要求且目录可用时用 `--init-env` 生成空模板，按成功回执给出真实位置。默认文件 `~/.bear-research/.env` 用本地纯文本编辑器打开，在等号右侧填写并保存。Mac 访达按 ⇧⌘G 输入目录，⇧⌘. 显示隐藏文件。复查需与检索在同一环境运行，个人终端识别成功不表示桌面能读到。
 

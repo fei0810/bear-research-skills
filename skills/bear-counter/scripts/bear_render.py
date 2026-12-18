@@ -359,10 +359,6 @@ def _inline_md_to_html(text: str, valid_eids: set[str]) -> str:
         label = _esc(m.group(1))
         return _stash(f'<a href="{_esc(url)}" target="_blank" rel="noopener">{label}</a>') if url else label
 
-    def _repl_eid(m: re.Match[str]) -> str:
-        eid = m.group(1)
-        return _stash(f'<a class="eref" href="#{_esc(eid)}">{_esc(eid)}</a>') if eid in valid_eids else m.group(0)
-
     def _repl_code(m: re.Match[str]) -> str:
         return _stash(f"<code>{_esc(m.group(1))}</code>")
 
@@ -2100,8 +2096,8 @@ def render_svg_radar(
         px, py = layout.place_centered(dx + 14.0 * math.cos(a), dy + 14.0 * math.sin(a), pw, 16.0, f"pt-{ev['id']}")
         parts.append(
             f'<a href="#{_esc(ev["id"])}"><rect x="{px - pw / 2:.1f}" y="{py - 8:.1f}" width="{pw:.1f}" height="16" rx="8" '
-            f'fill="var(--paper)" stroke="{col}" stroke-width="1.2"/>'
-            f'<text x="{px:.1f}" y="{py + 3.4:.1f}" text-anchor="middle" font-size="10" font-weight="600" fill="{col}">{_esc(ev["id"])}</text></a>'
+            f'fill="var(--paper)" stroke="none"/>'
+            f'<text x="{px:.1f}" y="{py + 3.4:.1f}" text-anchor="middle" font-size="10" font-weight="400" fill="var(--ink)">{_esc(ev["id"])}</text></a>'
         )
 
     if layout_errors is not None:
@@ -2609,13 +2605,8 @@ def _tok(
     href: str = "",
     title: str = "",
 ) -> str:
-    """Compact semantic unit token: E-code + 0..3 discrete strength ticks."""
-    target = href or f"#{eid}"
-    cls = f"tok tok-{tone}"
-    t_attr = f' title="{_esc(title)}"' if title else ""
-    d_attr = f' data-d="{level}"' if level in (1, 2, 3) else ""
-    bars = ('<i></i>' * level) if level in (1, 2, 3) else '<i class="u"></i>'
-    return f'<a class="{cls}" href="{_esc(target)}"{d_attr}{t_attr}><b>{_esc(eid)}</b><span class="tbars" aria-hidden="true">{bars}</span></a>'
+    """A stable anchor, numbered together with prose references at output time."""
+    return f'<a class="eref" href="#{_esc(href.removeprefix("#") or eid)}">{_esc(eid)}</a>'
 
 
 def _void(label: str) -> str:
@@ -2715,14 +2706,6 @@ def _render_folio(
     venue_txt = ev["venue"] or ev["source"] or "出处未详"
     q_txt = f'，{ev["query_id"]}' if ev.get("query_id") else ""
 
-    # Tone badge on EID
-    if ev.get("stance") == "counter":
-        eid_cls = "eid-chip con"
-    elif ev.get("evolve"):
-        eid_cls = "eid-chip obs"
-    else:
-        eid_cls = "eid-chip obs"
-
     # Evolve header tags (1 concise pill inside summary; full diff details in body)
     evo = ev.get("evolve")
     evo_tags = ""
@@ -2759,7 +2742,7 @@ def _render_folio(
     # Summary contains ONLY pure title + meta + chevron (zero nested buttons!)
     summary_html = (
         f'<summary class="f-sum">'
-        f'<span class="{eid_cls}">{_esc(eid)}</span>'
+        f'<span class="eid-chip">{_esc(eid)}</span>'
         f'<span class="f-main">'
         f'<span class="f-title">{_esc(ev["title"])}{evo_tags}</span>'
         f'<span class="f-meta">{_esc(ev["authors_year"])}，{_esc(venue_txt)}{ppr_txt}{cites_txt}，{_esc(lvl_txt)}{_esc(q_txt)}</span>'
@@ -2942,6 +2925,7 @@ def _render_folio_section(
 def _render_timeline(
     trace_data: dict[str, Any], ev_map: dict[str, dict[str, Any]], is_onboard: bool = False
 ) -> str:
+    valid_eids = set(ev_map)
     core_q = _clean(trace_data.get("core_question"))
     open_e = _clean(trace_data.get("open_edge"))
     gap_s = _clean(trace_data.get("gap_summary"))
@@ -2968,7 +2952,7 @@ def _render_timeline(
                 f'<div class="sp-yr">{yr}</div>'
                 '<div class="sp-track"><i class="sp-dot gap"></i></div>'
                 f'<div class="sp-card hatch"><strong>机制/文献空白</strong>'
-                f'<p>{_esc(nd.get("note") or nd.get("changed") or "当前检索未见衔接文献")}</p></div></div>'
+                f'<p>{_inline_md_to_html(nd.get("note") or nd.get("changed") or "当前检索未见衔接文献", valid_eids)}</p></div></div>'
             )
             continue
 
@@ -2984,7 +2968,7 @@ def _render_timeline(
         edge = _esc(nd.get("edge"))
         edge_html = f'<span class="sp-edge">{edge}</span>' if edge else ""
         turning = _esc(nd.get("turning") or (ev["title"] if ev else "演进节点"))
-        changed = _esc(nd.get("changed") or "")
+        changed = _inline_md_to_html(nd.get("changed") or "", valid_eids)
         nodes_html.append(
             f'<div class="{item_cls}">'
             f'<div class="sp-yr">{yr}</div>'
@@ -3039,7 +3023,7 @@ def _render_support_ladder(evidence: list[dict[str, Any]], unsupported: list[dic
 
     return (
         f'<div class="plate"><div class="ladder">{"".join(rows)}</div>{claims_html}'
-        '<div class="cap"><span>离散小柱表示证据强度（1/2/3 格），空白带表示对应层级暂未检出。</span></div></div>'
+        '<div class="cap"><span>点击文献编号查看出处和证据强度。</span></div></div>'
     )
 
 
@@ -3375,8 +3359,8 @@ def _render_signature_and_body(
             st = scoop_tones.get(lkey, "obs")
             body = "".join(_tok(e["id"], level=e["level"], tone=st) for e in matched) if matched else _void("未检出")
             layer_rows.append(f'<div class="scoop-l"><span class="scoop-lk">{_esc(llbl)} ({len(matched)})</span>{body}</div>')
-        crowd = _esc(scoop.get("crowded_zone") or "未见明显拥挤区")
-        quiet = _esc(scoop.get("quiet_zone") or "未见明确安静区")
+        crowd = _inline_md_to_html(scoop.get("crowded_zone") or "未见明显拥挤区", valid_eids)
+        quiet = _inline_md_to_html(scoop.get("quiet_zone") or "未见明确安静区", valid_eids)
         sig = (
             '<section class="section"><h2 class="sec-h">撞车极坐标雷达与空间分布</h2>'
             f'<div class="plate radar-grid">{radar}<div class="radar-side">{"".join(layer_rows)}'
@@ -3394,7 +3378,7 @@ def _render_signature_and_body(
             toks = "".join(_tok(eid, level=ev_map[eid]["level"], tone="obs") for eid in (nb.get("eids") or []) if eid in ev_map)
             nb_cards.append(
                 f'<article id="N{idx}" class="cx-card">'
-                f'<div class="cx-ch"><span class="eid-chip obs">N{idx}</span><h3>{_esc(nb.get("label"))}</h3><span class="pill sm">{_esc(nb.get("relation"))}</span></div>'
+                f'<div class="cx-ch"><span class="ref-number">N{idx}</span><h3>{_esc(nb.get("label"))}</h3><span class="pill sm">{_esc(nb.get("relation"))}</span></div>'
                 f'<p><strong>是什么：</strong>{_inline_md_to_html(nb.get("what") or "", valid_eids)}</p>'
                 f'<p><strong>与中心连接：</strong>{_inline_md_to_html(nb.get("link") or "", valid_eids)}</p>'
                 + (f'<div class="cx-refs">{toks}</div>' if toks else '<div class="cx-refs"><span class="pill conj sm">未锚定直接文献</span></div>')
@@ -3452,7 +3436,7 @@ def _render_signature_and_body(
             toks = "".join(_tok(eid, level=ev_map[eid]["level"], tone="obs") for eid in (nb.get("eids") or []) if eid in ev_map)
             nb_cards.append(
                 f'<article id="N{idx}" class="cx-card">'
-                f'<div class="cx-ch"><span class="eid-chip obs">N{idx}</span><h3>{_esc(nb.get("label"))}</h3><span class="pill sm">{_esc(nb.get("relation"))}</span></div>'
+                f'<div class="cx-ch"><span class="ref-number">N{idx}</span><h3>{_esc(nb.get("label"))}</h3><span class="pill sm">{_esc(nb.get("relation"))}</span></div>'
                 f'<p>{_inline_md_to_html(nb.get("what") or "", valid_eids)}</p>'
                 + (f'<div class="cx-refs">{toks}</div>' if toks else "")
                 + '</article>'
@@ -3502,8 +3486,8 @@ def _render_signature_and_body(
             '</div>'
         )
         radar = render_svg_radar(scoop, s1_evs, quiet_angles=quiet_indices, layout_errors=layout_errors)
-        crowd = _esc(scoop.get("crowded_zone") or "未见明显拥挤区")
-        quiet = _esc(scoop.get("quiet_zone") or "未见明确安静区")
+        crowd = _inline_md_to_html(scoop.get("crowded_zone") or "未见明显拥挤区", valid_eids)
+        quiet = _inline_md_to_html(scoop.get("quiet_zone") or "未见明确安静区", valid_eids)
         s1_sec = (
             '<section id="stage-1" class="section"><h2 class="sec-h">Stage 1：撞车查重与安静区切入点</h2>'
             f'<div class="plate radar-grid">{radar}<div class="radar-side">'
@@ -3651,13 +3635,8 @@ code,.mono{{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-siz
 .cap{{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule);font-size:12px;color:var(--ink-2);}}
 .cap span{{display:inline-flex;align-items:center;gap:6px;}}
 .lg-dot{{display:inline-block;width:11px;height:11px;border-radius:3px;}}
-.tok{{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--rule-2);background:var(--paper);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:600;color:var(--ink);line-height:1.3;}}
-.tok-obs{{border-color:color-mix(in srgb,var(--obs) 45%,var(--rule));color:var(--obs);background:var(--obs-t);}}
-.tok-con{{border-color:color-mix(in srgb,var(--con) 45%,var(--rule));color:var(--con);background:var(--con-t);}}
-.tok-conj{{border:1px dashed var(--conj);color:var(--conj);background:var(--conj-t);}}
-.tbars{{display:inline-flex;align-items:flex-end;gap:1.5px;height:9px;}}
-.tbars i{{width:2.5px;height:9px;background:currentColor;border-radius:1px;opacity:.85;}}
-.tbars i:nth-child(1){{height:5px;}}.tbars i:nth-child(2){{height:7px;}}.tbars i.u{{height:5px;opacity:.35;border:1px solid currentColor;background:transparent;}}
+
+
 .void{{border:1px dashed var(--rule-2);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--ink-2);}}
 .pill{{display:inline-flex;align-items:center;border:1px solid var(--rule-2);background:var(--paper);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500;color:var(--ink-2);}}
 .pill.sm{{padding:1px 7px;font-size:11px;}}
@@ -3666,9 +3645,17 @@ code,.mono{{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-siz
 .pill.conj{{border:1px dashed var(--conj);color:var(--conj);background:var(--conj-t);}}
 .pill.lac{{border-color:var(--lac);color:var(--lac);background:var(--lac-t);}}
 .pill.con{{border-color:var(--con);color:var(--con);background:var(--con-t);}}
-.eid-chip{{display:inline-block;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:700;background:var(--obs-t);color:var(--obs);border:1px solid color-mix(in srgb,var(--obs) 35%,transparent);}}
-.eid-chip.con{{background:var(--con-t);color:var(--con);border-color:color-mix(in srgb,var(--con) 35%,transparent);}}
-.eref{{display:inline-block;padding:0 5px;border-radius:4px;font-size:.9em;font-weight:600;background:var(--obs-t);color:var(--obs);}}
+
+
+.citation,.ref-number{{font:inherit;color:inherit;background:none;border:0;padding:0;border-radius:0;font-variant-numeric:tabular-nums}}
+.citation{{font-size:.91em}}
+.citation:not(:has(a:nth-of-type(6))){{white-space:nowrap}}
+.citation a.eref{{display:inline;font:inherit;color:inherit;text-decoration:none;background:none;border:0;padding:0;border-radius:0}}
+.citation a.eref:hover,.citation a.eref:focus-visible{{text-decoration:underline;text-underline-offset:.16em}}
+.citation a.eref:focus-visible{{outline:2px solid var(--obs);outline-offset:2px}}
+.ref-number{{white-space:nowrap}}
+.other-refs{{font-size:.92em;color:var(--ink-2);margin:.55em 0 0}}
+.sheet .pill{{display:inline;color:var(--ink-2);background:none;border:0;border-radius:0;box-shadow:none;padding:0;font-weight:400}}
 .ladder{{display:flex;flex-direction:column;gap:10px;}}
 .rung{{display:grid;grid-template-columns:130px 1fr;gap:12px;align-items:center;background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:10px 14px;}}
 .rung-k{{font-weight:600;font-size:13.5px;}}.rung-toks{{display:flex;flex-wrap:wrap;gap:6px;}}
@@ -3962,7 +3949,7 @@ INTERACTIVE_JS = r"""
       return;
     }
 
-    const anchor = e.target.closest('a[href^="#E"], a[href^="#N"], a[href^="#stage-"]');
+    const anchor = e.target.closest('a.eref[href^="#"], a[href^="#E"], a[href^="#N"], a[href^="#stage-"]');
     if (anchor) {
       e.preventDefault();
       revealHash(anchor.getAttribute("href"));
@@ -4002,6 +3989,69 @@ def _render_svg_sprite() -> str:
     )
 
 
+# Keep stable evidence IDs for hashes, exports and links. Numbers belong only
+# to the reader-facing bibliography and are shared by HTML and Markdown.
+def _citation_html(body: str, numbers: dict[str, int]) -> str:
+    def group(ids: list[str]) -> str:
+        links = [f'<a class="eref" href="#{_esc(eid)}" aria-label="文献 {numbers[eid]}">{numbers[eid]}</a>'
+                 for eid in dict.fromkeys(ids)]
+        return '<span class="citation">[' + ', '.join(links) + ']</span>'
+
+    def card(m: re.Match[str]) -> str:
+        # Suppress redundant footer IDs without dropping uncited sources.
+        text, footer = m.groups()
+        seen = set(re.findall(r'href="#([^"]+)"', text))
+        cited = [eid for eid in re.findall(r'href="#([^"]+)"', footer) if eid not in seen and eid in numbers]
+        extra = '<p class="other-refs">另见 ' + group(cited) + '</p>' if cited else ''
+        return text + extra + '</article>'
+
+    body = re.sub(r'(<article class="(?:theme|dir)-card">(?:(?!</article>).)*?)'
+                  r'<div class="theme-refs">(.*?)</div></article>', card, body, flags=re.S)
+    # Match only our own citation anchors. Leave external URLs, SVG and prose intact.
+    anchor = r'<a class="eref" href="#[^"]+">[^<>]+</a>'
+    def replace_group(m: re.Match[str]) -> str:
+        ids = [html.unescape(eid) for eid in re.findall(r'href="#([^"]+)"', m[0])]
+        return group(ids) if all(i in numbers for i in ids) else m[0]
+    body = re.sub(anchor + r'(?:[ \t]*' + anchor + ')*', replace_group, body)
+    def label(m: re.Match[str]) -> str:
+        eid = html.unescape(m[1])
+        return f'<span class="ref-number">[{numbers[eid]}]</span>' if eid in numbers else m[0]
+    body = re.sub(r'<span class="eid-chip[^"]*">([^<>]+)</span>', label, body)
+    # SVG uses text labels and native anchors, never HTML spans.
+    def diagram(m: re.Match[str]) -> str:
+        label = html.unescape(m[2])
+        prefix, sep, rest = label.partition(" ")
+        if not sep or not re.fullmatch(r"N\d+", prefix):
+            prefix, rest = "", label
+        ids = rest.split(", ")
+        if not all(i in numbers for i in ids):
+            return m[0]
+        return m[1] + (prefix + " " if prefix else "") + "[" + ", ".join(str(numbers[i]) for i in ids) + "]</text>"
+    return re.sub(r'(<text (?:class="cx-num" |[^>]*?font-size="10" )[^>]*>)([^<]*)</text>', diagram, body)
+
+
+def _citation_markdown(text: str, numbers: dict[str, int]) -> str:
+    """Convert explicit labels, not scientific notation, URLs, math, or code."""
+    if not numbers:
+        return text
+    names = '|'.join(re.escape(i) for i in sorted(numbers, key=len, reverse=True))
+    label = rf'\[(?:{names})\]'
+    group = rf'{label}(?:[ \t]*{label})*'
+    # Bare IDs occur in generated table cells, bibliography headings and source lists.
+    bare = rf'(?:{names})(?:, (?:{names}))*'
+    def render(m: re.Match[str]) -> str:
+        if m.lastgroup != 'refs':
+            return m[0]
+        labels = re.findall(r'\[([^\]]+)\]', m[0]) or m[0].split(', ')
+        return '[' + ', '.join(str(numbers[x]) for x in dict.fromkeys(labels)) + ']'
+    def list_after_see(m: re.Match[str]) -> str:
+        return "参见 " + "".join(f"[{item}]" for item in m[1].split("、"))
+    text = re.sub(rf"参见 ((?:{names})(?:、(?:{names}))+)(?![A-Za-z0-9_-])", list_after_see, text)
+    return re.sub(r'(?P<protected>\x60[^\x60\n]*\x60|\[[^\]\n]*\]\([^\n)]*\)|https?://\S+)'
+                  rf'|(?P<refs>{group}|(?:(?<=\| )|(?<=### )|(?<=支撑文献：)|(?<=参考锚点\*\*：)|(?<=参见 )){bare}(?= \||\. |）|、|$))',
+                  render, text, flags=re.M)
+
+
 def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: list[tuple[str, str]] | None = None) -> str:
     skill = spec["skill"]
     meta = SKILL_THEMES[skill]
@@ -4020,7 +4070,8 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: l
 
     dl_bib_btn = '<button type="button" class="btn" data-dl-bib>下载 BibTeX</button>' if bib_all_text else ""
 
-    return f"""<!DOCTYPE html>
+    numbers = {e["id"]: i for i, e in enumerate(spec["evidence"], 1)}
+    report = f"""<!DOCTYPE html>
 <html lang="zh-CN" data-theme="auto">
 <head>
 <meta charset="utf-8">
@@ -4056,6 +4107,9 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: l
 <script>{INTERACTIVE_JS}</script>
 </body>
 </html>"""
+    prefix, main = report.split('<main class="sheet"', 1)
+    body, suffix = main.split("</main>", 1)
+    return prefix + '<main class="sheet"' + _citation_html(body, numbers) + "</main>" + suffix
 
 
 # ---------------------------------------------------------------------------
@@ -4326,20 +4380,23 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     md.append("")
 
     md.append("## 8. 可复用结构化索引\n")
+    numbers = {e["id"]: i for i, e in enumerate(evidence, 1)}
     compact = {
         "skill": spec["skill"],
         "topic": spec["topic"],
         "evidence": [
             {
-                "id": e["id"], "bib_key": e["bib_key"], "authors_year": e["authors_year"],
+                "id": e["id"], "citation_number": numbers[e["id"]], "bib_key": e["bib_key"], "authors_year": e["authors_year"],
                 "title": e["title"], "doi": e["doi"], "query_id": e["query_id"],
                 "level": e["level"], "relation": e["relation"],
             }
             for e in evidence
         ],
     }
-    md.append("```json\n" + json.dumps(compact, ensure_ascii=False, indent=2) + "\n```\n")
-    return "\n".join(md)
+    source = "\n".join(md)
+    front, separator, content = source.partition("\n---\n")
+    return (front + separator + _citation_markdown(content, numbers)
+            + "\n```json\n" + json.dumps(compact, ensure_ascii=False, indent=2) + "\n```\n")
 
 
 def render_tui_summary(spec: dict[str, Any], out_dir: Path) -> str:

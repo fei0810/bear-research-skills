@@ -57,7 +57,9 @@ export function installResourcePage(ctx, React, ns) {
         if (data.error || !Array.isArray(data.configured)) throw Error()
         setInfo(data)
         setEdit(null)
-        note(request.op === 'status' ? '' : request.op === 'remove'
+        note(request.op === 'status' ? '' : request.op === 'revoke'
+          ? t('已撤销。以后首次需要付费时再询问，密钥已保留。','Revoked. Keys are unchanged. The next paid use requires confirmation.')
+          : request.op === 'remove'
           ? t('已移除本页保存的值。原有环境变量或 .env 仍可能生效。','Removed here. Existing environment settings may still apply.')
           : t('已保存。可在「文献调研」用「环境体检」核对实际来源。','Saved for the next run. No network check was sent.'))
       } catch {
@@ -123,7 +125,12 @@ export function installResourcePage(ctx, React, ns) {
       info && h(React.Fragment,null,
         group('bohr',t('玻尔文献检索','Bohrium literature'),t('需要玻尔 CLI。已登录且可用时可跳过。','Skip if your Bohrium CLI is already signed in.')),
         group('open',t('公开文献库','Public sources'),t('可以直接使用公开来源。需要提高检索额度时，再填写对应的密钥或邮箱。','Start without a key. Add one only if you need more capacity.')),
-        group('paid',t('付费增强','Paid enrichment'),t('仅用于追踪论文版本，按服务商规则计费。默认关闭，每次请求都需在本机窗口确认。','For paper tracking only. Saving a key never enables billing. Each request requires local confirmation.')),
+        group('paid',t('付费增强','Paid enrichment'),t('追踪论文版本时按服务商套餐计费。首次确认后，DSH 和 Skills 可自动使用现在及以后配置的 Exa 和 Parallel。','Billed by the provider. One approval covers current and future Exa and Parallel keys for paper tracking in DSH and Skills.')),
+        h('div',{className:'br-row',role:'status','data-consent':info.paid?.state},
+          h('span',{className:'br-name'},info.paid?.state==='enabled'
+            ? t('已允许自动使用','Automatic use enabled') : info.paid?.state==='ask'
+              ? t('首次付费时询问一次','Ask once before first paid use') : t('无法核对授权，已暂停付费','Approval unavailable. Paid requests paused.')),
+          info.paid?.state==='enabled' && btn(t('撤销授权','Revoke approval'),()=>send({op:'revoke',id:info.paid.id}),{disabled:busy||!!edit})),
         h('details',null,h('summary',null,t('保存位置与读取顺序','Storage and precedence')),
           h('p',null,t('本页只显示这里保存的值和宿主环境变量的状态，不读取原有 .env。保存位置为','Local plaintext file. Saved values are never displayed.'),' ',
             h('code',null,(info.custom?'$BEAR_STATE_DIR':'~/.bear-research')+'/retrieval-keys.json')),

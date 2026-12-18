@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover - Windows fallback
     fcntl = None  # type: ignore[assignment]
 
 
-BEAR_VERSION = "1.4.0"
+BEAR_VERSION = "1.5.0"
 ALL_OPEN_SOURCES = ["pubmed", "europepmc", "openalex", "crossref", "arxiv", "biorxiv", "medrxiv", "s2"]
 DEFAULT_OPEN_SOURCES = list(ALL_OPEN_SOURCES)
 VALID_MODES = ("ultra_low", "low", "mid", "high")
@@ -492,7 +492,7 @@ _ALIASES = {
 }
 
 
-def _read_retrieval_keys(path: Path | None) -> tuple[str, dict[str, str]]:
+def _read_private_json(path: Path | None) -> tuple[str, dict[str, Any]]:
     """Read the plugin's private settings without following links or editing them."""
     if path is None or not path.is_absolute():
         return "unavailable", {}
@@ -514,22 +514,61 @@ def _read_retrieval_keys(path: Path | None) -> tuple[str, dict[str, str]]:
         if len(raw) > 16384:
             return "unavailable", {}
         data = json.loads(raw.decode("utf-8"))
-        if (not isinstance(data, dict) or set(data) != {"version", "revision", "keys"} or
-                type(data["version"]) is not int or data["version"] != 1 or
-                not isinstance(data["revision"], str) or not re.fullmatch(r"[a-f0-9-]{36}", data["revision"]) or
-                not isinstance(data["keys"], dict) or not _RETRIEVAL_FIELDS.issuperset(data["keys"])):
-            return "unavailable", {}
-        for name, value in data["keys"].items():
-            if not isinstance(value, str) or not re.fullmatch(r"[!-~]{1,1024}", value) or "," in value:
-                return "unavailable", {}
-            if name == "CROSSREF_MAILTO" and (not re.fullmatch(r"[^@]+@[^@]+\.[^@]+", value)
-                    or value.lower().endswith(("example.com", "localhost"))):
-                return "unavailable", {}
-        return "readable", data["keys"]
+        return ("readable", data) if isinstance(data, dict) else ("unavailable", {})
     except FileNotFoundError:
         return "missing", {}
     except (OSError, ValueError, RecursionError):
         return "unavailable", {}
+
+
+# A single decision covers the two named services in this user's state directory.
+# The record deliberately contains no key, query, paper identifier or account name.
+PAID_SCOPE = "bear-paper-evolve:exa+parallel"
+
+
+def paid_consent_status() -> str:
+    directory = _bear_state_dir()
+    if directory is None or not directory.is_absolute():
+        return "unavailable"
+    status, data = _read_private_json(directory / "paid-consent.json")
+    if status == "missing":
+        return "ask"
+    if (status != "readable" or set(data) != {"version", "scope", "id"}
+            or type(data["version"]) is not int or data["version"] != 1 or data["scope"] != PAID_SCOPE
+            or not isinstance(data["id"], str) or not re.fullmatch("[0-9a-f]{32}", data["id"])):
+        return "unavailable"
+    return "enabled"
+
+
+def revoke_paid_consent() -> bool:
+    status = paid_consent_status()
+    if status == "ask":
+        return True
+    if status != "enabled":
+        return False
+    try:
+        (_bear_state_dir() / "paid-consent.json").unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _read_retrieval_keys(path: Path | None) -> tuple[str, dict[str, str]]:
+    status, data = _read_private_json(path)
+    if status != "readable":
+        return status, {}
+    if (not isinstance(data, dict) or set(data) != {"version", "revision", "keys"} or
+            type(data["version"]) is not int or data["version"] != 1 or
+            not isinstance(data["revision"], str) or not re.fullmatch(r"[a-f0-9-]{36}", data["revision"]) or
+            not isinstance(data["keys"], dict) or not _RETRIEVAL_FIELDS.issuperset(data["keys"])):
+        return "unavailable", {}
+    for name, value in data["keys"].items():
+        if not isinstance(value, str) or not re.fullmatch(r"[!-~]{1,1024}", value) or "," in value:
+            return "unavailable", {}
+        if name == "CROSSREF_MAILTO" and (not re.fullmatch(r"[^@]+@[^@]+\.[^@]+", value)
+                or value.lower().endswith(("example.com", "localhost"))):
+            return "unavailable", {}
+    return "readable", data["keys"]
 
 
 def _child_env(*keep: str) -> dict[str, str]:
@@ -607,8 +646,8 @@ def init_env_file(target_path: Path | None = None) -> dict[str, Any]:
         ("NCBI_API_KEY", "可选。PubMed 个人密钥 https://www.ncbi.nlm.nih.gov/account/settings/"),
         ("S2_API_KEY", "可选。Semantic Scholar 个人密钥 https://www.semanticscholar.org/product/api#api-key-form"),
         ("CROSSREF_MAILTO", "可选。检索联系邮箱，也可能发给 PubMed、OpenAlex 等文献库"),
-        ("EXA_API_KEY", "论文版本追踪可选付费。保存后默认关闭，需单次授权。https://dashboard.exa.ai/api-keys"),
-        ("PARALLEL_API_KEY", "论文版本追踪可选付费。保存后默认关闭，需单次授权。https://platform.parallel.ai/"),
+        ("EXA_API_KEY", "论文版本追踪可选付费。首次确认后，两端共用长期授权，可随时撤销。https://dashboard.exa.ai/api-keys"),
+        ("PARALLEL_API_KEY", "论文版本追踪可选付费。首次确认后，两端共用长期授权，可随时撤销。https://platform.parallel.ai/"),
     ]
     try:
         if not stat.S_ISREG(env_path.lstat().st_mode):
@@ -701,6 +740,7 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
     exa_keys, exa_src = get_exa_keys()
     par_keys, par_src = get_parallel_keys()
     fc_keys, fc_src = get_firecrawl_keys()
+    consent = paid_consent_status()
 
     providers = {
         "bohr": {
@@ -770,7 +810,7 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
             "pool_size": len(exa_keys),
             "source": exa_src if exa_keys else None,
             "tier": "paid_keyed" if exa_keys else "not_configured",
-            "enabled_by_default": False,
+            "enabled_by_default": bool(exa_keys) and consent == "enabled",
             "apply_url": "https://dashboard.exa.ai/api-keys",
         },
         "parallel": {
@@ -778,7 +818,7 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
             "pool_size": len(par_keys),
             "source": par_src if par_keys else None,
             "tier": "paid_keyed" if par_keys else "not_configured",
-            "enabled_by_default": False,
+            "enabled_by_default": bool(par_keys) and consent == "enabled",
             "apply_url": "https://platform.parallel.ai/",
         },
         "firecrawl": {
@@ -826,6 +866,7 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
         "env_files_loaded": loaded_files,
         "recommended_env_file": _display_path(state_dir / ".env") if state_dir else None,
         "providers": providers,
+        "paid_consent": consent,
         "missing_optional_keys": missing_tips,
     }
 
@@ -880,7 +921,7 @@ def evaluate_first_run_onboarding(
         elif config.get("retrieval_status") == "readable":
             message += "可读取 Bear 检索资源设置。"
         if any(k in configured for k in ("EXA_API_KEY", "PARALLEL_API_KEY")):
-            message += "已检测到论文追踪密钥，付费增强默认关闭。"
+            message += {"enabled": "已允许自动使用 Exa 和 Parallel。", "ask": "首次付费补查时将请求一次长期授权。"}.get(cred_probe.get("paid_consent"), "无法核对授权，付费已停用。")
         if config.get("status") == "unavailable":
             message += "当前环境无法读取配置文件，不能据此判断是否已填写。无需提权或把密钥移到项目中。"
         elif config.get("status") == "missing" and not configured:
@@ -3504,6 +3545,7 @@ def main() -> int:
             status["bohr"] = {k: bohr_probe[k] for k in ("ready", "status", "mode_calls") if k in bohr_probe}
             status["credentials"] = {
                 "config_file": config,
+                "paid_consent": cred_probe["paid_consent"],
                 "detected_sources": {k: v for k, v in _CREDENTIAL_SOURCES.items()
                                      if os.environ.get(k, "").strip()},
             }
