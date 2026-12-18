@@ -1,6 +1,6 @@
 // DSH supplies React and mounts these slots. No network calls, model requests or DOM patching.
 window.__ModuleLoader__.load({
-  id: 'dsh-bear-research',
+  id: '@insightpaper/dsh-bear-research',
   factory(require) {
     const { createElement: h, useState, useSyncExternalStore } = require('react')
     /* report center */

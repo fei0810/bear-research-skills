@@ -10,16 +10,31 @@
 
 ## 安装 DSH 插件
 
-以下命令适用于已安装 `dsh` 命令行的 macOS。先启动一次 DeepSeek Harness 桌面版，保存工作并完全退出。首次安装和从旧版升级都用以下命令。下载 [0.6.0 安装包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/dsh-bear-research-0.6.0.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/SHA256SUMS)，保留原名并放在同一个新目录，避免误用旧版校验文件。在该目录的终端中运行以下命令。
+推荐通过 [npm 安装 @insightpaper/dsh-bear-research](https://www.npmjs.com/package/@insightpaper/dsh-bear-research)。在 macOS 上先启动一次 DeepSeek Harness，保存工作并完全退出。确认终端可以运行 `dsh`。Web 版把下列命令中的 `desktop` 换成 `web`。
+
+如果已用 GitHub 的旧版离线包安装过，请先运行 `dsh plugin --profile desktop remove dsh-bear-research` 移除旧包，再执行下面的命令。两个包名不同，请勿同时安装。原有报告和检索密钥会保留。
+
+```sh
+dsh plugin --profile desktop add @insightpaper/dsh-bear-research
+```
+
+需要指定本次发布的版本时，将包名写成 `@insightpaper/dsh-bear-research@0.6.0`。
+
+<details>
+<summary>无法访问 npm 时，从 GitHub 离线安装 0.6.0</summary>
+
+如果已装 npm 版，请先用 `dsh plugin --profile desktop remove @insightpaper/dsh-bear-research` 卸载。将 [0.6.0 离线包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/dsh-bear-research-0.6.0.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/SHA256SUMS) 放入同一个新目录，保留原名，在该目录执行以下命令。
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&
 dsh plugin --profile desktop add --offline "$PWD/dsh-bear-research-0.6.0.tgz"
 ```
 
+</details>
+
 重新打开 DSH，在「插件」中确认 Bear Research 已启用。在「设置 → 模型」选好模型，选择工作区，在「Bear Research 文献调研」里提问。报告生成后，打开「报告中心」，选中一句话点「追问选段」，检查草稿并补充问题后再发送。追问会话每轮最多补查一次 Europe PMC，不能写文件或生成新报告。需要独立报告时，点「另开调研」，在新会话中写明问题并发送。模型费用按 DSH 中所选服务计算。
 
-Web 版请把命令中的 `desktop` 换成 `web`。[模型与检索密钥设置](#检索通道与-api-key-配置指南)　[安装与卸载说明](https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md)　[插件源码](https://github.com/fei0810/bear-research-skills/tree/main/dsh)　[发布记录](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0)
+[模型与检索密钥设置](#检索通道与-api-key-配置指南)　[安装与卸载说明](https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md)　[插件源码](https://github.com/fei0810/bear-research-skills/tree/main/dsh)　[发布记录](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0)
 
 ## 第一次在玻尔科学空间使用
 
@@ -194,6 +209,8 @@ python3 skills/bear-support/scripts/bear_search.py --init-env
 DSH 插件和 Skills 单独编号。完整记录见 [CHANGELOG](CHANGELOG.md)。
 
 ### DSH 插件 0.6.0 和 Skills 1.5.0（2026 年 12 月 18 日）
+
+DSH 插件已在 [npm 的 insightpaper 组织](https://www.npmjs.com/package/@insightpaper/dsh-bear-research) 发布，支持直接按包名安装。原 GitHub 离线包继续保留。
 
 正文引用改用普通数字编号，如 `[1, 2]`。每个数字都能跳到对应文献，段落下方不再重复显示引用色块。Markdown 使用相同编号。
 

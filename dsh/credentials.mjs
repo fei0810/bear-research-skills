@@ -33,9 +33,9 @@ export function resourceRequest(request) {
 
 export function credentialRemote() {
   const name = 'bearRetrieval'
-  const codec = { mode: 'strict', typeSymbol: 'dsh-bear-research#CredentialRequest', create: () => ({ parse: resourceRequest }) }
-  return { package: 'dsh-bear-research', descriptors: [{
-    id: 'dsh-bear-research#bearRetrieval/change', namespace: name, service: name, method: 'change',
+  const codec = { mode: 'strict', typeSymbol: '@insightpaper/dsh-bear-research#CredentialRequest', create: () => ({ parse: resourceRequest }) }
+  return { package: '@insightpaper/dsh-bear-research', descriptors: [{
+    id: '@insightpaper/dsh-bear-research#bearRetrieval/change', namespace: name, service: name, method: 'change',
     invocation: { kind: 'direct' }, parameters: [{ name: 'request', wire: 'request', source: 'json', codec }],
     result: { mode: 'src-json' }
   }] }

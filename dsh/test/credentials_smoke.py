@@ -30,7 +30,7 @@ def check(page, folder, env, logfile, shots):
             archive.extractall(folder / "standalone")
         standalone = folder / "standalone" / "skills"
     suites = {"standalone": standalone,
-              "plugin": folder / "host/profiles/web/node_modules/dsh-bear-research/skills"}
+              "plugin": folder / "host/profiles/web/node_modules/@insightpaper/dsh-bear-research/skills"}
     clean = dict(HOME=str(folder), USERPROFILE=str(folder), PATH=str(folder), LANG="en_US.UTF-8")
     checks = []
 

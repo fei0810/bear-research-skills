@@ -1,5 +1,9 @@
 {
-  "name": "dsh-bear-research",
+  "name": "@insightpaper/dsh-bear-research",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "version": "0.6.0",
   "description": "Bear Research 文献调研。在 DSH 里检索文献、阅读报告、选中原文追问并回到阅读位置。",
   "type": "module",

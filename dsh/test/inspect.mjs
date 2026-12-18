@@ -42,7 +42,7 @@ export function apply(ctx) {
             assert.equal(skill.provider, router)
             assert(skill.description.startsWith(descriptions[name]))
             assert(skill.invocation.modelInvocable && skill.invocation.userInvocable)
-            const base = join(process.env.DSH_HOME, 'profiles/web/node_modules/dsh-bear-research/skills', name)
+            const base = join(process.env.DSH_HOME, 'profiles/web/node_modules/@insightpaper/dsh-bear-research/skills', name)
             assert.equal(realpathSync(skill.resourceBase.path), realpathSync(base))
             assert(readFileSync(join(base, 'SKILL.md'), 'utf8').includes(skill.content.trim()))
             if (name !== router) for (const file of resources) assert(readFileSync(join(base, file)).length)

@@ -8,7 +8,7 @@ import { assertPackage, files, localize, undot } from './package-contract.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const { version } = JSON.parse(readFileSync(join(root, 'package.json')))
-const output = join(root, 'out/dsh/dist', version)
+const output = join(root, 'out/dsh/dist', version, 'npm')
 execFileSync(process.env.PYTHON || 'python3', ['-B', 'scripts/sync_shared.py', '--check'], { cwd: root, stdio: 'inherit' })
 mkdirSync(output, { recursive: true })
 const staging = mkdtempSync(join(output, '.pack-'))

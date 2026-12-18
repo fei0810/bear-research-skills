@@ -51,8 +51,8 @@ export function undot(source) {
   return wording.reduce((text, [from, to]) => text.replaceAll(from, to), source)
 }
 export function assertPackage(pkg) {
-  assert.equal(pkg.name, 'dsh-bear-research')
-  assert.equal(pkg.filename, pkg.name + '-' + pkg.version + '.tgz')
+  assert.equal(pkg.name, '@insightpaper/dsh-bear-research')
+  assert.equal(pkg.filename, pkg.name.slice(1).replace('/', '-') + '-' + pkg.version + '.tgz')
   assert.deepEqual(pkg.files.map(entry => entry.path).sort(), files, 'Unexpected or missing package contents')
   for (const entry of pkg.files) assert(entry.size > 0, entry.path + ' is empty')
 }

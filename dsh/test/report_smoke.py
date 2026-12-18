@@ -27,7 +27,7 @@ def seed_library(root, folder, env):
     empty.mkdir()
     fixtures = root / "tests/fixtures"
     specs = json.loads((fixtures / "all_skill_specs.json").read_text())
-    installed = home / "profiles/web/node_modules/dsh-bear-research/skills"
+    installed = home / "profiles/web/node_modules/@insightpaper/dsh-bear-research/skills"
     for name, spec in specs.items():
         if name == "bear-support":
             spec["synthesis"]["themes"][0]["analysis"] = SELECTION

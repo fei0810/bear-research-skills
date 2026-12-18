@@ -41,14 +41,24 @@
 
 ## 安装与停用
 
-[DSH 0.6.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0) 内含 Skills 1.5.0，适配 DSH 0.3 系列。桌面版先启动一次，保存工作后完全退出。将安装包和同版本的 SHA256SUMS 放到同一固定目录，在该目录执行以下命令。其他版本请从 [GitHub 发布页](https://github.com/fei0810/bear-research-skills/releases)获取对应文件，并将命令中的版本号换成实际版本。
+[Bear Research 0.6.0](https://www.npmjs.com/package/@insightpaper/dsh-bear-research) 内置 Skills 1.5.0，适配 DSH 0.3 系列。首次安装先启动一次 DeepSeek Harness。安装或升级前，保存工作并完全退出 DSH。在 macOS 终端运行以下命令。使用 Web 版时，把命令中的 `desktop` 换成 `web`。
+
+```sh
+dsh plugin --profile desktop add @insightpaper/dsh-bear-research
+```
+
+**从旧版离线包切换到 npm** 时，先运行 `dsh plugin --profile desktop remove dsh-bear-research`，再执行上面的安装命令。两个包名不同，请勿在同一配置中同时安装。已有报告和检索密钥会保留。
+
+重开 DSH，在「插件」中确认启用，再新建会话。需要固定版本时，在包名后加 `@0.6.0`。可在插件页停用，或完全退出后运行 `dsh plugin --profile desktop remove @insightpaper/dsh-bear-research` 卸载 npm 版。已生成的报告仍保存在工作区，普通模式中自行安装的同名技能不受影响。
+
+### 从 GitHub 离线安装
+
+无法访问 npm 时，可选用 [GitHub 0.6.0 离线版](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0)。此包的名称为 `dsh-bear-research`。若已安装 npm 版，请先按上文卸载。将 `dsh-bear-research-0.6.0.tgz` 和 `SHA256SUMS` 放在同一个新目录，保留原名，在该目录执行以下命令。
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&
 dsh plugin --profile desktop add --offline "$PWD/dsh-bear-research-0.6.0.tgz"
 ```
-
-重开 DSH，在「插件」中确认启用，再新建会话。使用 Web 版时把命令中的 `desktop` 换为 `web`。可在插件页停用，或退出桌面端后运行 `dsh plugin --profile desktop remove dsh-bear-research`。停用前先完成当前调研，已生成的报告仍保存在工作区。普通模式中自行安装的同名技能不受影响。
 
 ## 检索资源与密钥
 

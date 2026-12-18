@@ -17,7 +17,7 @@ from report_smoke import check_library, seed_library
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "out/dsh"
 VERSION = json.loads((ROOT / "package.json").read_text())["version"]
-ARCHIVE = OUT / "dist" / VERSION / f"dsh-bear-research-{VERSION}.tgz"
+ARCHIVE = OUT / "dist" / VERSION / "npm" / f"insightpaper-dsh-bear-research-{VERSION}.tgz"
 
 
 def check_ui(page, workspace):

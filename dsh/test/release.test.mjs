@@ -10,8 +10,8 @@ import { executors, files, localize, names, undot } from '../package-contract.mj
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const manifest = JSON.parse(readFileSync(join(root, 'package.json')))
-const archive = manifest.name + '-' + manifest.version + '.tgz'
-const dist = join(root, 'out/dsh/dist', manifest.version)
+const archive = manifest.name.slice(1).replace('/', '-') + '-' + manifest.version + '.tgz'
+const dist = join(root, 'out/dsh/dist', manifest.version, 'npm')
 const tgz = join(dist, archive)
 const python = process.env.PYTHON || 'python3'
 const separatorDots = /[\u00b7\u2022\u2027\u2219\u30fb]/
@@ -34,6 +34,9 @@ test('release contains only expected resources and preserves upstream instructio
     assert(!separatorDots.test(actual), file + ' contains a separator dot')
     if (file === 'package.json') {
       const pkg = JSON.parse(actual)
+      assert.equal(pkg.name, '@insightpaper/dsh-bear-research')
+      assert.equal(pkg.publishConfig.access, 'public')
+      assert.equal(pkg.private, undefined)
       assert.equal(pkg.scripts, undefined)
       assert.equal(pkg.dsh.bundle.patch, './dsh/cordis.patch.yml')
       assert.equal(pkg.version, manifest.version)
