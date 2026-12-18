@@ -98,65 +98,65 @@ queries:
 | 空结果查询 | 0 |
 | 检索通道 | bohr, open(europepmc,openalex,s2), open(pubmed,europepmc,openalex,s2) |
 
-- **支持生理适应侧**：非老年常规成人：体成分与肌质量整体改善（DXA 与 MRI 证据显示减重仍以减脂及去肌脂肪浸润为主，肌肉体积缩减符合减重负荷下降预期 [E1][E2][E3][E6]。常规成人 1 年随访握力与起坐功能保持或提升，未普遍引发肌少症 [E3][E4][E5]。）
-- **双侧综合裁决**：生理适应为主，但高龄与停药周期存明确隐患（现阶段不宜将瘦体重下降一概定性为药物性肌萎缩，但约三分之二试验超出了预期流失基准 [E7][E9]。老年糖尿病患者、绝对蛋白摄入不足者及停药复胖循环人群存在真实功能衰退风险 [E8][E10][E12]。）
-- **反方隐患侧**：高危亚群与停药反弹暴露实质性肌少症风险（真实世界 7,965 例配对数据显示约 6.7% 至 10.3% 患者呈高瘦体重消耗表型，并伴运动耐力下降 [E10]。高龄长期用药肌力下降与停药后约三分之二体重反弹构成最薄弱环节 [E8][E11]。）
+- **支持生理适应侧**：非老年常规成人：体成分与肌质量整体改善（DXA 与 MRI 证据显示减重仍以减脂及去肌脂肪浸润为主，肌肉体积缩减符合减重负荷下降预期 [1, 2, 3, 6]。常规成人 1 年随访握力与起坐功能保持或提升，未普遍引发肌少症 [3, 4, 5]。）
+- **双侧综合裁决**：生理适应为主，但高龄与停药周期存明确隐患（现阶段不宜将瘦体重下降一概定性为药物性肌萎缩，但约三分之二试验超出了预期流失基准 [7, 9]。老年糖尿病患者、绝对蛋白摄入不足者及停药复胖循环人群存在真实功能衰退风险 [8, 10, 12]。）
+- **反方隐患侧**：高危亚群与停药反弹暴露实质性肌少症风险（真实世界 7,965 例配对数据显示约 6.7% 至 10.3% 患者呈高瘦体重消耗表型，并伴运动耐力下降 [10]。高龄长期用药肌力下降与停药后约三分之二体重反弹构成最薄弱环节 [8, 11]。）
 
 ## 2. 正反证据权重裁决与争议根因剖析
 
-围绕 GLP-1 及 GIP/GLP-1 双受体激动剂减重伴随瘦体重下降的争议，学界分歧源于测量工具混用、人群基线差异与终点指标错位。支持“生理适应论”的研究主要依托 MRI 肌肉成分分析与功能随访，指出 DXA 测得的瘦体重（LBM）包含器官、骨骼、体液及脂肪组织水分 [E6]。在 SURPASS-3 MRI 与 STEP UP 试验中，替尔泊肽和司美格鲁肽在减少全身脂肪的同时显著清除骨骼肌内脂肪浸润（即改善肌肉质量），且起坐测试次数与握力在成人中保持稳定或上升 [E2][E3][E4]。
+围绕 GLP-1 及 GIP/GLP-1 双受体激动剂减重伴随瘦体重下降的争议，学界分歧源于测量工具混用、人群基线差异与终点指标错位。支持“生理适应论”的研究主要依托 MRI 肌肉成分分析与功能随访，指出 DXA 测得的瘦体重（LBM）包含器官、骨骼、体液及脂肪组织水分 [6]。在 SURPASS-3 MRI 与 STEP UP 试验中，替尔泊肽和司美格鲁肽在减少全身脂肪的同时显著清除骨骼肌内脂肪浸润（即改善肌肉质量），且起坐测试次数与握力在成人中保持稳定或上升 [2, 3, 4]。
 
-提出“肌少症隐患论”的反方证据则从流行病学基准、老年边界人群与停药周期切入。2026 年纳入 35 项 RCT 的系统综述指出，约三分之二的肠促胰素治疗组肌肉相关指标流失比例超过了预设基准（DXA 去脂体重占减重 25% 或 CT/MRI 骨骼肌占 15%），且无一试验报告客观躯体功能终点 [E7]。在 STEP-1 中瘦体重降幅达 6.92 kg（约占总减重 15.3 kg 的 45%），显著高于经典的四分之一法则 [E9]。
+提出“肌少症隐患论”的反方证据则从流行病学基准、老年边界人群与停药周期切入。2026 年纳入 35 项 RCT 的系统综述指出，约三分之二的肠促胰素治疗组肌肉相关指标流失比例超过了预设基准（DXA 去脂体重占减重 25% 或 CT/MRI 骨骼肌占 15%），且无一试验报告客观躯体功能终点 [7]。在 STEP-1 中瘦体重降幅达 6.92 kg（约占总减重 15.3 kg 的 45%），显著高于经典的四分之一法则 [9]。
 
-综合 67 万余例真实世界电子病历表型分析与老年专项研究可见，两派并非非此即彼，而是对应不同临床亚群。多数普通成人（平均瘦体重占比约 20%）的肌肉体积适应性下调并未损害活动能力 [E5][E10]。但约 6.7% 至 10.3% 呈高幅度消耗表型的患者更易出现运动耐力下滑 [E10]。在 65 岁以上高龄、基线肌少症性肥胖及绝对蛋白摄入不足的人群中，长期用药与停药反弹会放大功能丧失风险 [E8][E11][E12]。
+综合 67 万余例真实世界电子病历表型分析与老年专项研究可见，两派并非非此即彼，而是对应不同临床亚群。多数普通成人（平均瘦体重占比约 20%）的肌肉体积适应性下调并未损害活动能力 [5, 10]。但约 6.7% 至 10.3% 呈高幅度消耗表型的患者更易出现运动耐力下滑 [10]。在 65 岁以上高龄、基线肌少症性肥胖及绝对蛋白摄入不足的人群中，长期用药与停药反弹会放大功能丧失风险 [8, 11, 12]。
 
-### 2.1 议题一：测量指标错位——DXA 瘦体重不等同于骨骼肌功能衰退 [方法学分歧根因]（支撑文献：E1, E2, E3, E5, E6, E9）
+### 2.1 议题一：测量指标错位——DXA 瘦体重不等同于骨骼肌功能衰退 [方法学分歧根因]（支撑文献：[1, 2, 3, 5, 6, 9]）
 
-争议的第一重根因在于把 DXA“去脂体重/瘦体重”直接等同于“骨骼肌萎缩”。瘦体重涵盖肝脏、肾脏、胃肠道、细胞外液及脂肪组织内水分，动物实验表明 GLP-1 减重期肝脏重量降幅显著超过骨骼肌本身 [E5][E6]。因此 STEP-1 出现约 45% 的瘦体重占比 [E9]。而采用 MRI 测量大腿肌肉体积的 SURPASS-3 MRI 与 STEP UP 显示，肌肉体积缩小符合生理预测曲线。同时肌间脂肪减少提升了肌肉密度与相对功能 [E2][E3]。
+争议的第一重根因在于把 DXA“去脂体重/瘦体重”直接等同于“骨骼肌萎缩”。瘦体重涵盖肝脏、肾脏、胃肠道、细胞外液及脂肪组织内水分，动物实验表明 GLP-1 减重期肝脏重量降幅显著超过骨骼肌本身 [5, 6]。因此 STEP-1 出现约 45% 的瘦体重占比 [9]。而采用 MRI 测量大腿肌肉体积的 SURPASS-3 MRI 与 STEP UP 显示，肌肉体积缩小符合生理预测曲线。同时肌间脂肪减少提升了肌肉密度与相对功能 [2, 3]。
 
-- DXA 瘦体重变化会高估纯骨骼肌纤维损失，解读时须剥离器官减重与体液变动 [E5][E6]
-- MRI 肌肉脂肪浸润下降与肌体积 Z 评分改善解释了“量微降而质提升”的成人表现 [E2][E3][E4]
+- DXA 瘦体重变化会高估纯骨骼肌纤维损失，解读时须剥离器官减重与体液变动 [5, 6]
+- MRI 肌肉脂肪浸润下降与肌体积 Z 评分改善解释了“量微降而质提升”的成人表现 [2, 3, 4]
 
-### 2.2 议题二：人群分化与高危边界——中青年临床试验无法外推至衰弱老人 [高危边界条件]（支撑文献：E3, E4, E7, E8, E12）
+### 2.2 议题二：人群分化与高危边界——中青年临床试验无法外推至衰弱老人 [高危边界条件]（支撑文献：[3, 4, 7, 8, 12]）
 
-支持侧的阳性功能证据（如 SEMALEAN 握力增加 4.5 kg 及 STEP UP 起坐维持）均来自相对年轻或重度肥胖的常规成人队列 [E3][E4]。然而 35 项 RCT 的系统综述暴露了客观功能结局的普遍缺失 [E7]。针对老年人群的专项证据整合进一步表明，老年 2 型糖尿病患者长期使用司美格鲁肽与握力降低及肌少症加速相关 [E8]。叠加老年人固有的“合成代谢抵抗”及食欲抑制造成的绝对蛋白质摄入不足 [E12]，普通成人可承受的肌肉体积回落会在高龄群体转化为跌倒与失能风险。
+支持侧的阳性功能证据（如 SEMALEAN 握力增加 4.5 kg 及 STEP UP 起坐维持）均来自相对年轻或重度肥胖的常规成人队列 [3, 4]。然而 35 项 RCT 的系统综述暴露了客观功能结局的普遍缺失 [7]。针对老年人群的专项证据整合进一步表明，老年 2 型糖尿病患者长期使用司美格鲁肽与握力降低及肌少症加速相关 [8]。叠加老年人固有的“合成代谢抵抗”及食欲抑制造成的绝对蛋白质摄入不足 [12]，普通成人可承受的肌肉体积回落会在高龄群体转化为跌倒与失能风险。
 
-- 普通成人试验缺乏 65 岁以上衰弱老人分层，不能安全外推至肌少症高危人群 [E7][E8]
-- 食欲抑制在维持蛋白供能比（13.9%–17.5%）的同时仍可令老年患者绝对蛋白摄入不达标 [E12]
+- 普通成人试验缺乏 65 岁以上衰弱老人分层，不能安全外推至肌少症高危人群 [7, 8]
+- 食欲抑制在维持蛋白供能比（13.9%–17.5%）的同时仍可令老年患者绝对蛋白摄入不达标 [12]
 
-### 2.3 议题三：个体消耗异质性与停药体重反弹的循环风险 [真实世界与停药周期]（支撑文献：E10, E11）
+### 2.3 议题三：个体消耗异质性与停药体重反弹的循环风险 [真实世界与停药周期]（支撑文献：[10, 11]）
 
-即使在平均瘦体重流失仅占减重 20% 的大型真实世界 EHR 队列中，个体差异亦极为悬殊。替尔泊肽组有 10.3% 陷入“总减重 >20% 且瘦体重流失 >5%”的高消耗表型（司美格鲁肽为 6.7%）。该表型患者运动耐力下降的记录比例也明显更高 [E10]。更关键的是，停药并非体成分的终点：STEP 1 扩展期、STEP 4 及 SURMOUNT-4 均证实在停药 1 年内体重反弹约达先前减幅的三分之二 [E11]。若缺乏抗阻训练与规范停药过渡方案，减重期流失的肌肉与停药期回升的脂肪将逐步恶化长期体脂肌比。
+即使在平均瘦体重流失仅占减重 20% 的大型真实世界 EHR 队列中，个体差异亦极为悬殊。替尔泊肽组有 10.3% 陷入“总减重 >20% 且瘦体重流失 >5%”的高消耗表型（司美格鲁肽为 6.7%）。该表型患者运动耐力下降的记录比例也明显更高 [10]。更关键的是，停药并非体成分的终点：STEP 1 扩展期、STEP 4 及 SURMOUNT-4 均证实在停药 1 年内体重反弹约达先前减幅的三分之二 [11]。若缺乏抗阻训练与规范停药过渡方案，减重期流失的肌肉与停药期回升的脂肪将逐步恶化长期体脂肌比。
 
-- 替尔泊肽因减重幅度更大，在真实世界中出现高瘦体重消耗表型的比例高于司美格鲁肽 [E10]
-- 停药 48–52 周内体重显著反弹（+6.9% 至 +14.0%）且缺乏长期维持策略循证方案 [E11]
+- 替尔泊肽因减重幅度更大，在真实世界中出现高瘦体重消耗表型的比例高于司美格鲁肽 [10]
+- 停药 48–52 周内体重显著反弹（+6.9% 至 +14.0%）且缺乏长期维持策略循证方案 [11]
 
 ## 3. 结构化图谱与核心格局概览
 
-### 有支持 · 未见反对
+### 有支持，未见反对
 
-- 肌肉体积降幅与减重负荷预期及胰岛素增敏、肌间脂肪减少相适应，在中青年/中年受试者中伴随相对肌量与起坐/握力保留甚至改善，反方尚未在短期成人 RCT 中证明直接肌毒性 [E2][E3][E4][E5]。
-- 动物模型显示 GLP-1 药物诱导的瘦组织减少中肝脏等内脏器质减重贡献高于骨骼肌，常规 DXA 把非肌肉水分与器官缩小一并记作“肌肉流失” [E5][E6]。
+- 肌肉体积降幅与减重负荷预期及胰岛素增敏、肌间脂肪减少相适应，在中青年/中年受试者中伴随相对肌量与起坐/握力保留甚至改善，反方尚未在短期成人 RCT 中证明直接肌毒性 [2, 3, 4, 5]。
+- 动物模型显示 GLP-1 药物诱导的瘦组织减少中肝脏等内脏器质减重贡献高于骨骼肌，常规 DXA 把非肌肉水分与器官缩小一并记作“肌肉流失” [5, 6]。
 
-### 有反对 · 缺乏支持（最脆弱处）
+### 有反对，缺乏支持（最脆弱处）
 
-- 老年 2 型糖尿病患者长期使用司美格鲁肽出现握力下降与肌少症加速，以及高减重幅度人群出现运动耐力下降，支持方常规 RCT 极少纳入 65 岁以上衰弱老年人且未设客观肌力终点 [E7][E8][E10]。
-- 强烈食欲抑制导致绝对蛋白摄入跌破老年人合成代谢阈值，且停药后约三分之二体重快速反弹，反复减重-复胖周期缺乏结构化体成分保留方案支撑 [E11][E12]。
+- 老年 2 型糖尿病患者长期使用司美格鲁肽出现握力下降与肌少症加速，以及高减重幅度人群出现运动耐力下降，支持方常规 RCT 极少纳入 65 岁以上衰弱老年人且未设客观肌力终点 [7, 8, 10]。
+- 强烈食欲抑制导致绝对蛋白摄入跌破老年人合成代谢阈值，且停药后约三分之二体重快速反弹，反复减重-复胖周期缺乏结构化体成分保留方案支撑 [11, 12]。
 
 | 文献 ID | 分类 | 强度/等级 | 核心定位说明 |
 |---|---|---|---|
-| E1 | direct | 强 | STEP 1 试验 DXA 亚组首次以随机对照证实司美格鲁肽减重以脂肪和内脏脂肪为主 |
-| E2 | direct | 强 | SURPASS-3 MRI 结合 UK Biobank 人群模型证实替尔泊肽肌肉体积变化符合体重预期且肌质量改善 |
-| E3 | direct | 强 | STEP UP 3b 期试验预设 MRI 与功能分析证实骨骼肌脂肪浸润下降且起坐功能保留 |
-| E4 | partial | 强 | SEMALEAN 12 个月前瞻队列显示瘦体重先降后稳，握力反升且肌少症性肥胖患病率下降 |
-| E5 | partial | 中 | 多组临床前与人体概念验证试验揭示肝脏减重高于肌肉，相对肌力与耐力均改善 |
-| E6 | partial | 中 | 权威体成分综述厘清瘦体重包含非肌组织，并整合 MRI 证据支持生理适应假说 |
-| E7 | contradiction | 强 | 35 项 RCT 系统综述发现约三分之二肠促胰素干预组肌肉指标流失超出预设基准 |
-| E8 | boundary | 强 | 老年群体证据整合揭示长期使用司美格鲁肽可伴随握力下降与肌少症加速 |
-| E9 | method | 中 | 方法学评述指出 STEP-1 瘦体重流失达 45%，揭示肌量与产力可能不再同步 |
-| E10 | replication | 强 | 67 万例真实世界 EHR 队列检出高比例高瘦体重消耗表型，并伴运动耐力下降 |
-| E11 | replication | 强 | 停药反弹系统综述证实停止肠促胰素后 1 年内体重普遍回弹约三分之二 |
-| E12 | alternative | 中 | 替代机制综述阐明食欲抑制引发的绝对蛋白质摄入不足驱动老年二次肌少症 |
+| [1] | direct | 强 | STEP 1 试验 DXA 亚组首次以随机对照证实司美格鲁肽减重以脂肪和内脏脂肪为主 |
+| [2] | direct | 强 | SURPASS-3 MRI 结合 UK Biobank 人群模型证实替尔泊肽肌肉体积变化符合体重预期且肌质量改善 |
+| [3] | direct | 强 | STEP UP 3b 期试验预设 MRI 与功能分析证实骨骼肌脂肪浸润下降且起坐功能保留 |
+| [4] | partial | 强 | SEMALEAN 12 个月前瞻队列显示瘦体重先降后稳，握力反升且肌少症性肥胖患病率下降 |
+| [5] | partial | 中 | 多组临床前与人体概念验证试验揭示肝脏减重高于肌肉，相对肌力与耐力均改善 |
+| [6] | partial | 中 | 权威体成分综述厘清瘦体重包含非肌组织，并整合 MRI 证据支持生理适应假说 |
+| [7] | contradiction | 强 | 35 项 RCT 系统综述发现约三分之二肠促胰素干预组肌肉指标流失超出预设基准 |
+| [8] | boundary | 强 | 老年群体证据整合揭示长期使用司美格鲁肽可伴随握力下降与肌少症加速 |
+| [9] | method | 中 | 方法学评述指出 STEP-1 瘦体重流失达 45%，揭示肌量与产力可能不再同步 |
+| [10] | replication | 强 | 67 万例真实世界 EHR 队列检出高比例高瘦体重消耗表型，并伴运动耐力下降 |
+| [11] | replication | 强 | 停药反弹系统综述证实停止肠促胰素后 1 年内体重普遍回弹约三分之二 |
+| [12] | alternative | 中 | 替代机制综述阐明食欲抑制引发的绝对蛋白质摄入不足驱动老年二次肌少症 |
 
 ## 4. 可执行研究行动方案
 
@@ -164,11 +164,11 @@ queries:
 
 撰写综述或临床研究讨论时，禁止笼统宣称“GLP-1 导致肌少症”或“瘦体重流失纯属无害”。须明确区分中青年 MRI 肌质量改善证据与老年糖尿病、极度减重及停药循环的高危边界。
 
-1. 引证 SURPASS-3 MRI [E2] 与 STEP UP [E3] 说明常规成人肌肉脂肪浸润改善与下肢功能保留
-2. 引用 Annals 35 项 RCT 综述 [E7] 与 67 万人 EHR 研究 [E10] 标注约 6.7%–10.3% 极值消耗表型及终点空白
-3. 将老年糖尿病长期肌力下降 [E8]、蛋白摄入不足 [E12] 与停药反弹 [E11] 单列为高危限制边界
+1. 引证 SURPASS-3 MRI [2] 与 STEP UP [3] 说明常规成人肌肉脂肪浸润改善与下肢功能保留
+2. 引用 Annals 35 项 RCT 综述 [7] 与 67 万人 EHR 研究 [10] 标注约 6.7%–10.3% 极值消耗表型及终点空白
+3. 将老年糖尿病长期肌力下降 [8]、蛋白摄入不足 [12] 与停药反弹 [11] 单列为高危限制边界
 
-- **文献依据**：整合支持侧 [E1][E2][E3][E4] 与反方高威胁边界证据 [E7][E8][E10][E11]，避免单一立场以偏概全。
+- **文献依据**：整合支持侧 [1, 2, 3, 4] 与反方高威胁边界证据 [7, 8, 10, 11]，避免单一立场以偏概全。
 
 ### A2. [P0 必做] 高危患者临床处方与随访监测：在 65 岁以上老人与快速减重患者中强制配对营养与抗阻干预
 
@@ -178,7 +178,7 @@ queries:
 2. 设定每日绝对蛋白质摄入克数目标（不以供能占比替代），必要时在胃肠道耐受窗口补充高蛋白营养制剂
 3. 每 3–6 个月追踪握力与步速，若总减重 >20% 伴耐力明显下降则考虑放缓滴定增速
 
-- **文献依据**：直接回应 [E8] 老年握力下降警示、[E10] 高减重消耗表型耐力受损及 [E12] 绝对蛋白摄入缺口机制。
+- **文献依据**：直接回应 [8] 老年握力下降警示、[10] 高减重消耗表型耐力受损及 [12] 绝对蛋白摄入缺口机制。
 
 ### A3. [P1 建议] 临床试验方案设计与终点升级：将 MRI 肌容积/肌脂肪指标与客观肌力功能设为共主要或关键次要终点
 
@@ -188,52 +188,52 @@ queries:
 2. 把 65 岁以上老年亚组设入预设分层，并延长随访覆盖停药或减量维持阶段
 3. 建立体成分变化与客观运动耐力、跌倒事件之间的关联检验
 
-- **文献依据**：落实 [E2][E3][E6] 对 MRI 肌质量测量的推荐，并填补 [E7][E8][E9] 揭露的 35 项 RCT 客观功能终点缺失。
+- **文献依据**：落实 [2, 3, 6] 对 MRI 肌质量测量的推荐，并填补 [7, 8, 9] 揭露的 35 项 RCT 客观功能终点缺失。
 
 ## 5. 潜在研究方向与开放课题
 
 ### D1. 65 岁以上衰弱与肌少症性肥胖人群的前瞻性随机功能终点试验 (空白填补)
 
-- **立题依据与文献缺口**：现有 35 项肠促胰素 RCT 平均年龄仅 20–63.7 岁且无一报告客观躯体功能终点 [E7]，而老年临床纵向研究提示长期用药可能伴随握力下滑 [E8]，高龄亚群存在严重循证真空。
+- **立题依据与文献缺口**：现有 35 项肠促胰素 RCT 平均年龄仅 20–63.7 岁且无一报告客观躯体功能终点 [7]，而老年临床纵向研究提示长期用药可能伴随握力下滑 [8]，高龄亚群存在严重循证真空。
 - **建议切入与验证路径**：设计专门纳入 65 岁以上肌少症性肥胖患者的多中心随机试验（>=52 周），比较标准肠促胰素单药与“低速滴定 + 抗阻训练 + 足量蛋白支持”方案。主要结局建议设为握力、SPPB 躯体功能评分及 MRI 大腿肌体积。
 - **潜在难点与避坑提示**：须严格记录实际蛋白摄入克数与训练依从性作为协变量，避免将营养不良引起的继发性肌少症误归因于药物直接毒性。
-- **参考锚点**：E7, E8, E12
+- **参考锚点**：[7, 8, 12]
 
 ### D2. 停药减量“阶梯下车”期间体成分（脂肪与骨骼肌）再分配动力学研究 (临床转化)
 
-- **立题依据与文献缺口**：停药 1 年内体重普遍反弹约三分之二 [E11]，但几乎所有大型撤药试验（STEP 1 扩展期、STEP 4、SURMOUNT-4）均缺乏配对 DXA/MRI 纵贯体成分追踪，无法定量确认反弹期是否发生脂肪优先堆积与净肌量亏空。
+- **立题依据与文献缺口**：停药 1 年内体重普遍反弹约三分之二 [11]，但几乎所有大型撤药试验（STEP 1 扩展期、STEP 4、SURMOUNT-4）均缺乏配对 DXA/MRI 纵贯体成分追踪，无法定量确认反弹期是否发生脂肪优先堆积与净肌量亏空。
 - **建议切入与验证路径**：在停药或减量维持随机对照试验中嵌入第 0、24、52 周连续 MRI 与客观肌力测试，比较“突然停药”“阶梯降频维持”与“停药后强化抗阻+营养管理”三组在脂肪/肌肉反弹比率上的差异。
-- **潜在难点与避坑提示**：真实世界停药队列常伴随高失访率与自行复药混杂 [E11]，必须采用预设随机撤药框架或意向性治疗敏感性分析。
-- **参考锚点**：E10, E11
+- **潜在难点与避坑提示**：真实世界停药队列常伴随高失访率与自行复药混杂 [11]，必须采用预设随机撤药框架或意向性治疗敏感性分析。
+- **参考锚点**：[10, 11]
 
 ### D3. 靶向保肌联合策略（如抗肌抑素通路）向客观肌力与跌倒预防的转化验证 (方法突破)
 
-- **立题依据与文献缺口**：针对高减重人群出现 6.7%–10.3% 的消耗型表型及运动耐力下降 [E10]，以及瘦体重与产力可能不再同步的方法学隐患 [E9]，单靠高蛋白与抗阻对部分依从性受限患者难以奏效。
+- **立题依据与文献缺口**：针对高减重人群出现 6.7%–10.3% 的消耗型表型及运动耐力下降 [10]，以及瘦体重与产力可能不再同步的方法学隐患 [9]，单靠高蛋白与抗阻对部分依从性受限患者难以奏效。
 - **建议切入与验证路径**：在保持减脂增敏获益的前提下，针对高龄或极重度减重人群探索肠促胰素联合选择性肌肉合成调节剂。3 期临床评价应采用“相对肌力 + 爬楼/起坐功能 + 代谢获益净平衡”作为复合终点。
 - **潜在难点与避坑提示**：需严防仅实现“图像上肌肉横截面积增加”却无相应力量改善或伴随胰岛素抵抗反跳的假性阳性。
-- **参考锚点**：E2, E5, E9, E10
+- **参考锚点**：[2, 5, 9, 10]
 
 ## 6. 文献证据总表与单篇深度精读
 
 | ID | 分类 | 等级 | 作者年份 | 标题 | DOI | Query |
 |---|---|---|---|---|---|---|
-| E1 | direct | 强 | Wilding et al. 2021 | Impact of Semaglutide on Body Composition in Adults With Overweight or Obesity: Exploratory Analysis of the STEP 1 Study | 10.1210/jendso/bvab048.030 | r2_q1 |
-| E2 | direct | 强 | Sattar et al. 2025 | Tirzepatide and muscle composition changes in people with type 2 diabetes (SURPASS-3 MRI): a post-hoc analysis of a randomised, open-label, parallel-group, phase 3 trial. | 10.1016/s2213-8587(25)00027-0 | r2_q2 |
-| E3 | direct | 强 | Hjelmesæth et al. 2026 | Effect of Semaglutide on Thigh Skeletal Muscle Volume, Fat Infiltration and Physical Function in People With Obesity: Secondary Analysis of STEP UP | 10.1111/dom.71323 | r2_q1 |
-| E4 | partial | 强 | Alissou et al. 2025 | Impact of Semaglutide on fat mass, lean mass and muscle function in patients with obesity: The SEMALEAN study | 10.1111/dom.70141 | r2_q1 |
-| E5 | partial | 中 | Langer et al. 2026 | Weight loss with GLP-1 medicines does not result in a disproportionate loss of muscle mass or function in obese mice and humans | 10.1016/j.xcrm.2026.102665 | r1_q2 |
-| E6 | partial | 中 | Neeland et al. 2024 | Changes in lean body mass with glucagon‐like peptide ‐1‐based therapies and mitigation strategies | 10.1111/dom.15728 | r2_q1 |
-| E7 | contradiction | 强 | Batsis et al. 2026 | Effect of Incretin-Based and Nonpharmacologic Weight Loss on Body Composition : A Systematic Review. | 10.7326/annals-25-00478 | r2_q2 |
-| E8 | boundary | 强 | Prokopidis 2026 | Glucagon‐like peptide‐1 receptor agonists and muscle strength changes in older adults: Risks beyond muscle mass reductions | 10.1111/bph.70355 | r2_q4 |
-| E9 | method | 中 | Karasawa et al. 2025 | Unexpected effects of semaglutide on skeletal muscle mass and force-generating capacity in mice | 10.1016/j.cmet.2025.07.004 | r1_q2 |
-| E10 | replication | 强 | Murugadoss et al. 2026 | Greater lean-body-mass decline with tirzepatide than semaglutide in routine care, revealed by body-composition digital phenotyping | 10.1038/s44437-026-00025-y | r2_q2 |
-| E11 | replication | 强 | Marchetti et al. 2026 | Weight Regain After Discontinuation of GLP-1 and GIP/GLP-1 Receptor Agonists: A Systematic Review | 10.3390/metabo16100757 | r2_q3 |
-| E12 | alternative | 中 | Prokopidis et al. 2026 | Risk of protein intake deficiency during treatment with GLP-1 and GIP/GLP-1 receptor agonists: considerations for secondary sarcopenia | 10.1007/s12325-026-03750-w | r2_q4 |
+| [1] | direct | 强 | Wilding et al. 2021 | Impact of Semaglutide on Body Composition in Adults With Overweight or Obesity: Exploratory Analysis of the STEP 1 Study | 10.1210/jendso/bvab048.030 | r2_q1 |
+| [2] | direct | 强 | Sattar et al. 2025 | Tirzepatide and muscle composition changes in people with type 2 diabetes (SURPASS-3 MRI): a post-hoc analysis of a randomised, open-label, parallel-group, phase 3 trial. | 10.1016/s2213-8587(25)00027-0 | r2_q2 |
+| [3] | direct | 强 | Hjelmesæth et al. 2026 | Effect of Semaglutide on Thigh Skeletal Muscle Volume, Fat Infiltration and Physical Function in People With Obesity: Secondary Analysis of STEP UP | 10.1111/dom.71323 | r2_q1 |
+| [4] | partial | 强 | Alissou et al. 2025 | Impact of Semaglutide on fat mass, lean mass and muscle function in patients with obesity: The SEMALEAN study | 10.1111/dom.70141 | r2_q1 |
+| [5] | partial | 中 | Langer et al. 2026 | Weight loss with GLP-1 medicines does not result in a disproportionate loss of muscle mass or function in obese mice and humans | 10.1016/j.xcrm.2026.102665 | r1_q2 |
+| [6] | partial | 中 | Neeland et al. 2024 | Changes in lean body mass with glucagon‐like peptide ‐1‐based therapies and mitigation strategies | 10.1111/dom.15728 | r2_q1 |
+| [7] | contradiction | 强 | Batsis et al. 2026 | Effect of Incretin-Based and Nonpharmacologic Weight Loss on Body Composition : A Systematic Review. | 10.7326/annals-25-00478 | r2_q2 |
+| [8] | boundary | 强 | Prokopidis 2026 | Glucagon‐like peptide‐1 receptor agonists and muscle strength changes in older adults: Risks beyond muscle mass reductions | 10.1111/bph.70355 | r2_q4 |
+| [9] | method | 中 | Karasawa et al. 2025 | Unexpected effects of semaglutide on skeletal muscle mass and force-generating capacity in mice | 10.1016/j.cmet.2025.07.004 | r1_q2 |
+| [10] | replication | 强 | Murugadoss et al. 2026 | Greater lean-body-mass decline with tirzepatide than semaglutide in routine care, revealed by body-composition digital phenotyping | 10.1038/s44437-026-00025-y | r2_q2 |
+| [11] | replication | 强 | Marchetti et al. 2026 | Weight Regain After Discontinuation of GLP-1 and GIP/GLP-1 Receptor Agonists: A Systematic Review | 10.3390/metabo16100757 | r2_q3 |
+| [12] | alternative | 中 | Prokopidis et al. 2026 | Risk of protein intake deficiency during treatment with GLP-1 and GIP/GLP-1 receptor agonists: considerations for secondary sarcopenia | 10.1007/s12325-026-03750-w | r2_q4 |
 
-### E1. Wilding et al. 2021
+### [1]. Wilding et al. 2021
 
 **标题**：[Impact of Semaglutide on Body Composition in Adults With Overweight or Obesity: Exploratory Analysis of the STEP 1 Study](https://doi.org/10.1210/jendso/bvab048.030)
-**出处与分级**：Journal of the Endocrine Society · 被引 122 · 强 · BibTeX Key `wilding2021impact` · Query `r2_q1`
+**出处与分级**：Journal of the Endocrine Society，被引 122，强，BibTeX Key `wilding2021impact`，Query `r2_q1`
 **核心定位**：STEP 1 试验 DXA 亚组首次以随机对照证实司美格鲁肽减重以脂肪和内脏脂肪为主
 **研究设计与对象**：STEP 1 随机双盲安慰剂对照试验 DXA 亚组分析（n=140，司美格鲁肽 2.4 mg 组 95 例对安慰剂组 45 例，68 周，76% 女性，平均 BMI 34.8 kg/m2）。
 **核心发现与证据**：
@@ -250,10 +250,10 @@ queries:
 
 </details>
 
-### E2. Sattar et al. 2025
+### [2]. Sattar et al. 2025
 
 **标题**：[Tirzepatide and muscle composition changes in people with type 2 diabetes (SURPASS-3 MRI): a post-hoc analysis of a randomised, open-label, parallel-group, phase 3 trial.](https://doi.org/10.1016/s2213-8587(25)00027-0)
-**出处与分级**：The Lancet Diabetes and Endocrinology · 被引 111 · 强 · BibTeX Key `sattar2025tirzepatide` · Query `r2_q2`
+**出处与分级**：The Lancet Diabetes and Endocrinology，被引 111，强，BibTeX Key `sattar2025tirzepatide`，Query `r2_q2`
 **核心定位**：SURPASS-3 MRI 结合 UK Biobank 人群模型证实替尔泊肽肌肉体积变化符合体重预期且肌质量改善
 **研究设计与对象**：45 中心 8 国 3 期随机试验 MRI 事后分析（胰岛素初治 2 型糖尿病患者随机予替尔泊肽 5/10/15 mg 或德谷胰岛素 52 周），对照 UK Biobank 纵向 MRI 队列（n=2,942）。
 **核心发现与证据**：
@@ -270,10 +270,10 @@ queries:
 
 </details>
 
-### E3. Hjelmesæth et al. 2026
+### [3]. Hjelmesæth et al. 2026
 
 **标题**：[Effect of Semaglutide on Thigh Skeletal Muscle Volume, Fat Infiltration and Physical Function in People With Obesity: Secondary Analysis of STEP UP](https://doi.org/10.1111/dom.71323)
-**出处与分级**：Diabetes, obesity & metabolism · 被引 2 · 强 · BibTeX Key `hjelmesth2026effect` · Query `r2_q1`
+**出处与分级**：Diabetes, obesity & metabolism，被引 2，强，BibTeX Key `hjelmesth2026effect`，Query `r2_q1`
 **核心定位**：STEP UP 3b 期试验预设 MRI 与功能分析证实骨骼肌脂肪浸润下降且起坐功能保留
 **研究设计与对象**：STEP UP 3b 期随机试验预设二级分析（总队列 n=1,407，MRI 有效基线扫描 n=55：司美格鲁肽 7.2 mg/2.4 mg 合并组 49 例对安慰剂 6 例，72 周）。
 **核心发现与证据**：
@@ -290,10 +290,10 @@ queries:
 
 </details>
 
-### E4. Alissou et al. 2025
+### [4]. Alissou et al. 2025
 
 **标题**：[Impact of Semaglutide on fat mass, lean mass and muscle function in patients with obesity: The SEMALEAN study](https://doi.org/10.1111/dom.70141)
-**出处与分级**：Diabetes Obesity and Metabolism · 被引 144 · 强 · BibTeX Key `alissou2025impact` · Query `r2_q1`
+**出处与分级**：Diabetes Obesity and Metabolism，被引 144，强，BibTeX Key `alissou2025impact`，Query `r2_q1`
 **核心定位**：SEMALEAN 12 个月前瞻队列显示瘦体重先降后稳，握力反升且肌少症性肥胖患病率下降
 **研究设计与对象**：前瞻性临床观察队列（入组 115 例、完成 12 个月司美格鲁肽 2.4 mg 治疗 106 例重度肥胖患者，平均 BMI 46.3 kg/m2，68.9% 女性），于 M0/M7/M12 测 DXA、握力与静息能耗。
 **核心发现与证据**：
@@ -310,10 +310,10 @@ queries:
 
 </details>
 
-### E5. Langer et al. 2026
+### [5]. Langer et al. 2026
 
 **标题**：[Weight loss with GLP-1 medicines does not result in a disproportionate loss of muscle mass or function in obese mice and humans](https://doi.org/10.1016/j.xcrm.2026.102665)
-**出处与分级**：Cell Reports Medicine · 被引 0 · 中 · BibTeX Key `langer2026weight` · Query `r1_q2`
+**出处与分级**：Cell Reports Medicine，被引 0，中，BibTeX Key `langer2026weight`，Query `r1_q2`
 **核心定位**：多组临床前与人体概念验证试验揭示肝脏减重高于肌肉，相对肌力与耐力均改善
 **研究设计与对象**：4 项肥胖小鼠机制研究联合概念验证人体临床试验（NCT05606471），对比 GLP-1 药物与单纯热量限制下的组织重量、肌肉蛋白组与跑动功能。
 **核心发现与证据**：
@@ -330,10 +330,10 @@ queries:
 
 </details>
 
-### E6. Neeland et al. 2024
+### [6]. Neeland et al. 2024
 
 **标题**：[Changes in lean body mass with glucagon‐like peptide ‐1‐based therapies and mitigation strategies](https://doi.org/10.1111/dom.15728)
-**出处与分级**：Diabetes Obesity and Metabolism · 被引 551 · 中 · BibTeX Key `neeland2024changes` · Query `r2_q1`
+**出处与分级**：Diabetes Obesity and Metabolism，被引 551，中，BibTeX Key `neeland2024changes`，Query `r2_q1`
 **核心定位**：权威体成分综述厘清瘦体重包含非肌组织，并整合 MRI 证据支持生理适应假说
 **研究设计与对象**：针对 GLP-1 及 GIP/GLP-1 受体激动剂减重体成分异质性与缓解策略的领域述评与机制综合。
 **核心发现与证据**：
@@ -350,17 +350,17 @@ queries:
 
 </details>
 
-### E7. Batsis et al. 2026
+### [7]. Batsis et al. 2026
 
 **标题**：[Effect of Incretin-Based and Nonpharmacologic Weight Loss on Body Composition : A Systematic Review.](https://doi.org/10.7326/annals-25-00478)
-**出处与分级**：Annals of Internal Medicine · 被引 29 · 强 · BibTeX Key `batsis2026effect` · Query `r2_q2`
+**出处与分级**：Annals of Internal Medicine，被引 29，强，BibTeX Key `batsis2026effect`，Query `r2_q2`
 **核心定位**：35 项 RCT 系统综述发现约三分之二肠促胰素干预组肌肉指标流失超出预设基准
 **研究设计与对象**：覆盖 2003 至 2026 年 2 月 6 大数据库的随机对照试验系统综述（从 8,102 条记录筛出 35 项 RCT，中位周期 26 周，中位样本 78 例，42.9% 为低偏倚风险）。
 **核心发现与证据**：
 - 按预设基准（BIA/DXA 去脂体重占减重约 25%、CT/MRI 骨骼肌约 15%），约三分之二的肠促胰素干预组（对比近半数非药物减重组）超出肌肉流失预期阈值。
 - 纳入的 35 项评估利拉鲁肽、司美格鲁肽、替尔泊肽或度拉糖肽的 RCT 中，无一项报告客观躯体功能终点。
 **对本主题的启示与边界**：直接挑战“肠促胰素减重肌肉流失比例完全在正常生理范围内”的乐观论断，并以方法学盲区揭示现有 35 项 RCT 均缺少客观功能验证。是反方最高等级循证挑战。
-**审稿回应与实验预案**：承认在部分药物试验中去脂体重占比确实超过 25% 基准，并在立论中以 MRI 肌质量改善 [E2][E3] 与真实世界/高龄功能结局 [E8][E10] 分别界定正常减重与临床肌少症，不以“25% 规则”一概替代功能终点。
+**审稿回应与实验预案**：承认在部分药物试验中去脂体重占比确实超过 25% 基准，并在立论中以 MRI 肌质量改善 [2, 3] 与真实世界/高龄功能结局 [8, 10] 分别界定正常减重与临床肌少症，不以“25% 规则”一概替代功能终点。
 
 <details>
 <summary>英文原文摘要（Original Abstract）</summary>
@@ -371,10 +371,10 @@ queries:
 
 </details>
 
-### E8. Prokopidis 2026
+### [8]. Prokopidis 2026
 
 **标题**：[Glucagon‐like peptide‐1 receptor agonists and muscle strength changes in older adults: Risks beyond muscle mass reductions](https://doi.org/10.1111/bph.70355)
-**出处与分级**：British Journal of Pharmacology · 被引 32 · 强 · BibTeX Key `prokopidis2026glucagonlike` · Query `r2_q4`
+**出处与分级**：British Journal of Pharmacology，被引 32，强，BibTeX Key `prokopidis2026glucagonlike`，Query `r2_q4`
 **核心定位**：老年群体证据整合揭示长期使用司美格鲁肽可伴随握力下降与肌少症加速
 **研究设计与对象**：针对成人及老年人群使用 GIP/GLP-1 受体激动剂后肌力变化与肌少症风险的药理学机制与临床证据综述。
 **核心发现与证据**：
@@ -392,10 +392,10 @@ queries:
 
 </details>
 
-### E9. Karasawa et al. 2025
+### [9]. Karasawa et al. 2025
 
 **标题**：[Unexpected effects of semaglutide on skeletal muscle mass and force-generating capacity in mice](https://doi.org/10.1016/j.cmet.2025.07.004)
-**出处与分级**：Cell Metabolism · 被引 0 · 中 · BibTeX Key `karasawa2025unexpected` · Query `r1_q2`
+**出处与分级**：Cell Metabolism，被引 0，中，BibTeX Key `karasawa2025unexpected`，Query `r1_q2`
 **核心定位**：方法学评述指出 STEP-1 瘦体重流失达 45%，揭示肌量与产力可能不再同步
 **研究设计与对象**：针对司美格鲁肽骨骼肌质量与产力变化的核心科学问题拆解与临床前/临床方法学批判。
 **核心发现与证据**：
@@ -413,10 +413,10 @@ queries:
 
 </details>
 
-### E10. Murugadoss et al. 2026
+### [10]. Murugadoss et al. 2026
 
 **标题**：[Greater lean-body-mass decline with tirzepatide than semaglutide in routine care, revealed by body-composition digital phenotyping](https://doi.org/10.1038/s44437-026-00025-y)
-**出处与分级**：npj Exercise Medicine and Health · 被引 4 · 强 · BibTeX Key `murugadoss2026greater` · Query `r2_q2`
+**出处与分级**：npj Exercise Medicine and Health，被引 4，强，BibTeX Key `murugadoss2026greater`，Query `r2_q2`
 **核心定位**：67 万例真实世界 EHR 队列检出高比例高瘦体重消耗表型，并伴运动耐力下降
 **研究设计与对象**：回顾性真实世界 EHR 数字表型研究（分析 670,422 例首次启用司美格鲁肽或替尔泊肽患者，其中 7,965 例具备 12 个月治疗前后配对体成分测定）。
 **核心发现与证据**：
@@ -435,10 +435,10 @@ queries:
 
 </details>
 
-### E11. Marchetti et al. 2026
+### [11]. Marchetti et al. 2026
 
 **标题**：[Weight Regain After Discontinuation of GLP-1 and GIP/GLP-1 Receptor Agonists: A Systematic Review](https://doi.org/10.3390/metabo16100757)
-**出处与分级**：Metabolites · 被引 0 · 强 · BibTeX Key `marchetti2026weight` · Query `r2_q3`
+**出处与分级**：Metabolites，被引 0，强，BibTeX Key `marchetti2026weight`，Query `r2_q3`
 **核心定位**：停药反弹系统综述证实停止肠促胰素后 1 年内体重普遍回弹约三分之二
 **研究设计与对象**：PRISMA 2020 系统综述（检索至 2026 年 9 月，纳入 18 篇报告对应 16 个研究家族，覆盖停药至少 12 周后的体重与代谢反弹及维持策略）。
 **核心发现与证据**：
@@ -457,10 +457,10 @@ queries:
 
 </details>
 
-### E12. Prokopidis et al. 2026
+### [12]. Prokopidis et al. 2026
 
 **标题**：[Risk of protein intake deficiency during treatment with GLP-1 and GIP/GLP-1 receptor agonists: considerations for secondary sarcopenia](https://doi.org/10.1007/s12325-026-03750-w)
-**出处与分级**：Advances in therapy · 被引 1 · 中 · BibTeX Key `prokopidis2026risk` · Query `r2_q4`
+**出处与分级**：Advances in therapy，被引 1，中，BibTeX Key `prokopidis2026risk`，Query `r2_q4`
 **核心定位**：替代机制综述阐明食欲抑制引发的绝对蛋白质摄入不足驱动老年二次肌少症
 **研究设计与对象**：聚焦 GLP-1 与 GIP/GLP-1 疗法期间膳食蛋白摄入变化及老年人二次肌少症风险的营养学机制综述。
 **核心发现与证据**：
@@ -509,7 +509,8 @@ queries:
       "doi": "10.1210/jendso/bvab048.030",
       "query_id": "r2_q1",
       "level": 3,
-      "relation": "STEP 1 试验 DXA 亚组首次以随机对照证实司美格鲁肽减重以脂肪和内脏脂肪为主"
+      "relation": "STEP 1 试验 DXA 亚组首次以随机对照证实司美格鲁肽减重以脂肪和内脏脂肪为主",
+      "citation_number": 1
     },
     {
       "id": "E2",
@@ -519,7 +520,8 @@ queries:
       "doi": "10.1016/s2213-8587(25)00027-0",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "SURPASS-3 MRI 结合 UK Biobank 人群模型证实替尔泊肽肌肉体积变化符合体重预期且肌质量改善"
+      "relation": "SURPASS-3 MRI 结合 UK Biobank 人群模型证实替尔泊肽肌肉体积变化符合体重预期且肌质量改善",
+      "citation_number": 2
     },
     {
       "id": "E3",
@@ -529,7 +531,8 @@ queries:
       "doi": "10.1111/dom.71323",
       "query_id": "r2_q1",
       "level": 3,
-      "relation": "STEP UP 3b 期试验预设 MRI 与功能分析证实骨骼肌脂肪浸润下降且起坐功能保留"
+      "relation": "STEP UP 3b 期试验预设 MRI 与功能分析证实骨骼肌脂肪浸润下降且起坐功能保留",
+      "citation_number": 3
     },
     {
       "id": "E4",
@@ -539,7 +542,8 @@ queries:
       "doi": "10.1111/dom.70141",
       "query_id": "r2_q1",
       "level": 3,
-      "relation": "SEMALEAN 12 个月前瞻队列显示瘦体重先降后稳，握力反升且肌少症性肥胖患病率下降"
+      "relation": "SEMALEAN 12 个月前瞻队列显示瘦体重先降后稳，握力反升且肌少症性肥胖患病率下降",
+      "citation_number": 4
     },
     {
       "id": "E5",
@@ -549,7 +553,8 @@ queries:
       "doi": "10.1016/j.xcrm.2026.102665",
       "query_id": "r1_q2",
       "level": 2,
-      "relation": "多组临床前与人体概念验证试验揭示肝脏减重高于肌肉，相对肌力与耐力均改善"
+      "relation": "多组临床前与人体概念验证试验揭示肝脏减重高于肌肉，相对肌力与耐力均改善",
+      "citation_number": 5
     },
     {
       "id": "E6",
@@ -559,7 +564,8 @@ queries:
       "doi": "10.1111/dom.15728",
       "query_id": "r2_q1",
       "level": 2,
-      "relation": "权威体成分综述厘清瘦体重包含非肌组织，并整合 MRI 证据支持生理适应假说"
+      "relation": "权威体成分综述厘清瘦体重包含非肌组织，并整合 MRI 证据支持生理适应假说",
+      "citation_number": 6
     },
     {
       "id": "E7",
@@ -569,7 +575,8 @@ queries:
       "doi": "10.7326/annals-25-00478",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "35 项 RCT 系统综述发现约三分之二肠促胰素干预组肌肉指标流失超出预设基准"
+      "relation": "35 项 RCT 系统综述发现约三分之二肠促胰素干预组肌肉指标流失超出预设基准",
+      "citation_number": 7
     },
     {
       "id": "E8",
@@ -579,7 +586,8 @@ queries:
       "doi": "10.1111/bph.70355",
       "query_id": "r2_q4",
       "level": 3,
-      "relation": "老年群体证据整合揭示长期使用司美格鲁肽可伴随握力下降与肌少症加速"
+      "relation": "老年群体证据整合揭示长期使用司美格鲁肽可伴随握力下降与肌少症加速",
+      "citation_number": 8
     },
     {
       "id": "E9",
@@ -589,7 +597,8 @@ queries:
       "doi": "10.1016/j.cmet.2025.07.004",
       "query_id": "r1_q2",
       "level": 2,
-      "relation": "方法学评述指出 STEP-1 瘦体重流失达 45%，揭示肌量与产力可能不再同步"
+      "relation": "方法学评述指出 STEP-1 瘦体重流失达 45%，揭示肌量与产力可能不再同步",
+      "citation_number": 9
     },
     {
       "id": "E10",
@@ -599,7 +608,8 @@ queries:
       "doi": "10.1038/s44437-026-00025-y",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "67 万例真实世界 EHR 队列检出高比例高瘦体重消耗表型，并伴运动耐力下降"
+      "relation": "67 万例真实世界 EHR 队列检出高比例高瘦体重消耗表型，并伴运动耐力下降",
+      "citation_number": 10
     },
     {
       "id": "E11",
@@ -609,7 +619,8 @@ queries:
       "doi": "10.3390/metabo16100757",
       "query_id": "r2_q3",
       "level": 3,
-      "relation": "停药反弹系统综述证实停止肠促胰素后 1 年内体重普遍回弹约三分之二"
+      "relation": "停药反弹系统综述证实停止肠促胰素后 1 年内体重普遍回弹约三分之二",
+      "citation_number": 11
     },
     {
       "id": "E12",
@@ -619,7 +630,8 @@ queries:
       "doi": "10.1007/s12325-026-03750-w",
       "query_id": "r2_q4",
       "level": 2,
-      "relation": "替代机制综述阐明食欲抑制引发的绝对蛋白质摄入不足驱动老年二次肌少症"
+      "relation": "替代机制综述阐明食欲抑制引发的绝对蛋白质摄入不足驱动老年二次肌少症",
+      "citation_number": 12
     }
   ]
 }

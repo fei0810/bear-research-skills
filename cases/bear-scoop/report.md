@@ -96,126 +96,126 @@ queries:
 | 空结果查询 | 0 |
 | 检索通道 | bohr+preprints(arxiv) |
 
-本次启用近两年限定检索（2 轮 11 条查询，联合 bohr 与 arXiv 预印本通道）并采纳 11 篇文献。其中 1 篇已在硫化物 LGPS 上实现含氟高分子支撑的原位聚合凝胶界面层 [E1]，近两年液态/准固态氟代凝胶 [E2][E3][E4] 与硫化物无机 LiF 界面层 [E6][E7] 亦呈高密度发布。
+本次启用近两年限定检索（2 轮 11 条查询，联合 bohr 与 arXiv 预印本通道）并采纳 11 篇文献。其中 1 篇已在硫化物 LGPS 上实现含氟高分子支撑的原位聚合凝胶界面层 [1]，近两年液态/准固态氟代凝胶 [2, 3, 4] 与硫化物无机 LiF 界面层 [6, 7] 亦呈高密度发布。
 
 ## 2. 近两年撞车态势、技术分水岭与避坑定位分析
 
-围绕“原位聚合氟代凝胶界面层”与“硫化物全固态锂金属电池”两条主线，2024 至 2026 年学术产出呈现明显的分叉扎堆态势。一方面，单纯采用含氟单体或氟代链段开展原位凝胶聚合，在液态高浓醚类、碳酸酯及聚氨酯框架中已成标准方案 [E2][E3][E4][E9]。2026 年甚至已有 *Adv. Mater.* 专题综述系统归纳该路线 [E5]。
+围绕“原位聚合氟代凝胶界面层”与“硫化物全固态锂金属电池”两条主线，2024 至 2026 年学术产出呈现明显的分叉扎堆态势。一方面，单纯采用含氟单体或氟代链段开展原位凝胶聚合，在液态高浓醚类、碳酸酯及聚氨酯框架中已成标准方案 [2, 3, 4, 9]。2026 年甚至已有 *Adv. Mater.* 专题综述系统归纳该路线 [5]。
 
-另一方面，在硫化物电解质方向，已有工作绕开纯凝胶思路，用 `PEG/LiFSI` 共混 [E6]、体相 `Al/F/Cl` 掺杂 [E7] 或 `FEC` 双层预处理 [E8] 生成 `LiF` 保护层。这些方案已实现 `4.75 mA/cm2` 临界电流密度及 `3 MPa` 低压循环。最危险的直接重叠是 Zhang 等在 `LGPS` 上用 `InCl3` 引发的 `PDOL/PVDF-HFP` 原位聚合含氟界面层 [E1]，因此新选题必须划清与它的技术边界。
+另一方面，在硫化物电解质方向，已有工作绕开纯凝胶思路，用 `PEG/LiFSI` 共混 [6]、体相 `Al/F/Cl` 掺杂 [7] 或 `FEC` 双层预处理 [8] 生成 `LiF` 保护层。这些方案已实现 `4.75 mA/cm2` 临界电流密度及 `3 MPa` 低压循环。最危险的直接重叠是 Zhang 等在 `LGPS` 上用 `InCl3` 引发的 `PDOL/PVDF-HFP` 原位聚合含氟界面层 [1]，因此新选题必须划清与它的技术边界。
 
-### 2.1 高危碰撞区：硫化物原位聚合界面层与双功能引发化学 [直接撞车]（支撑文献：E1, E2）
+### 2.1 高危碰撞区：硫化物原位聚合界面层与双功能引发化学 [直接撞车]（支撑文献：[1, 2]）
 
-真正构成实质创新威胁的不是一般氟代凝胶，而是将“含氟高分子骨架 + 原位开环聚合 + 硫化物界面反应控制”组合在一起的工作。Zhang 等（2024）以 `PVDF-HFP` 为支撑并利用 `InCl3` 同时引发 `DOL` 原位聚合与生成 `LiCl/LiF/LiIn` 杂化层，在强还原敏感的 `LGPS` 上将界面阻抗降至 `5.1 Ω`、临界电流密度推高至 `5 mA/cm2` 以上并稳定循环超 `8000 h` [E1]。同期 Yin 等（2025）在 *J. Am. Chem. Soc.* 提出双功能引发原位聚合耦合氟化策略（`Poly-FR`），说明“原位聚合 + 原位氟化构筑 LiF 界面”的通用化学叙事也已被高起点抢发 [E2]。
+真正构成实质创新威胁的不是一般氟代凝胶，而是将“含氟高分子骨架 + 原位开环聚合 + 硫化物界面反应控制”组合在一起的工作。Zhang 等（2024）以 `PVDF-HFP` 为支撑并利用 `InCl3` 同时引发 `DOL` 原位聚合与生成 `LiCl/LiF/LiIn` 杂化层，在强还原敏感的 `LGPS` 上将界面阻抗降至 `5.1 Ω`、临界电流密度推高至 `5 mA/cm2` 以上并稳定循环超 `8000 h` [1]。同期 Yin 等（2025）在 *J. Am. Chem. Soc.* 提出双功能引发原位聚合耦合氟化策略（`Poly-FR`），说明“原位聚合 + 原位氟化构筑 LiF 界面”的通用化学叙事也已被高起点抢发 [2]。
 
-- 不可再将“含氟聚合物原位聚合产生 LiF 界面、降低阻抗”作为核心新意独立包装 [E1][E2]。
-- 若继续沿用 `DOL` 开环或常规 `PVDF-HFP` 共混路线，审稿人极易直接以 [E1] 质疑增量不足。
+- 不可再将“含氟聚合物原位聚合产生 LiF 界面、降低阻抗”作为核心新意独立包装 [1, 2]。
+- 若继续沿用 `DOL` 开环或常规 `PVDF-HFP` 共混路线，审稿人极易直接以 [1] 质疑增量不足。
 
-### 2.2 方法与问题孪生区：近两年氟代 GPE 与 Li6PS5Cl 界面修饰各自饱和 [高频竞争]（支撑文献：E3, E4, E5, E6, E7, E8, E9）
+### 2.2 方法与问题孪生区：近两年氟代 GPE 与 Li6PS5Cl 界面修饰各自饱和 [高频竞争]（支撑文献：[3, 4, 5, 6, 7, 8, 9]）
 
-过去两年内“方法孪生”与“问题孪生”均快速饱和。在方法端，Lu 等（2025）用含 `-CF3` 非配位氟代聚合物骨架调控高浓醚类溶剂化结构，在 `4.4 V` 软包电池取得 `465.63 Wh/kg` [E3]；Li 等（2026）推出含氟聚氨酯原位 GPE [E4]；He 等（2025）已将该范式外推至钠金属电池的 `NF-GPE` [E9]。在问题端，针对 `Li6PS5Cl` 枝晶与副反应，Serbessa 等（2024）借无溶剂 `LPSC/PEG/LiFSI` 原位形成 `LiF` 富集层取得 `4.75 mA/cm2` CCD [E6]；Zhu 等（2026）凭 `Al/F/Cl` 体相调控实现 `3 MPa` 下 `8000 h` 对称电池循环 [E7]；Xu 等（2025）则通过 `Li3InCl6/LPSC` 双层与 `FEC` 预钝化锂负极完成协同保护 [E8]。
+过去两年内“方法孪生”与“问题孪生”均快速饱和。在方法端，Lu 等（2025）用含 `-CF3` 非配位氟代聚合物骨架调控高浓醚类溶剂化结构，在 `4.4 V` 软包电池取得 `465.63 Wh/kg` [3]；Li 等（2026）推出含氟聚氨酯原位 GPE [4]；He 等（2025）已将该范式外推至钠金属电池的 `NF-GPE` [9]。在问题端，针对 `Li6PS5Cl` 枝晶与副反应，Serbessa 等（2024）借无溶剂 `LPSC/PEG/LiFSI` 原位形成 `LiF` 富集层取得 `4.75 mA/cm2` CCD [6]；Zhu 等（2026）凭 `Al/F/Cl` 体相调控实现 `3 MPa` 下 `8000 h` 对称电池循环 [7]；Xu 等（2025）则通过 `Li3InCl6/LPSC` 双层与 `FEC` 预钝化锂负极完成协同保护 [8]。
 
-- 液态/准固态氟代凝胶指标已被卷至 `4 mS/cm` 电导率与近 `466 Wh/kg` 软包水平，脱离硫化物载体单独做氟代凝胶极难突围 [E3][E4]。
-- `Li6PS5Cl` 界面保护已进入“低堆叠压力（3 MPa）”与“高面容量/长寿命（>3000–8000 h）”硬比拼阶段 [E6][E7]。
+- 液态/准固态氟代凝胶指标已被卷至 `4 mS/cm` 电导率与近 `466 Wh/kg` 软包水平，脱离硫化物载体单独做氟代凝胶极难突围 [3, 4]。
+- `Li6PS5Cl` 界面保护已进入“低堆叠压力（3 MPa）”与“高面容量/长寿命（>3000–8000 h）”硬比拼阶段 [6, 7]。
 
-### 2.3 安静切入机会：低外压孔隙共固化与 AI 跨尺度机理协同 [安静切入]（支撑文献：E7, E10, E11）
+### 2.3 安静切入机会：低外压孔隙共固化与 AI 跨尺度机理协同 [安静切入]（支撑文献：[7, 10, 11]）
 
-检索并未发现同时满足“针对 `Li6PS5Cl` 等硫化物粉体压片微孔隙、无残余游离液态溶剂的原位氟代共聚交联、并在 `<= 3 MPa` 低外压下同步抑制正负极双侧失稳”的系统方案。此外，2026 年已有两篇 `arXiv` 预印本把机器学习力场（`PET-MAD` 与极化-ML 力场）引入 `Li6PS5Cl` 表面分子涂层筛选 [E10] 和含氟溶剂 `LiF` 界面反应预测 [E11]。将“低外压下原位凝胶渗透填隙力学”与“硫化物兼容性氟代单体计算筛选”结合，可避开单纯试错配方的拥挤带。
+检索并未发现同时满足“针对 `Li6PS5Cl` 等硫化物粉体压片微孔隙、无残余游离液态溶剂的原位氟代共聚交联、并在 `<= 3 MPa` 低外压下同步抑制正负极双侧失稳”的系统方案。此外，2026 年已有两篇 `arXiv` 预印本把机器学习力场（`PET-MAD` 与极化-ML 力场）引入 `Li6PS5Cl` 表面分子涂层筛选 [10] 和含氟溶剂 `LiF` 界面反应预测 [11]。将“低外压下原位凝胶渗透填隙力学”与“硫化物兼容性氟代单体计算筛选”结合，可避开单纯试错配方的拥挤带。
 
-- 把核心问题从“是否形成 LiF”升级为“无溶剂原位交联如何缓解低外压脱粘并避免硫化物化学侵蚀” [E7][E10]。
-- 警惕单体/引发剂中的极性基团与硫化物电解质发生亲核副反应导致体相离子电导率骤降（文献显示表面涂层粉末处理后仅保留 `40–55%` 初始电导率）[E10]。
+- 把核心问题从“是否形成 LiF”升级为“无溶剂原位交联如何缓解低外压脱粘并避免硫化物化学侵蚀” [7, 10]。
+- 警惕单体/引发剂中的极性基团与硫化物电解质发生亲核副反应导致体相离子电导率骤降（文献显示表面涂层粉末处理后仅保留 `40–55%` 初始电导率）[10]。
 
 ## 3. 结构化图谱与核心格局概览
 
-- **拥挤区**：单一机制的“原位聚合含氟凝胶电解质（仅验证液态/准固态/氧化物锂金属电池）”[E2][E3][E4][E5] 与“硫化物 Li6PS5Cl 表面构筑无机 LiF 富集人工 SEI”[E6][E7][E8] 均已是 2024–2026 年的极度拥挤赛道，且已有工作在 LGPS 上演示了 PVDF-HFP 支撑的原位 PDOL 界面层 [E1]。
+- **拥挤区**：单一机制的“原位聚合含氟凝胶电解质（仅验证液态/准固态/氧化物锂金属电池）”[2, 3, 4, 5] 与“硫化物 Li6PS5Cl 表面构筑无机 LiF 富集人工 SEI”[6, 7, 8] 均已是 2024–2026 年的极度拥挤赛道，且已有工作在 LGPS 上演示了 PVDF-HFP 支撑的原位 PDOL 界面层 [1]。
 - **安静区**：面向硫化物（如 Li6PS5Cl）全固态体系，在低堆叠压力（<= 3 MPa）下借单体渗透微孔隙与无溶剂原位交联，同步解决硫化物还原分解、枝晶机械穿透与固固物理脱粘的“低外压共固化凝胶”切角尚未检出直接撞车工作（雷达第 6 扇区零命中）。
 
 | 文献 ID | 分类 | 强度/等级 | 核心定位说明 |
 |---|---|---|---|
-| E1 | direct | 强 | 最高危直接撞车竞品：在 LGPS 硫化物上原位聚合 PDOL/PVDF-HFP 含氟复合界面层。 |
-| E2 | method_twin | 强 | 高起点方法孪生：JACS 提出原位聚合耦合原位氟化（Poly-FR）双功能引发策略。 |
-| E3 | method_twin | 强 | 近两年高被引方法孪生：以氟代聚合物骨架调控原位凝胶溶剂化结构。 |
-| E4 | method_twin | 中 | 2026 年最新方法孪生：八氟己二醇链段原位聚合氟代聚氨酯凝胶电解质。 |
-| E5 | method_twin | 中 | 2026 年领域综述：系统归纳氟代凝胶电解质从被动保护向自适应界面调控演进。 |
-| E6 | problem_twin | 强 | 典型问题孪生：在 Li6PS5Cl 中引入 PEG/LiFSI 原位生成 LiF 富集界面与韧性复合电解质。 |
-| E7 | problem_twin | 强 | 2026 年高标杆问题孪生：通过体相 Al/F/Cl 位点调控在 3 MPa 低压下实现硫化物长循环。 |
-| E8 | problem_twin | 中 | 2025 年问题孪生：Li3InCl6/Li6PS5Cl 双层电解质结合 FEC 预制富 LiF 人工 SEI。 |
-| E9 | method_twin | 中 | 跨体系方法迁移：2025 年氟/氮协同原位聚合凝胶用于钠金属电池构筑 NaF/Na3N 界面。 |
-| E10 | neighbor | 弱 | 2026 年 arXiv 预印本前沿：机器学习势模拟与谱学指导 Li6PS5Cl 分子保护层厚度权衡。 |
-| E11 | neighbor | 弱 | 2026 年 arXiv 预印本前沿：通用极化与机器学习力场高通量预测含氟界面 SEI 化学。 |
+| [1] | direct | 强 | 最高危直接撞车竞品：在 LGPS 硫化物上原位聚合 PDOL/PVDF-HFP 含氟复合界面层。 |
+| [2] | method_twin | 强 | 高起点方法孪生：JACS 提出原位聚合耦合原位氟化（Poly-FR）双功能引发策略。 |
+| [3] | method_twin | 强 | 近两年高被引方法孪生：以氟代聚合物骨架调控原位凝胶溶剂化结构。 |
+| [4] | method_twin | 中 | 2026 年最新方法孪生：八氟己二醇链段原位聚合氟代聚氨酯凝胶电解质。 |
+| [5] | method_twin | 中 | 2026 年领域综述：系统归纳氟代凝胶电解质从被动保护向自适应界面调控演进。 |
+| [6] | problem_twin | 强 | 典型问题孪生：在 Li6PS5Cl 中引入 PEG/LiFSI 原位生成 LiF 富集界面与韧性复合电解质。 |
+| [7] | problem_twin | 强 | 2026 年高标杆问题孪生：通过体相 Al/F/Cl 位点调控在 3 MPa 低压下实现硫化物长循环。 |
+| [8] | problem_twin | 中 | 2025 年问题孪生：Li3InCl6/Li6PS5Cl 双层电解质结合 FEC 预制富 LiF 人工 SEI。 |
+| [9] | method_twin | 中 | 跨体系方法迁移：2025 年氟/氮协同原位聚合凝胶用于钠金属电池构筑 NaF/Na3N 界面。 |
+| [10] | neighbor | 弱 | 2026 年 arXiv 预印本前沿：机器学习势模拟与谱学指导 Li6PS5Cl 分子保护层厚度权衡。 |
+| [11] | neighbor | 弱 | 2026 年 arXiv 预印本前沿：通用极化与机器学习力场高通量预测含氟界面 SEI 化学。 |
 
 ## 4. 可执行研究行动方案
 
-### A1. [P0 必做] 选题差异化重定位（避开 [E1][E2] 撞车）：将核心定位从“氟代原位凝胶产 LiF”转向“硫化物低外压孔隙共固化”
+### A1. [P0 必做] 选题差异化重定位（避开 [1, 2] 撞车）：将核心定位从“氟代原位凝胶产 LiF”转向“硫化物低外压孔隙共固化”
 
-由于 `LGPS` 上已有 `PDOL/PVDF-HFP` 原位聚合界面层 [E1]，通用体系已有聚合-氟化双功能耦合 [E2]，继续主打常规原位氟代凝胶将面临强撞车风险。建议锁定 `Li6PS5Cl` 在 `<= 3 MPa` 低外部压力下的空隙脱粘与枝晶穿透难题，强调无游离小分子溶剂的纳米级薄层共固化凝胶如何同时维系高离子电导与机械接触。
+由于 `LGPS` 上已有 `PDOL/PVDF-HFP` 原位聚合界面层 [1]，通用体系已有聚合-氟化双功能耦合 [2]，继续主打常规原位氟代凝胶将面临强撞车风险。建议锁定 `Li6PS5Cl` 在 `<= 3 MPa` 低外部压力下的空隙脱粘与枝晶穿透难题，强调无游离小分子溶剂的纳米级薄层共固化凝胶如何同时维系高离子电导与机械接触。
 
-1. 梳理 [E1]（`InCl3` + `DOL` + `PVDF-HFP`）与 [E6]（`PEG` + `LiFSI`）的化学配方和阻抗基线，确保新单体和引发机制完全脱离氧杂环戊烷与简单聚乙二醇路径。
-2. 将测试基准对标至 [E7] 的 `3 MPa` 低外压与 `>= 3–5 mA/cm2` 临界电流密度，避免只测 `0.1 mA/cm2` 或依赖 `50–100 MPa` 高模具压力。
+1. 梳理 [1]（`InCl3` + `DOL` + `PVDF-HFP`）与 [6]（`PEG` + `LiFSI`）的化学配方和阻抗基线，确保新单体和引发机制完全脱离氧杂环戊烷与简单聚乙二醇路径。
+2. 将测试基准对标至 [7] 的 `3 MPa` 低外压与 `>= 3–5 mA/cm2` 临界电流密度，避免只测 `0.1 mA/cm2` 或依赖 `50–100 MPa` 高模具压力。
 
-- **文献依据**：基于 [E1][E2][E6][E7] 揭示的竞品分布与最新评价门槛。
+- **文献依据**：基于 [1, 2, 6, 7] 揭示的竞品分布与最新评价门槛。
 
 ### A2. [P0 必做] 化学兼容性与厚度窗口摸底：优先筛查聚合单体/引发剂对 Li6PS5Cl 的化学侵蚀与电导折损
 
-常规原位凝胶的极性醚/酯类前驱液或残留自由基极易与亲核性的 `PS4^3-` 骨架反应，而且涂层过厚会如 [E10] 所测那样让电导率折损 45–60%。实验早期必须先做单体-硫化物静置兼容测试与亚微米/纳米厚度梯度优化。
+常规原位凝胶的极性醚/酯类前驱液或残留自由基极易与亲核性的 `PS4^3-` 骨架反应，而且涂层过厚会如 [10] 所测那样让电导率折损 45–60%。实验早期必须先做单体-硫化物静置兼容测试与亚微米/纳米厚度梯度优化。
 
 1. 用原位或非原位 XRD、拉曼及 EIS 对比 `Li6PS5Cl` 粉体接触含氟前驱液前后的 `PS4^3-` 峰位与体相电导率保留率（目标 `>= 80%`）。
-2. 参考 [E10] 提供的 `0.8 nm` 界面涂层传导权衡规律，控制前驱液涂覆量并验证聚合成膜后的界面阻抗变化。
+2. 参考 [10] 提供的 `0.8 nm` 界面涂层传导权衡规律，控制前驱液涂覆量并验证聚合成膜后的界面阻抗变化。
 
-- **文献依据**：依据 [E1][E10] 对硫化物化学稳定性与界面涂层阻塞效应的实测警示。
+- **文献依据**：依据 [1, 10] 对硫化物化学稳定性与界面涂层阻塞效应的实测警示。
 
 ### A3. [P1 建议] 对照实验与论文叙事设防：设计四组关键对照以堵死审稿人关于“仅需离线 LiF”的质疑
 
-审稿人必然追问：为何不直接用 [E8] 的 `FEC` 离线预钝化或 [E6] 的盐共混生成 `LiF`，而要费力做原位聚合凝胶？必须在实验初期预埋拆解对照，用循环后 SEM 截面和原位 EIS 量化凝胶网络对低外压空隙填补与应力缓冲的不可替代贡献。
+审稿人必然追问：为何不直接用 [8] 的 `FEC` 离线预钝化或 [6] 的盐共混生成 `LiF`，而要费力做原位聚合凝胶？必须在实验初期预埋拆解对照，用循环后 SEM 截面和原位 EIS 量化凝胶网络对低外压空隙填补与应力缓冲的不可替代贡献。
 
-1. 设置“纯 LPSC”、“LPSC + 离线 LiF 预钝化（对标 [E8]）”、“LPSC + 非原位涂覆氟聚合物”与“原位聚合氟代薄凝胶”四组平行对比，重点对比 `1–3 MPa` 下的阻抗演化。
+1. 设置“纯 LPSC”、“LPSC + 离线 LiF 预钝化（对标 [8]）”、“LPSC + 非原位涂覆氟聚合物”与“原位聚合氟代薄凝胶”四组平行对比，重点对比 `1–3 MPa` 下的阻抗演化。
 2. 结合 XPS 深度剖析与 TOF-SIMS 区分单纯 `LiF` 无机钝化与有机-无机交联凝胶缓冲层的空间分布差异。
 
-- **文献依据**：结合 [E6][E7][E8] 展示的无凝胶替代方案构建严密证据链。
+- **文献依据**：结合 [6, 7, 8] 展示的无凝胶替代方案构建严密证据链。
 
 ## 5. 潜在研究方向与开放课题
 
 ### D1. 无溶剂低外压原位氟硅/全氟聚醚交联界面层的硫化物零脱粘设计 (空白填补)
 
-- **立题依据与文献缺口**：现有原位聚合氟代 GPE 多含碳酸酯或醚类增塑液 [E3][E4]，易腐蚀 `Li6PS5Cl`；而无机掺杂虽能在 `3 MPa` 运行 [E7]，仍难以承受大体积膨胀正极/锂金属循环后的微裂纹剥离。目前尚无针对 `Li6PS5Cl` 开发的无液相溶剂、兼顾低模量粘附与氟化钝化的薄层共交联凝胶（雷达第 6 扇区零命中）。
+- **立题依据与文献缺口**：现有原位聚合氟代 GPE 多含碳酸酯或醚类增塑液 [3, 4]，易腐蚀 `Li6PS5Cl`；而无机掺杂虽能在 `3 MPa` 运行 [7]，仍难以承受大体积膨胀正极/锂金属循环后的微裂纹剥离。目前尚无针对 `Li6PS5Cl` 开发的无液相溶剂、兼顾低模量粘附与氟化钝化的薄层共交联凝胶（雷达第 6 扇区零命中）。
 - **建议切入与验证路径**：选用对硫化物惰性的全氟聚醚或含氟硅氧烷寡聚物单体，借微量热引发或锂表面自由基交联形成 `< 500 nm` 弹性氟代网络。在 `1–3 MPa` 下评估 `Li||Li` 临界电流密度及薄锂全电池循环。
-- **潜在难点与避坑提示**：全氟骨架本身极性低且溶解锂盐能力弱，必须引入适量配位基团或与少量硫化物复合以防止界面离子传导受阻 [E5][E10]。
-- **参考锚点**：E1, E7, E10
+- **潜在难点与避坑提示**：全氟骨架本身极性低且溶解锂盐能力弱，必须引入适量配位基团或与少量硫化物复合以防止界面离子传导受阻 [5, 10]。
+- **参考锚点**：[1, 7, 10]
 
 ### D2. Li6PS5Cl 表面微孔隙毛细渗透与梯度 LiF/硫化物杂化网络耦合 (方法突破)
 
-- **立题依据与文献缺口**：冷压 `Li6PS5Cl` 电解质片表面天然存在微米/亚微米孔隙与晶界，成为锂枝晶穿透通道；单纯表面涂膜难以填充深层孔隙 [E8]，而整体掺杂不解决固-固点接触 [E7]。利用低粘度含氟单体前驱体先毛细渗入表层晶界孔隙再原位聚合，有望形成自上而下的梯度抗枝晶结构。
+- **立题依据与文献缺口**：冷压 `Li6PS5Cl` 电解质片表面天然存在微米/亚微米孔隙与晶界，成为锂枝晶穿透通道；单纯表面涂膜难以填充深层孔隙 [8]，而整体掺杂不解决固-固点接触 [7]。利用低粘度含氟单体前驱体先毛细渗入表层晶界孔隙再原位聚合，有望形成自上而下的梯度抗枝晶结构。
 - **建议切入与验证路径**：调控含氟低聚单体粘度与固化动力学时间窗口，借助 `FIB-SEM` 与低温透射电镜追踪聚合后高分子在 `LPSC` 表层 `1–5 μm` 晶界处的渗透深度及 `LiF` 梯度分布。
-- **潜在难点与避坑提示**：若单体渗透过深且不能快速完全固化，残余单体将永久毒化硫化物内部晶界传输路径，引发全电池极化激增 [E10]。
-- **参考锚点**：E1, E6, E10
+- **潜在难点与避坑提示**：若单体渗透过深且不能快速完全固化，残余单体将永久毒化硫化物内部晶界传输路径，引发全电池极化激增 [10]。
+- **参考锚点**：[1, 6, 10]
 
 ### D3. 机器学习力场辅助筛选硫化物惰性含氟聚合前驱体 (方法突破)
 
-- **立题依据与文献缺口**：2026 年已有工作用极化-ML 力场预测含氟分子在锂表面的 `LiF` 分解路径 [E11]，并用微调 `PET-MAD` 模拟 `Li6PS5Cl` 涂层作用 [E10]。但尚无人联立二者，去筛选同时对 `Li6PS5Cl` 惰性且对金属锂优先氟化的聚合单体。
+- **立题依据与文献缺口**：2026 年已有工作用极化-ML 力场预测含氟分子在锂表面的 `LiF` 分解路径 [11]，并用微调 `PET-MAD` 模拟 `Li6PS5Cl` 涂层作用 [10]。但尚无人联立二者，去筛选同时对 `Li6PS5Cl` 惰性且对金属锂优先氟化的聚合单体。
 - **建议切入与验证路径**：构建包含 `Li6PS5Cl`、金属锂与候选含氟单体/引发剂的三相界面反应分子动力学数据集，高通量计算 `P-S` 键断裂能垒与 `C-F` 断裂优先度后指导实验室定向合成。
-- **潜在难点与避坑提示**：经典或通用机器学习势若未针对 `P-S-Cl-F-Li` 五元跨界化学键重新微调，极易错估单体在硫化物表面的分解副反应产物 [E10][E11]。
-- **参考锚点**：E10, E11
+- **潜在难点与避坑提示**：经典或通用机器学习势若未针对 `P-S-Cl-F-Li` 五元跨界化学键重新微调，极易错估单体在硫化物表面的分解副反应产物 [10, 11]。
+- **参考锚点**：[10, 11]
 
 ## 6. 文献证据总表与单篇深度精读
 
 | ID | 分类 | 等级 | 作者年份 | 标题 | DOI | Query |
 |---|---|---|---|---|---|---|
-| E1 | direct | 强 | Zhang et al. 2024 | Achieving Higher Critical Current Density in LGPS-Based Lithium Metal Batteries via a Synergistic Interlayer for Physical Inhibition and Chemical Scavenging of Lithium Dendrites | 10.1021/acsami.4c14887 | r2_q2 |
-| E2 | method_twin | 强 | Yin et al. 2025 | Beyond Polymerization: In Situ Coupled Fluorination Enables More Stable Interfaces for Solid-State Lithium Batteries | 10.1021/jacs.4c15079 | r2_q1 |
-| E3 | method_twin | 强 | Lu et al. 2025 | Toward practical lithium metal batteries via a solvation structure regulation strategy in in situ polymerized fluorinated gel polymer electrolytes | 10.1039/d5ee03662c | r1_q5 |
-| E4 | method_twin | 中 | Li et al. 2026 | In-situ polymerized fluorinated polyurethane-based gel polymer electrolyte for high-stability lithium metal batteries | 10.1016/j.est.2026.125109 | r1_q5 |
-| E5 | method_twin | 中 | Wang et al. 2026 | Fluorinated Gel Polymer Electrolytes for Lithium Metal Batteries: From Passive Protection to Adaptive Interfacial Regulation | 10.1002/adma.74955 | r2_q2 |
-| E6 | problem_twin | 强 | Serbessa et al. 2024 | Boosting the Interfacial Stability of the Li 6 PS 5 Cl Electrolyte with a Li Anode via In Situ Formation of a LiF-Rich SEI Layer and a Ductile Sulfide Composite Solid Electrolyte | 10.1021/acsami.3c14763 | r2_q3 |
-| E7 | problem_twin | 强 | Zhu et al. 2026 | Site-Selective Anion-Cation Regulation of Sulfide Electrolyte Enables Low-Pressure Dendrite-Suppressed All-Solid-State Lithium Metal Batteries | 10.1002/anie.3893843 | r1_q4 |
-| E8 | problem_twin | 中 | Xu et al. 2025 | Advanced halide/sulfide all-solid-state lithium metal batteries with fluorinated interface layer | 10.1039/d5cc05658f | r2_q4 |
-| E9 | method_twin | 中 | He et al. 2025 | Designing gel polymer electrolytes with synergistic fluorinated/nitrided functional groups for highly stable sodium-metal batteries | 10.1016/j.est.2025.118223 | r2_q5 |
-| E10 | neighbor | 弱 | Wang et al. 2026 | Combining Simulations and Spectroscopy to Design Protective Coatings on Sulfide Solid Electrolytes |  | r1_q3 |
-| E11 | neighbor | 弱 | Li et al. 2026 | Predictive Simulation of Interphases on Li Metal Surface |  | r2_q2 |
+| [1] | direct | 强 | Zhang et al. 2024 | Achieving Higher Critical Current Density in LGPS-Based Lithium Metal Batteries via a Synergistic Interlayer for Physical Inhibition and Chemical Scavenging of Lithium Dendrites | 10.1021/acsami.4c14887 | r2_q2 |
+| [2] | method_twin | 强 | Yin et al. 2025 | Beyond Polymerization: In Situ Coupled Fluorination Enables More Stable Interfaces for Solid-State Lithium Batteries | 10.1021/jacs.4c15079 | r2_q1 |
+| [3] | method_twin | 强 | Lu et al. 2025 | Toward practical lithium metal batteries via a solvation structure regulation strategy in in situ polymerized fluorinated gel polymer electrolytes | 10.1039/d5ee03662c | r1_q5 |
+| [4] | method_twin | 中 | Li et al. 2026 | In-situ polymerized fluorinated polyurethane-based gel polymer electrolyte for high-stability lithium metal batteries | 10.1016/j.est.2026.125109 | r1_q5 |
+| [5] | method_twin | 中 | Wang et al. 2026 | Fluorinated Gel Polymer Electrolytes for Lithium Metal Batteries: From Passive Protection to Adaptive Interfacial Regulation | 10.1002/adma.74955 | r2_q2 |
+| [6] | problem_twin | 强 | Serbessa et al. 2024 | Boosting the Interfacial Stability of the Li 6 PS 5 Cl Electrolyte with a Li Anode via In Situ Formation of a LiF-Rich SEI Layer and a Ductile Sulfide Composite Solid Electrolyte | 10.1021/acsami.3c14763 | r2_q3 |
+| [7] | problem_twin | 强 | Zhu et al. 2026 | Site-Selective Anion-Cation Regulation of Sulfide Electrolyte Enables Low-Pressure Dendrite-Suppressed All-Solid-State Lithium Metal Batteries | 10.1002/anie.3893843 | r1_q4 |
+| [8] | problem_twin | 中 | Xu et al. 2025 | Advanced halide/sulfide all-solid-state lithium metal batteries with fluorinated interface layer | 10.1039/d5cc05658f | r2_q4 |
+| [9] | method_twin | 中 | He et al. 2025 | Designing gel polymer electrolytes with synergistic fluorinated/nitrided functional groups for highly stable sodium-metal batteries | 10.1016/j.est.2025.118223 | r2_q5 |
+| [10] | neighbor | 弱 | Wang et al. 2026 | Combining Simulations and Spectroscopy to Design Protective Coatings on Sulfide Solid Electrolytes |  | r1_q3 |
+| [11] | neighbor | 弱 | Li et al. 2026 | Predictive Simulation of Interphases on Li Metal Surface |  | r2_q2 |
 
-### E1. Zhang et al. 2024
+### [1]. Zhang et al. 2024
 
 **标题**：[Achieving Higher Critical Current Density in LGPS-Based Lithium Metal Batteries via a Synergistic Interlayer for Physical Inhibition and Chemical Scavenging of Lithium Dendrites](https://doi.org/10.1021/acsami.4c14887)
-**出处与分级**：ACS Applied Materials & Interfaces · 被引 0 · 强 · BibTeX Key `zhang2024achieving` · Query `r2_q2`
+**出处与分级**：ACS Applied Materials & Interfaces，被引 0，强，BibTeX Key `zhang2024achieving`，Query `r2_q2`
 **核心定位**：最高危直接撞车竞品：在 LGPS 硫化物上原位聚合 PDOL/PVDF-HFP 含氟复合界面层。
 **研究设计与对象**：针对 `Li10.35Ge1.35P1.65S12` (LGPS) 硫化物电池设计含 `InCl3` 引发剂的 `PDOL/PVDF-HFP` 原位聚合界面层并测试电化学性能。
 **核心发现与证据**：
@@ -230,10 +230,10 @@ queries:
 
 </details>
 
-### E2. Yin et al. 2025
+### [2]. Yin et al. 2025
 
 **标题**：[Beyond Polymerization: In Situ Coupled Fluorination Enables More Stable Interfaces for Solid-State Lithium Batteries](https://doi.org/10.1021/jacs.4c15079)
-**出处与分级**：Journal of the American Chemical Society · 强 · BibTeX Key `yin2025beyond` · Query `r2_q1`
+**出处与分级**：Journal of the American Chemical Society，强，BibTeX Key `yin2025beyond`，Query `r2_q1`
 **核心定位**：高起点方法孪生：JACS 提出原位聚合耦合原位氟化（Poly-FR）双功能引发策略。
 **研究设计与对象**：设计可同时触发原位聚合与表面供锂氟化反应的双功能引发剂，测试 `Li|Li` 对称及 `4.5 V` `NCM811|Li` 固态电池。
 **核心发现与证据**：
@@ -248,10 +248,10 @@ queries:
 
 </details>
 
-### E3. Lu et al. 2025
+### [3]. Lu et al. 2025
 
 **标题**：[Toward practical lithium metal batteries via a solvation structure regulation strategy in in situ polymerized fluorinated gel polymer electrolytes](https://doi.org/10.1039/D5EE03662C)
-**出处与分级**：Energy & Environmental Science · 被引 28 · 强 · BibTeX Key `lu2025toward` · Query `r1_q5`
+**出处与分级**：Energy & Environmental Science，被引 28，强，BibTeX Key `lu2025toward`，Query `r1_q5`
 **核心定位**：近两年高被引方法孪生：以氟代聚合物骨架调控原位凝胶溶剂化结构。
 **研究设计与对象**：将含 `-CF3` 氟代聚合物骨架（TF）引入高浓醚类电解液制备原位聚合凝胶，组装 `Li||Cu`、`Li||NCM811` 与软包电池。
 **核心发现与证据**：
@@ -266,10 +266,10 @@ queries:
 
 </details>
 
-### E4. Li et al. 2026
+### [4]. Li et al. 2026
 
 **标题**：[In-situ polymerized fluorinated polyurethane-based gel polymer electrolyte for high-stability lithium metal batteries](https://doi.org/10.1016/j.est.2026.125109)
-**出处与分级**：Journal of Energy Storage · 被引 0 · 中 · BibTeX Key `li2026insitu` · Query `r1_q5`
+**出处与分级**：Journal of Energy Storage，被引 0，中，BibTeX Key `li2026insitu`，Query `r1_q5`
 **核心定位**：2026 年最新方法孪生：八氟己二醇链段原位聚合氟代聚氨酯凝胶电解质。
 **研究设计与对象**：在碳酸酯电解液中由聚己内酯三醇、异氰酸酯与八氟-1,6-己二醇原位聚合制备阻燃氟代聚氨酯 GPE 并测试对称及全电池。
 **核心发现与证据**：
@@ -284,10 +284,10 @@ queries:
 
 </details>
 
-### E5. Wang et al. 2026
+### [5]. Wang et al. 2026
 
 **标题**：[Fluorinated Gel Polymer Electrolytes for Lithium Metal Batteries: From Passive Protection to Adaptive Interfacial Regulation](https://doi.org/10.1002/adma.74955)
-**出处与分级**：Advanced Materials · 被引 0 · 中 · BibTeX Key `wang2026fluorinated` · Query `r2_q2`
+**出处与分级**：Advanced Materials，被引 0，中，BibTeX Key `wang2026fluorinated`，Query `r2_q2`
 **核心定位**：2026 年领域综述：系统归纳氟代凝胶电解质从被动保护向自适应界面调控演进。
 **研究设计与对象**：*Adv. Mater.* 综述系统梳理锂金属电池中氟代凝胶聚合物电解质（FGPEs）的分子设计、功能填料与原位表征进展。
 **核心发现与证据**：
@@ -302,10 +302,10 @@ queries:
 
 </details>
 
-### E6. Serbessa et al. 2024
+### [6]. Serbessa et al. 2024
 
 **标题**：[Boosting the Interfacial Stability of the Li 6 PS 5 Cl Electrolyte with a Li Anode via In Situ Formation of a LiF-Rich SEI Layer and a Ductile Sulfide Composite Solid Electrolyte](https://doi.org/10.1021/acsami.3c14763)
-**出处与分级**：ACS Applied Materials & Interfaces · 被引 5 · 强 · BibTeX Key `serbessa2024boosting` · Query `r2_q3`
+**出处与分级**：ACS Applied Materials & Interfaces，被引 5，强，BibTeX Key `serbessa2024boosting`，Query `r2_q3`
 **核心定位**：典型问题孪生：在 Li6PS5Cl 中引入 PEG/LiFSI 原位生成 LiF 富集界面与韧性复合电解质。
 **研究设计与对象**：采用无溶剂工艺将 `Li6PS5Cl`（LPSC）与聚乙二醇（PEG）及 `LiFSI` 复合，测试对称电池与全固态锂金属电池。
 **核心发现与证据**：
@@ -320,10 +320,10 @@ queries:
 
 </details>
 
-### E7. Zhu et al. 2026
+### [7]. Zhu et al. 2026
 
 **标题**：[Site-Selective Anion-Cation Regulation of Sulfide Electrolyte Enables Low-Pressure Dendrite-Suppressed All-Solid-State Lithium Metal Batteries](https://doi.org/10.1002/anie.3893843)
-**出处与分级**：Angewandte Chemie International Edition · 被引 0 · 强 · BibTeX Key `zhu2026siteselective` · Query `r1_q4`
+**出处与分级**：Angewandte Chemie International Edition，被引 0，强，BibTeX Key `zhu2026siteselective`，Query `r1_q4`
 **核心定位**：2026 年高标杆问题孪生：通过体相 Al/F/Cl 位点调控在 3 MPa 低压下实现硫化物长循环。
 **研究设计与对象**：在 `Li6PS5Cl` 中实施位点选择性 `Al/F/Cl` 阴阳离子共掺杂，考察 `3 MPa` 对称电池与 `30 MPa` 全电池循环。
 **核心发现与证据**：
@@ -338,10 +338,10 @@ queries:
 
 </details>
 
-### E8. Xu et al. 2025
+### [8]. Xu et al. 2025
 
 **标题**：[Advanced halide/sulfide all-solid-state lithium metal batteries with fluorinated interface layer](https://doi.org/10.1039/d5cc05658f)
-**出处与分级**：Chemical Communications · 被引 0 · 中 · BibTeX Key `xu2025advanced` · Query `r2_q4`
+**出处与分级**：Chemical Communications，被引 0，中，BibTeX Key `xu2025advanced`，Query `r2_q4`
 **核心定位**：2025 年问题孪生：Li3InCl6/Li6PS5Cl 双层电解质结合 FEC 预制富 LiF 人工 SEI。
 **研究设计与对象**：构筑 `Li3InCl6` 与 `Li6PS5Cl` 双层固态电解质，并对锂金属负极采用含 `FEC` 电解液预处理生成人工 SEI。
 **核心发现与证据**：
@@ -356,10 +356,10 @@ queries:
 
 </details>
 
-### E9. He et al. 2025
+### [9]. He et al. 2025
 
 **标题**：[Designing gel polymer electrolytes with synergistic fluorinated/nitrided functional groups for highly stable sodium-metal batteries](https://doi.org/10.1016/j.est.2025.118223)
-**出处与分级**：Journal of Energy Storage · 被引 0 · 中 · BibTeX Key `he2025designing` · Query `r2_q5`
+**出处与分级**：Journal of Energy Storage，被引 0，中，BibTeX Key `he2025designing`，Query `r2_q5`
 **核心定位**：跨体系方法迁移：2025 年氟/氮协同原位聚合凝胶用于钠金属电池构筑 NaF/Na3N 界面。
 **研究设计与对象**：通过原位聚合制备含氟/氮双官能团交联网络凝胶电解质（NF-GPE），测试 `Na||Na` 及 `Na3V2(PO4)3` 电池。
 **核心发现与证据**：
@@ -374,10 +374,10 @@ queries:
 
 </details>
 
-### E10. Wang et al. 2026
+### [10]. Wang et al. 2026
 
 **标题**：[Combining Simulations and Spectroscopy to Design Protective Coatings on Sulfide Solid Electrolytes](http://arxiv.org/abs/2610.32905v1)
-**出处与分级**：arxiv · [预印本] · 弱 · BibTeX Key `wang2026combining` · Query `r1_q3`
+**出处与分级**：arxiv，[预印本]，弱，BibTeX Key `wang2026combining`，Query `r1_q3`
 **核心定位**：2026 年 arXiv 预印本前沿：机器学习势模拟与谱学指导 Li6PS5Cl 分子保护层厚度权衡。
 **研究设计与对象**：结合 `r2SCAN` 微调 `PET-MAD` 机器学习原子间势与阻抗谱，模拟羧酸/磺酸/膦酸分子在 `Li6PS5Cl` 表面吸附及阻水行为。
 **核心发现与证据**：
@@ -392,10 +392,10 @@ queries:
 
 </details>
 
-### E11. Li et al. 2026
+### [11]. Li et al. 2026
 
 **标题**：[Predictive Simulation of Interphases on Li Metal Surface](http://arxiv.org/abs/2608.09791v1)
-**出处与分级**：arxiv · [预印本] · 弱 · BibTeX Key `li2026predictive` · Query `r2_q2`
+**出处与分级**：arxiv，[预印本]，弱，BibTeX Key `li2026predictive`，Query `r2_q2`
 **核心定位**：2026 年 arXiv 预印本前沿：通用极化与机器学习力场高通量预测含氟界面 SEI 化学。
 **研究设计与对象**：耦合通用可极化力场与机器学习力场，在原子尺度模拟多种电解液配方在锂金属表面的自发界面反应。
 **核心发现与证据**：
@@ -441,7 +441,8 @@ queries:
       "doi": "10.1021/acsami.4c14887",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "最高危直接撞车竞品：在 LGPS 硫化物上原位聚合 PDOL/PVDF-HFP 含氟复合界面层。"
+      "relation": "最高危直接撞车竞品：在 LGPS 硫化物上原位聚合 PDOL/PVDF-HFP 含氟复合界面层。",
+      "citation_number": 1
     },
     {
       "id": "E2",
@@ -451,7 +452,8 @@ queries:
       "doi": "10.1021/jacs.4c15079",
       "query_id": "r2_q1",
       "level": 3,
-      "relation": "高起点方法孪生：JACS 提出原位聚合耦合原位氟化（Poly-FR）双功能引发策略。"
+      "relation": "高起点方法孪生：JACS 提出原位聚合耦合原位氟化（Poly-FR）双功能引发策略。",
+      "citation_number": 2
     },
     {
       "id": "E3",
@@ -461,7 +463,8 @@ queries:
       "doi": "10.1039/d5ee03662c",
       "query_id": "r1_q5",
       "level": 3,
-      "relation": "近两年高被引方法孪生：以氟代聚合物骨架调控原位凝胶溶剂化结构。"
+      "relation": "近两年高被引方法孪生：以氟代聚合物骨架调控原位凝胶溶剂化结构。",
+      "citation_number": 3
     },
     {
       "id": "E4",
@@ -471,7 +474,8 @@ queries:
       "doi": "10.1016/j.est.2026.125109",
       "query_id": "r1_q5",
       "level": 2,
-      "relation": "2026 年最新方法孪生：八氟己二醇链段原位聚合氟代聚氨酯凝胶电解质。"
+      "relation": "2026 年最新方法孪生：八氟己二醇链段原位聚合氟代聚氨酯凝胶电解质。",
+      "citation_number": 4
     },
     {
       "id": "E5",
@@ -481,7 +485,8 @@ queries:
       "doi": "10.1002/adma.74955",
       "query_id": "r2_q2",
       "level": 2,
-      "relation": "2026 年领域综述：系统归纳氟代凝胶电解质从被动保护向自适应界面调控演进。"
+      "relation": "2026 年领域综述：系统归纳氟代凝胶电解质从被动保护向自适应界面调控演进。",
+      "citation_number": 5
     },
     {
       "id": "E6",
@@ -491,7 +496,8 @@ queries:
       "doi": "10.1021/acsami.3c14763",
       "query_id": "r2_q3",
       "level": 3,
-      "relation": "典型问题孪生：在 Li6PS5Cl 中引入 PEG/LiFSI 原位生成 LiF 富集界面与韧性复合电解质。"
+      "relation": "典型问题孪生：在 Li6PS5Cl 中引入 PEG/LiFSI 原位生成 LiF 富集界面与韧性复合电解质。",
+      "citation_number": 6
     },
     {
       "id": "E7",
@@ -501,7 +507,8 @@ queries:
       "doi": "10.1002/anie.3893843",
       "query_id": "r1_q4",
       "level": 3,
-      "relation": "2026 年高标杆问题孪生：通过体相 Al/F/Cl 位点调控在 3 MPa 低压下实现硫化物长循环。"
+      "relation": "2026 年高标杆问题孪生：通过体相 Al/F/Cl 位点调控在 3 MPa 低压下实现硫化物长循环。",
+      "citation_number": 7
     },
     {
       "id": "E8",
@@ -511,7 +518,8 @@ queries:
       "doi": "10.1039/d5cc05658f",
       "query_id": "r2_q4",
       "level": 2,
-      "relation": "2025 年问题孪生：Li3InCl6/Li6PS5Cl 双层电解质结合 FEC 预制富 LiF 人工 SEI。"
+      "relation": "2025 年问题孪生：Li3InCl6/Li6PS5Cl 双层电解质结合 FEC 预制富 LiF 人工 SEI。",
+      "citation_number": 8
     },
     {
       "id": "E9",
@@ -521,7 +529,8 @@ queries:
       "doi": "10.1016/j.est.2025.118223",
       "query_id": "r2_q5",
       "level": 2,
-      "relation": "跨体系方法迁移：2025 年氟/氮协同原位聚合凝胶用于钠金属电池构筑 NaF/Na3N 界面。"
+      "relation": "跨体系方法迁移：2025 年氟/氮协同原位聚合凝胶用于钠金属电池构筑 NaF/Na3N 界面。",
+      "citation_number": 9
     },
     {
       "id": "E10",
@@ -531,7 +540,8 @@ queries:
       "doi": "",
       "query_id": "r1_q3",
       "level": 1,
-      "relation": "2026 年 arXiv 预印本前沿：机器学习势模拟与谱学指导 Li6PS5Cl 分子保护层厚度权衡。"
+      "relation": "2026 年 arXiv 预印本前沿：机器学习势模拟与谱学指导 Li6PS5Cl 分子保护层厚度权衡。",
+      "citation_number": 10
     },
     {
       "id": "E11",
@@ -541,7 +551,8 @@ queries:
       "doi": "",
       "query_id": "r2_q2",
       "level": 1,
-      "relation": "2026 年 arXiv 预印本前沿：通用极化与机器学习力场高通量预测含氟界面 SEI 化学。"
+      "relation": "2026 年 arXiv 预印本前沿：通用极化与机器学习力场高通量预测含氟界面 SEI 化学。",
+      "citation_number": 11
     }
   ]
 }

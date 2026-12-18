@@ -456,7 +456,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
   <!-- 01　Hero & Video Theater -->
   <section class="hero" id="films" aria-labelledby="hero-h1">
     <div class="hero-copy">
-      <div class="hero-eyebrow">BEAR RESEARCH FOR DSH　0.5.0</div>
+      <div class="hero-eyebrow">BEAR RESEARCH FOR DSH　0.6.0</div>
       <h1 class="hero-h1" id="hero-h1">读到有疑问的地方，<br><span>选中，接着问。</span></h1>
       <p class="hero-lead">让 Bear 帮你查文献。在 DeepSeek Harness 里读报告时，选中一句话，带着原文和出处追问。需要时可以补查论文，聊完回到刚才那一段。</p>
       <div class="hero-acts">
@@ -508,7 +508,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
       </div>
 
       <div class="film-meta-bar">
-        <span id="film-caption">选中树荫研究里的 E1，带着原文和出处提问。</span>
+        <span id="film-caption">选中树荫研究里的一条引用，带着原文和出处提问。</span>
         <a class="btn sm" id="film-cta" href="#dsh">安装插件</a>
       </div>
 
@@ -518,7 +518,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
           <span class="sm muted">展开 / 收起 ▾</span>
         </summary>
         <p><a id="watch-full" href="assets/films/dsh.mp4" target="_blank" rel="noopener">打开完整 MP4 ↗</a></p>
-        <p id="film-transcript-body">在 DSH 报告中心打开城市树木与热舒适的报告，选中带 E1 的段落，点「追问选段」。草稿里已有原文、论文题名和 DOI。写下「气温变化很小，为什么行人会觉得更凉快？」再点「回到报告」，从同一段继续读。演示保留了草稿，没有发送给模型。</p>
+        <p id="film-transcript-body">在 DSH 报告中心打开城市树木与热舒适的报告，选中带引用的段落，点「追问选段」。草稿里已有原文、论文题名和 DOI。写下「气温变化很小，为什么行人会觉得更凉快？」再点「回到报告」，从同一段继续读。演示保留了草稿，没有发送给模型。</p>
       </details>
     </div>
   </section>
@@ -526,20 +526,20 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
   <section class="panel" id="dsh" aria-labelledby="dsh-h">
     <div class="sec-head">
       <div>
-        <span class="sec-kicker">01　DSH 插件 0.5.0</span>
+        <span class="sec-kicker">01　DSH 插件 0.6.0</span>
         <h2 id="dsh-h" class="sec-title">把文献调研和报告追问带进 DSH</h2>
       </div>
       <div class="hero-acts">
-        <a class="btn pri" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.5.0/dsh-bear-research-0.5.0.tgz">下载安装包 .tgz</a>
-        <a class="btn" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.5.0/SHA256SUMS">下载 SHA256SUMS</a>
+        <a class="btn pri" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/dsh-bear-research-0.6.0.tgz">下载安装包 .tgz</a>
+        <a class="btn" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/SHA256SUMS">下载 SHA256SUMS</a>
       </div>
     </div>
     <div class="setup">
       <div>
         <h3>从一个想弄懂的问题开始</h3>
         <ol class="steps">
-          <li><strong>先查文献。</strong>新建「Bear Research 文献调研」会话，选择工作区，问「结肠癌术后 ctDNA 阴性意味着什么？」插件内含 Skills 1.4.0，可以生成带文献出处的报告。</li>
-          <li><strong>读到疑点再问。</strong>打开「报告中心」，选中一段话，点「追问选段」。完整选中的 E 编号即使紧挨着英文或数字，也能在草稿中识别。能唯一匹配时会附上论文题名和可用的 DOI。检查后再发送。</li>
+          <li><strong>先查文献。</strong>新建「Bear Research 文献调研」会话，选择工作区，问「结肠癌术后 ctDNA 阴性意味着什么？」插件内含 Skills 1.5.0，可以生成带文献出处的报告。</li>
+          <li><strong>读到疑点再问。</strong>打开「报告中心」，选中一段话，点「追问选段」。正文引用显示为 [1, 2]，点数字查看对应文献。能唯一匹配时会附上论文题名和可用的 DOI。检查后再发送。</li>
           <li><strong>决定要不要另查。</strong>追问会话按需补查文献，不写文件或生成新报告。点「回到报告」继续读，或用「另开调研」在空白会话里研究新问题。</li>
         </ol>
       </div>
@@ -547,10 +547,10 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
         <h3>安装到 macOS 桌面版</h3>
         <p>首次安装先启动一次 DSH。安装或升级前，保存工作并完全退出 DSH。将上面两个文件放在同一新目录，保留原名。在该目录打开终端，确认 <code>dsh</code> 命令可用后，一起运行下方两行。</p>
         <div class="cmd-box"><code>shasum -a 256 -c SHA256SUMS &amp;&amp;
-dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tgz&quot;</code><button type="button" class="btn sm" data-copy="shasum -a 256 -c SHA256SUMS &amp;&amp;&#10;dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tgz&quot;">复制校验和安装命令</button></div>
-        <p>重开 DSH，确认插件已启用。在「设置 → 模型」配置模型服务。使用 Web 版时把命令中的 <code>desktop</code> 换成 <code>web</code>。<a href="https://github.com/fei0810/bear-research-skills/blob/dsh-v0.5.0/dsh/README.md">使用与卸载说明 ↗</a></p>
-        <p>公开库可直接使用。检索 Key 在「设置 → 检索资源与密钥」填写。Exa 和 Parallel 默认关闭，每次请求都要在本机窗口确认。macOS 请填数字 1 再点同意，留空会停止付费。<a href="https://github.com/fei0810/bear-research-skills/blob/main/README.md#检索通道与-api-key-配置指南">密钥与环境体检 ↗</a></p>
-        <details><summary>核对安装包 SHA256</summary><code class="sha">da40b2fdf722968aab610be4b1dd735fa4a5cb3bfa2f6f0bc83495b56073272a</code><a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.5.0">GitHub 发布页 ↗</a></details>
+dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.6.0.tgz&quot;</code><button type="button" class="btn sm" data-copy="shasum -a 256 -c SHA256SUMS &amp;&amp;&#10;dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.6.0.tgz&quot;">复制校验和安装命令</button></div>
+        <p>重开 DSH，确认插件已启用。在「设置 → 模型」配置模型服务。使用 Web 版时把命令中的 <code>desktop</code> 换成 <code>web</code>。<a href="https://github.com/fei0810/bear-research-skills/blob/dsh-v0.6.0/dsh/README.md">使用与卸载说明 ↗</a></p>
+        <p>公开库可直接使用。检索 Key 在「设置 → 检索资源与密钥」填写。追踪论文版本时，首次付费补查会请求授权。macOS 请填数字 1，再点「同意并记住」。以后自动使用已配置的 Exa 和 Parallel，按服务商套餐计费。可随时在「检索资源与密钥」撤销。<a href="https://github.com/fei0810/bear-research-skills/blob/main/README.md#检索通道与-api-key-配置指南">密钥与环境体检 ↗</a></p>
+        <details><summary>核对安装包 SHA256</summary><code class="sha">d4efde559bda4bb78c2e617f5ebb728862c84352f427e55fc8754f69cce669ae</code><a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0">GitHub 发布页 ↗</a></details>
       </div>
     </div>
     <p class="dsh-notes">本地阅读无需调用模型。发送后，草稿内容会交给你在 DSH 中选择的模型，按该模型的方式计费。报告追问每轮最多向 Europe PMC 提交一次公开检索，最多取回五条结果，主要覆盖生物医学。请勿发送保密材料。普通文献调研会话仍可调用技能、联网和写入工作区。</p>
@@ -658,7 +658,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tg
     <div class="sec-head">
       <div>
         <span class="sec-kicker">04　安装与机制</span>
-        <h2 class="sec-title" id="install-h">在其他 AI 助手里使用 Skills 1.4.0</h2>
+        <h2 class="sec-title" id="install-h">在其他 AI 助手里使用 Skills 1.5.0</h2>
       </div>
       <p class="sec-sub">只在 DSH 使用可跳过。也使用 Codex 或 Claude Code 时，请单独更新 Skills。</p>
     </div>
@@ -672,7 +672,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tg
           <button type="button" class="btn sm" data-copy="npx skills add fei0810/bear-research-skills">复制</button>
         </div>
         <p class="inst-note">按需选择技能，安装后新建会话，问「检查 Bear 文献检索配置，先别查论文」。</p>
-        <p class="inst-note"><a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.4.0/bear-research-skills-1.4.0.zip">下载 Skills 1.4.0 压缩包 ↗</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.4.0/SHA256SUMS">校验文件 ↗</a></p>
+        <p class="inst-note"><a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.5.0/bear-research-skills-1.5.0.zip">下载 Skills 1.5.0 压缩包 ↗</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.5.0/SHA256SUMS">校验文件 ↗</a></p>
       </article>
 
       <article class="inst-card">
@@ -686,7 +686,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tg
           <code>/plugin install bear-research@bear-research</code>
           <button type="button" class="btn sm" data-copy="/plugin install bear-research@bear-research">复制</button>
         </div>
-        <p class="inst-note" style="margin-top:8px;">同一账户、同一配置目录下，Skills 可自动读取插件里保存的检索 Key。取消或无法弹窗时停止付费。<a href="https://github.com/fei0810/bear-research-skills/blob/main/README.md#检索通道与-api-key-配置指南" target="_blank" rel="noopener">检索配置说明 ↗</a></p>
+        <p class="inst-note" style="margin-top:8px;">同一账户、同一配置目录下，Skills 和 DSH 共用检索密钥及首次付费授权。首次取消或无法确认会停止本轮付费。指定仅用公开来源，本轮不会使用付费检索。<a href="https://github.com/fei0810/bear-research-skills/blob/main/README.md#检索通道与-api-key-配置指南" target="_blank" rel="noopener">检索配置说明 ↗</a></p>
       </article>
     </div>
 
@@ -729,7 +729,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tg
 
   <footer class="foot">
     <span>Bear Research　代码采用 MIT 许可，技能文档与模板采用 CC BY-NC-SA 4.0 许可</span>
-    <span><a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 主仓库</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.5.0">DSH 0.5.0</a>　<a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">展示页分支 (gh-pages)</a></span>
+    <span><a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 主仓库</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0">DSH 0.6.0</a>　<a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">展示页分支 (gh-pages)</a></span>
   </footer>
 </main>
 
@@ -910,11 +910,11 @@ dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tg
       "alt": "在 DSH 报告里选中一段话，带着出处继续问",
       "dur": "0:21",
       "playLabel": "播放实录  0:21",
-      "caption": "选中树荫研究里的 E1，带着原文和出处提问。",
+      "caption": "选中树荫研究里的一条引用，带着原文和出处提问。",
       "ctaLabel": "安装插件",
       "ctaHref": "#dsh",
       "ctaNew": false,
-      "transcript": "在 DSH 报告中心打开城市树木与热舒适的报告，选中带 E1 的段落，点「追问选段」。草稿里已有原文、论文题名和 DOI。写下「气温变化很小，为什么行人会觉得更凉快？」再点「回到报告」，从同一段继续读。演示保留了草稿，没有发送给模型。"
+      "transcript": "在 DSH 报告中心打开城市树木与热舒适的报告，选中带引用的段落，点「追问选段」。草稿里已有原文、论文题名和 DOI。写下「气温变化很小，为什么行人会觉得更凉快？」再点「回到报告」，从同一段继续读。演示保留了草稿，没有发送给模型。"
     },
     "01": {
       src: "assets/films/01-overview.mp4",
@@ -950,7 +950,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.5.0.tg
       dur: "0:24",
       playLabel: "播放短片（0:24）",
       caption: "03 案例（bear-paper-evolve）：追踪 StreamingLLM（arXiv:2309.17453 → ICLR 2024），新增 37 条图表题注（含子图题注）。",
-      ctaLabel: "直达 StreamingLLM 档案 E2 ↗",
+      ctaLabel: "直达 StreamingLLM 档案 [2] ↗",
       ctaHref: "cases/bear-paper-evolve/report.html#E2",
       ctaNew: true,
       transcript: "预印本追踪案例（bear-paper-evolve　StreamingLLM）：正向追踪 arXiv:2309.17453 v1 至 v4 并最终发表于 ICLR 2024（累计 245 天）。标题与摘要零改动，但正文与附录净增 12 节、图表题注从 12 条增至 49 条（新增 37 条，含子图题注），并补充 Appendix C 表 7（StreamEval）与 Appendix D 表 8（LongBench 对照），同时自动升级 .bib 为会议录条目。"

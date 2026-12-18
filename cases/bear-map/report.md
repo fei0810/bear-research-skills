@@ -108,30 +108,30 @@ queries:
 
 ## 2. 空间转录组学研究版图综述与路线权衡
 
-空间转录组学解决了传统单细胞测序（scRNA-seq）解离组织后丢失空间坐标的根本缺陷[E1]。目前上游数据获取已分化为空间条形码测序捕获与原位荧光成像测序两大流派[E1][E5]。Stereo-seq 等纳米球阵列将捕获分辨率推向亚细胞尺度并保留全转录组无偏覆盖[E2]，而 STARmap 与 Xenium 等原位方法则提供高精度的单分子定位与细胞边界[E3][E4]。
+空间转录组学解决了传统单细胞测序（scRNA-seq）解离组织后丢失空间坐标的根本缺陷[1]。目前上游数据获取已分化为空间条形码测序捕获与原位荧光成像测序两大流派[1, 5]。Stereo-seq 等纳米球阵列将捕获分辨率推向亚细胞尺度并保留全转录组无偏覆盖[2]，而 STARmap 与 Xenium 等原位方法则提供高精度的单分子定位与细胞边界[3, 4]。
 
-随着平台多样化，下游计算生态围绕单细胞参考解卷积、微环境配体受体互作、空间多组学融合及三维重建迅速成型[E6][E9][E10][E11]。然而，多平台横向基准测试显示各技术在灵敏度、扩散控制、基因通量与样本兼容性上存在明显权衡[E4][E5]。如何针对具体生物学问题匹配实验平台与下游算法，仍是研究者面临的首要决策挑战[E1][E7]。
+随着平台多样化，下游计算生态围绕单细胞参考解卷积、微环境配体受体互作、空间多组学融合及三维重建迅速成型[6, 9, 10, 11]。然而，多平台横向基准测试显示各技术在灵敏度、扩散控制、基因通量与样本兼容性上存在明显权衡[4, 5]。如何针对具体生物学问题匹配实验平台与下游算法，仍是研究者面临的首要决策挑战[1, 7]。
 
-### 2.1 流派对比：测序捕获与原位成像的分辨率—通量权衡 [平行竞争主线]（支撑文献：E1, E2, E3, E4, E5）
+### 2.1 流派对比：测序捕获与原位成像的分辨率—通量权衡 [平行竞争主线]（支撑文献：[1, 2, 3, 4, 5]）
 
-测序捕获平台（如 Visium HD 与 Stereo-seq）通过阵列上的空间条形码捕获多聚腺苷酸尾 mRNA，天然支持无偏倚的全基因组发现研究[E1][E2]。原位成像与原位测序平台（如 STARmap、CosMx 与 Xenium）依赖预设探针杂交或滚环扩增，基因通量受限于探针库规模（数百至数千基因）[E3][E4]。2025 年针对三种人类肿瘤连续切片的横向基准表明，Xenium 5K 与 CosMx 6K 在单细胞捕获灵敏度与抗 mRNA 扩散方面更具优势，而 Stereo-seq v1.3 与 Visium HD 在全转录组探索与石蜡包埋样本（FFPE）兼容上各有侧重[E5]。
+测序捕获平台（如 Visium HD 与 Stereo-seq）通过阵列上的空间条形码捕获多聚腺苷酸尾 mRNA，天然支持无偏倚的全基因组发现研究[1, 2]。原位成像与原位测序平台（如 STARmap、CosMx 与 Xenium）依赖预设探针杂交或滚环扩增，基因通量受限于探针库规模（数百至数千基因）[3, 4]。2025 年针对三种人类肿瘤连续切片的横向基准表明，Xenium 5K 与 CosMx 6K 在单细胞捕获灵敏度与抗 mRNA 扩散方面更具优势，而 Stereo-seq v1.3 与 Visium HD 在全转录组探索与石蜡包埋样本（FFPE）兼容上各有侧重[5]。
 
-- 探索未知调控基因或跨物种发育图谱优先选用 Stereo-seq 等全转录组捕获平台[E2][E5]。
-- 需要精确核边界分割与低丰度靶标定量时，Xenium 与 CosMx 等亚细胞原位成像更具优势[E4][E5]。
+- 探索未知调控基因或跨物种发育图谱优先选用 Stereo-seq 等全转录组捕获平台[2, 5]。
+- 需要精确核边界分割与低丰度靶标定量时，Xenium 与 CosMx 等亚细胞原位成像更具优势[4, 5]。
 
-### 2.2 算法桥梁：从单细胞解卷积到空间约束微环境互作 [算法生态共识]（支撑文献：E6, E7, E8, E9）
+### 2.2 算法桥梁：从单细胞解卷积到空间约束微环境互作 [算法生态共识]（支撑文献：[6, 7, 8, 9]）
 
-针对捕获点包含多个细胞的测序数据，单细胞参考解卷积是恢复细胞组成的核心步骤[E6][E7]。两项纳入 16 至 18 种算法的独立基准一致指出，Cell2location、CARD、RCTD 与 Tangram 在细胞比例推断及未测基因空间插补上综合表现稳健[E6][E7]。在获得细胞空间坐标后，微环境互作工具从早期基于平均表达的 CellPhoneDB[E8]，演进至结合空间距离衰减与多配体竞争的 COMMOT 集合最优传输模型[E9]，显著降低了假阳性远距离通讯推断。
+针对捕获点包含多个细胞的测序数据，单细胞参考解卷积是恢复细胞组成的核心步骤[6, 7]。两项纳入 16 至 18 种算法的独立基准一致指出，Cell2location、CARD、RCTD 与 Tangram 在细胞比例推断及未测基因空间插补上综合表现稳健[6, 7]。在获得细胞空间坐标后，微环境互作工具从早期基于平均表达的 CellPhoneDB[8]，演进至结合空间距离衰减与多配体竞争的 COMMOT 集合最优传输模型[9]，显著降低了假阳性远距离通讯推断。
 
-- 斑点解卷积优先采用 Cell2location、CARD 或 RCTD，空间转录本分布插补可选 Tangram[E6][E7]。
-- 空间通讯推断应显式引入物理距离限制与配体受体竞争关系，避免仅依赖单细胞均值共表达[E8][E9]。
+- 斑点解卷积优先采用 Cell2location、CARD 或 RCTD，空间转录本分布插补可选 Tangram[6, 7]。
+- 空间通讯推断应显式引入物理距离限制与配体受体竞争关系，避免仅依赖单细胞均值共表达[8, 9]。
 
-### 2.3 前沿外延：同切片空间多组学与三维连续切片重构 [新兴拓展前沿]（支撑文献：E3, E10, E11）
+### 2.3 前沿外延：同切片空间多组学与三维连续切片重构 [新兴拓展前沿]（支撑文献：[3, 10, 11]）
 
-单一转录组难以区分细胞当前表达状态与上游表观潜能[E10]。2023 年空间表观组与转录组共测技术实现了同一组织切片像素级的染色质开放性（ATAC）或组蛋白修饰与 mRNA 联合捕获，揭示了脑发育中的空间表观启动效应[E10]。在立体维度上，2024 年针对 6 种癌症共 131 张切片的研究利用 Visium、单核测序与 CODEX 蛋白成像，通过 48 张连续切片的三维配准定位了肿瘤微区边界的免疫耗竭热点[E11]。
+单一转录组难以区分细胞当前表达状态与上游表观潜能[10]。2023 年空间表观组与转录组共测技术实现了同一组织切片像素级的染色质开放性（ATAC）或组蛋白修饰与 mRNA 联合捕获，揭示了脑发育中的空间表观启动效应[10]。在立体维度上，2024 年针对 6 种癌症共 131 张切片的研究利用 Visium、单核测序与 CODEX 蛋白成像，通过 48 张连续切片的三维配准定位了肿瘤微区边界的免疫耗竭热点[11]。
 
-- 同切片空间 ATAC-RNA 共测可将染色质调控潜能直接锚定到组织解剖分区[E10]。
-- 连续切片三维配准结合空间蛋白成像能够识别二维切片容易错判的立体亚克隆与免疫边缘[E11]。
+- 同切片空间 ATAC-RNA 共测可将染色质调控潜能直接锚定到组织解剖分区[10]。
+- 连续切片三维配准结合空间蛋白成像能够识别二维切片容易错判的立体亚克隆与免疫边缘[11]。
 
 ## 3. 结构化图谱与核心格局概览
 
@@ -147,12 +147,12 @@ flowchart LR
 
 | 邻居概念 | 关系 | 支撑文献 | 是什么 | 与中心连接 |
 |---|---|---|---|---|
-| 空间条形码测序 | 上游捕获技术 | E1, E2, E5 | 该路线将带有空间坐标条形码的探针固定在芯片或纳米球阵列上，再捕获组织切片释放的 mRNA 进行高通量测序。典型平台包括 Visium HD 与纳米球间距达亚微米级的 Stereo-seq，可在较大视野下实现全转录组无偏倚覆盖。 | 空间条形码阵列与原位成像构成当前空间转录组学两大核心数据来源，其捕获斑点直径直接决定下游是否需要解卷积。 |
-| 原位杂交与测序 | 平行竞争路线 | E3, E4, E5 | 该路线不依赖芯片捕获，而是直接在完整组织或切片内通过荧光探针杂交或滚环扩增测序读取转录本坐标。代表体系涵盖 STARmap、Xenium 与 CosMx，能够以单分子及亚细胞精度定位数百至数千个预设靶基因。 | 原位成像技术与测序捕获路线形成分辨率与基因通量的互补竞争，也是验证测序图谱细胞边界的关键参照。 |
-| 单细胞参考解卷积 | 下游算法工具 | E6, E7 | 当测序捕获斑点覆盖多个细胞时，解卷积算法将同组织单细胞转录组作为参考图谱，推断每个空间点内各细胞类型的比例或映射单细胞位置。大规模基准测试表明，Cell2location、RCTD、CARD 与 Tangram 在细胞类型比例估计与基因分布预测上表现突出。 | 单细胞解卷积把低空间分辨率的全转录组斑点数据转化为细胞类型空间分布，是连接 scRNA-seq 与测序型空间数据的桥梁。 |
-| 配体受体微环境互作 | 下游功能解析 | E8, E9 | 该方向利用细胞间配体与受体基因的表达水平推演组织微环境内的信号通讯网络。以 CellPhoneDB 为代表的方法刻画多亚基复合物表达，而 COMMOT 等新算法进一步引入空间距离约束与集合最优传输以模拟配体受体竞争。 | 空间位置与解卷积后的细胞类型注释共同支撑配体受体互作分析，从而解释肿瘤与发育组织中局部细胞生态位的形成机制。 |
-| 空间多组学融合 | 多模态拓展 | E10, E11 | 空间多组学突破单一 mRNA 层面的限制，可在同一组织切片上同步测定染色质可及性或组蛋白修饰与转录组，或串联临近切片上的多重蛋白成像。这类技术揭示了表观遗传启动与转录状态在空间上的协同与异步分化。 | 将空间表观组与空间蛋白组接入空间转录组坐标，可沿中心法则串联微环境信号与细胞命运调控。 |
-| 三维重构与时空图谱 | 高维空间延拓 | E3, E11 | 单一二维切片易丢失器官发育与肿瘤浸润的立体结构，三维延拓既包括 STARmap 等完整组织块原位测序，也包括对连续二维切片进行概率配准重建。结合跨时序样本，研究者已能刻画胚胎器官发生与肿瘤亚克隆在三维微环境中的演化轨迹。 | 三维空间重建将二维平面表达图谱升级为完整组织立体生态系统，拓展了空间转录组学对发育动态与肿瘤异质性的解释力。 |
+| 空间条形码测序 | 上游捕获技术 | [1, 2, 5] | 该路线将带有空间坐标条形码的探针固定在芯片或纳米球阵列上，再捕获组织切片释放的 mRNA 进行高通量测序。典型平台包括 Visium HD 与纳米球间距达亚微米级的 Stereo-seq，可在较大视野下实现全转录组无偏倚覆盖。 | 空间条形码阵列与原位成像构成当前空间转录组学两大核心数据来源，其捕获斑点直径直接决定下游是否需要解卷积。 |
+| 原位杂交与测序 | 平行竞争路线 | [3, 4, 5] | 该路线不依赖芯片捕获，而是直接在完整组织或切片内通过荧光探针杂交或滚环扩增测序读取转录本坐标。代表体系涵盖 STARmap、Xenium 与 CosMx，能够以单分子及亚细胞精度定位数百至数千个预设靶基因。 | 原位成像技术与测序捕获路线形成分辨率与基因通量的互补竞争，也是验证测序图谱细胞边界的关键参照。 |
+| 单细胞参考解卷积 | 下游算法工具 | [6, 7] | 当测序捕获斑点覆盖多个细胞时，解卷积算法将同组织单细胞转录组作为参考图谱，推断每个空间点内各细胞类型的比例或映射单细胞位置。大规模基准测试表明，Cell2location、RCTD、CARD 与 Tangram 在细胞类型比例估计与基因分布预测上表现突出。 | 单细胞解卷积把低空间分辨率的全转录组斑点数据转化为细胞类型空间分布，是连接 scRNA-seq 与测序型空间数据的桥梁。 |
+| 配体受体微环境互作 | 下游功能解析 | [8, 9] | 该方向利用细胞间配体与受体基因的表达水平推演组织微环境内的信号通讯网络。以 CellPhoneDB 为代表的方法刻画多亚基复合物表达，而 COMMOT 等新算法进一步引入空间距离约束与集合最优传输以模拟配体受体竞争。 | 空间位置与解卷积后的细胞类型注释共同支撑配体受体互作分析，从而解释肿瘤与发育组织中局部细胞生态位的形成机制。 |
+| 空间多组学融合 | 多模态拓展 | [10, 11] | 空间多组学突破单一 mRNA 层面的限制，可在同一组织切片上同步测定染色质可及性或组蛋白修饰与转录组，或串联临近切片上的多重蛋白成像。这类技术揭示了表观遗传启动与转录状态在空间上的协同与异步分化。 | 将空间表观组与空间蛋白组接入空间转录组坐标，可沿中心法则串联微环境信号与细胞命运调控。 |
+| 三维重构与时空图谱 | 高维空间延拓 | [3, 11] | 单一二维切片易丢失器官发育与肿瘤浸润的立体结构，三维延拓既包括 STARmap 等完整组织块原位测序，也包括对连续二维切片进行概率配准重建。结合跨时序样本，研究者已能刻画胚胎器官发生与肿瘤亚克隆在三维微环境中的演化轨迹。 | 三维空间重建将二维平面表达图谱升级为完整组织立体生态系统，拓展了空间转录组学对发育动态与肿瘤异质性的解释力。 |
 
 ## 4. 可执行研究行动方案
 
@@ -160,73 +160,73 @@ flowchart LR
 
 立项阶段须在全转录组发现与亚细胞靶向定量之间明确取舍，结合组织保存条件（新鲜冷冻或 FFPE）与预期视野面积选择平台，避免样本制备后因灵敏度不足或视野受限返工。
 
-1. 若需无偏倚全转录组发现或大视野胚胎组织，优先评估 Stereo-seq 或 Visium HD[E1][E2][E5]。
-2. 若聚焦已知数百至数千个标志基因且需精确单细胞核边界，优先评估 Xenium 或 CosMx[E4][E5]。
-3. 对于临床 FFPE 肿瘤存档切片，参考 SPATCH 基准核对各平台在对应癌种中的分子扩散控制表现[E5]。
+1. 若需无偏倚全转录组发现或大视野胚胎组织，优先评估 Stereo-seq 或 Visium HD[1, 2, 5]。
+2. 若聚焦已知数百至数千个标志基因且需精确单细胞核边界，优先评估 Xenium 或 CosMx[4, 5]。
+3. 对于临床 FFPE 肿瘤存档切片，参考 SPATCH 基准核对各平台在对应癌种中的分子扩散控制表现[5]。
 
-- **文献依据**：依据 [E1][E2][E4][E5] 揭示的分辨率、基因通量与样本兼容性权衡规律。
+- **文献依据**：依据 [1, 2, 4, 5] 揭示的分辨率、基因通量与样本兼容性权衡规律。
 
 ### A2. [P0 必做] 生信管线搭建：解卷积与互作算法组合：为多细胞斑点配对单细胞解卷积与空间约束互作工具
 
 多细胞斑点数据若跳过解卷积直接做配体受体共表达分析，极易将同一斑点内不同细胞的基因误判为互作。必须先接入同组织单细胞参考图谱完成细胞占比估计，再引入物理距离限制。
 
-1. 使用 Cell2location、CARD 或 RCTD 完成斑点细胞类型比例推断；如需插补未测基因分布则结合 Tangram[E6][E7]。
-2. 以 CellPhoneDB 多亚基复合物库为知识底座，使用 COMMOT 在空间距离约束与配体竞争下筛选局部通讯热点[E8][E9]。
+1. 使用 Cell2location、CARD 或 RCTD 完成斑点细胞类型比例推断；如需插补未测基因分布则结合 Tangram[6, 7]。
+2. 以 CellPhoneDB 多亚基复合物库为知识底座，使用 COMMOT 在空间距离约束与配体竞争下筛选局部通讯热点[8, 9]。
 
-- **文献依据**：依据 [E6][E7] 跨 30 余组以上数据集的解卷积基准，以及 [E8][E9] 的互作建模演进。
+- **文献依据**：依据 [6, 7] 跨 30 余组以上数据集的解卷积基准，以及 [8, 9] 的互作建模演进。
 
 ### A3. [P1 建议] 机制深挖与空间维度升级：引入连续切片三维配准或同切片表观/蛋白模态
 
 当二维单张切片无法解释肿瘤边缘免疫浸润异质性或细胞命运前沿状态时，应提前预留连续切片或采用多模态共测策略，将转录状态与三维空间结构或表观潜能关联。
 
-1. 采集同一组织块连续切片开展 Visium 或原位成像三维配准，定位三维亚克隆边界生态位[E11]。
-2. 在发育或表观调控课题中引入空间 ATAC-RNA 共测或邻片 CODEX 蛋白成像验证转录后调控[E5][E10]。
+1. 采集同一组织块连续切片开展 Visium 或原位成像三维配准，定位三维亚克隆边界生态位[11]。
+2. 在发育或表观调控课题中引入空间 ATAC-RNA 共测或邻片 CODEX 蛋白成像验证转录后调控[5, 10]。
 
-- **文献依据**：依据 [E10] 的表观启动发现与 [E11] 的三维肿瘤微环境解析实践。
+- **文献依据**：依据 [10] 的表观启动发现与 [11] 的三维肿瘤微环境解析实践。
 
 ## 5. 潜在研究方向与开放课题
 
 ### D1. 亚细胞测序与原位成像的跨平台统一标准与细胞分割算法 (方法突破)
 
-- **立题依据与文献缺口**：当前测序捕获的 mRNA 扩散与原位成像的核边界外溢在跨平台整合时产生系统性偏差，且不同平台在细胞分割精度上差异显著[E4][E5]。
-- **建议切入与验证路径**：利用同源连续切片多平台基准数据集（如 SPATCH 配对相邻 CODEX 膜蛋白边界）[E5]，训练融合组织学核/膜染色图像的通用空间细胞分割与扩散校正模型。
+- **立题依据与文献缺口**：当前测序捕获的 mRNA 扩散与原位成像的核边界外溢在跨平台整合时产生系统性偏差，且不同平台在细胞分割精度上差异显著[4, 5]。
+- **建议切入与验证路径**：利用同源连续切片多平台基准数据集（如 SPATCH 配对相邻 CODEX 膜蛋白边界）[5]，训练融合组织学核/膜染色图像的通用空间细胞分割与扩散校正模型。
 - **潜在难点与避坑提示**：切忌直接套用默认固定像素半径扩核作为细胞边界，在致密肿瘤或免疫浸润区极易混入邻近细胞转录本造成假双阳性。
-- **参考锚点**：E4, E5
+- **参考锚点**：[4, 5]
 
 ### D2. 三维连续切片中的动态配体-受体通讯流与表观驱动建模 (机制深挖)
 
-- **立题依据与文献缺口**：现有 COMMOT 等空间互作工具主要在二维切片上求解最优传输[E9]，而三维肿瘤微区重建[E11]与空间表观共测[E10]尚未在统一计算模型中耦合。
+- **立题依据与文献缺口**：现有 COMMOT 等空间互作工具主要在二维切片上求解最优传输[9]，而三维肿瘤微区重建[11]与空间表观共测[10]尚未在统一计算模型中耦合。
 - **建议切入与验证路径**：在三维配准后的连续切片坐标系上构建跨层空间距离矩阵，结合同切片染色质可及性先验约束上游转录因子与下游受体信号响应的因果顺序。
 - **潜在难点与避坑提示**：连续切片间的 Z 轴层厚与物理形变通常远大于 XY 平面分辨率，需先验证层间配准残差再计算跨切片通讯权重。
-- **参考锚点**：E9, E10, E11
+- **参考锚点**：[9, 10, 11]
 
 ### D3. FFPE 临床队列空间多组学向低成本常规病理图像的知识迁移 (临床转化)
 
-- **立题依据与文献缺口**：高通量亚细胞空间平台成本高昂，难以直接应用于千例级临床回顾性队列筛选；现有大样本三维研究仍依赖有限病例数（如 78 例）[E5][E11]。
-- **建议切入与验证路径**：以 SPATCH 等配对的 H&E 组织学、空间转录组与 CODEX 数据为监督信号[E5][E11]，开发从常规病理切片预测空间生态位与免疫耗竭热点的跨模态模型。
+- **立题依据与文献缺口**：高通量亚细胞空间平台成本高昂，难以直接应用于千例级临床回顾性队列筛选；现有大样本三维研究仍依赖有限病例数（如 78 例）[5, 11]。
+- **建议切入与验证路径**：以 SPATCH 等配对的 H&E 组织学、空间转录组与 CODEX 数据为监督信号[5, 11]，开发从常规病理切片预测空间生态位与免疫耗竭热点的跨模态模型。
 - **潜在难点与避坑提示**：必须跨中心、跨癌种验证模型泛化能力，防止模型仅记忆特定切片染色批次特征而丢失真实微环境生物学信号。
-- **参考锚点**：E1, E5, E11
+- **参考锚点**：[1, 5, 11]
 
 ## 6. 文献证据总表与单篇深度精读
 
 | ID | 分类 | 等级 | 作者年份 | 标题 | DOI | Query |
 |---|---|---|---|---|---|---|
-| E1 | direct | 高 | Williams et al. 2022 | An introduction to spatial transcriptomics for biomedical research | 10.1186/s13073-022-01075-1 | r1_q2 |
-| E2 | direct | 高 | Chen et al. 2022 | Spatiotemporal transcriptomic atlas of mouse organogenesis using DNA nanoball-patterned arrays | 10.1016/j.cell.2022.04.003 | r2_q1 |
-| E3 | direct | 高 | Wang et al. 2018 | Three-dimensional intact-tissue sequencing of single-cell transcriptional states | 10.1126/science.aat5691 | r2_q2 |
-| E4 | partial | 高 | Salas et al. 2025 | Optimizing Xenium In Situ data utility by quality assessment and best-practice analysis workflows | 10.1038/s41592-025-02617-2 | r2_q2 |
-| E5 | direct | 高 | Ren et al. 2025 | Systematic benchmarking of high-throughput subcellular spatial transcriptomics platforms across human tumors | 10.1038/s41467-025-64292-3 | r2_q2 |
-| E6 | partial | 高 | Li et al. 2022 | Benchmarking spatial and single-cell transcriptomics integration methods for transcript distribution prediction and cell type deconvolution. | 10.1038/s41592-022-01480-9 | r2_q3 |
-| E7 | partial | 高 | Li et al. 2023 | A comprehensive benchmarking with practical guidelines for cellular deconvolution of spatial transcriptomics | 10.1038/s41467-023-37168-7 | r2_q3 |
-| E8 | partial | 高 | Efremova et al. 2020 | CellPhoneDB: inferring cell–cell communication from combined expression of multi-subunit ligand–receptor complexes | 10.1038/s41596-020-0292-x | r2_q4 |
-| E9 | partial | 高 | Cang et al. 2023 | Screening cell–cell communication in spatial transcriptomics via collective optimal transport | 10.1038/s41592-022-01728-4 | r2_q4 |
-| E10 | partial | 高 | Zhang et al. 2023 | Spatial epigenome–transcriptome co-profiling of mammalian tissues | 10.1038/s41586-023-05795-1 | r2_q5 |
-| E11 | partial | 高 | Mo et al. 2024 | Tumour evolution and microenvironment interactions in 2D and 3D space | 10.1038/s41586-024-08087-4 | r2_q6 |
+| [1] | direct | 高 | Williams et al. 2022 | An introduction to spatial transcriptomics for biomedical research | 10.1186/s13073-022-01075-1 | r1_q2 |
+| [2] | direct | 高 | Chen et al. 2022 | Spatiotemporal transcriptomic atlas of mouse organogenesis using DNA nanoball-patterned arrays | 10.1016/j.cell.2022.04.003 | r2_q1 |
+| [3] | direct | 高 | Wang et al. 2018 | Three-dimensional intact-tissue sequencing of single-cell transcriptional states | 10.1126/science.aat5691 | r2_q2 |
+| [4] | partial | 高 | Salas et al. 2025 | Optimizing Xenium In Situ data utility by quality assessment and best-practice analysis workflows | 10.1038/s41592-025-02617-2 | r2_q2 |
+| [5] | direct | 高 | Ren et al. 2025 | Systematic benchmarking of high-throughput subcellular spatial transcriptomics platforms across human tumors | 10.1038/s41467-025-64292-3 | r2_q2 |
+| [6] | partial | 高 | Li et al. 2022 | Benchmarking spatial and single-cell transcriptomics integration methods for transcript distribution prediction and cell type deconvolution. | 10.1038/s41592-022-01480-9 | r2_q3 |
+| [7] | partial | 高 | Li et al. 2023 | A comprehensive benchmarking with practical guidelines for cellular deconvolution of spatial transcriptomics | 10.1038/s41467-023-37168-7 | r2_q3 |
+| [8] | partial | 高 | Efremova et al. 2020 | CellPhoneDB: inferring cell–cell communication from combined expression of multi-subunit ligand–receptor complexes | 10.1038/s41596-020-0292-x | r2_q4 |
+| [9] | partial | 高 | Cang et al. 2023 | Screening cell–cell communication in spatial transcriptomics via collective optimal transport | 10.1038/s41592-022-01728-4 | r2_q4 |
+| [10] | partial | 高 | Zhang et al. 2023 | Spatial epigenome–transcriptome co-profiling of mammalian tissues | 10.1038/s41586-023-05795-1 | r2_q5 |
+| [11] | partial | 高 | Mo et al. 2024 | Tumour evolution and microenvironment interactions in 2D and 3D space | 10.1038/s41586-024-08087-4 | r2_q6 |
 
-### E1. Williams et al. 2022
+### [1]. Williams et al. 2022
 
 **标题**：[An introduction to spatial transcriptomics for biomedical research](https://doi.org/10.1186/s13073-022-01075-1)
-**出处与分级**：Genome Medicine · 被引 348 · 高 · BibTeX Key `williams2022introduction` · Query `r1_q2`
+**出处与分级**：Genome Medicine，被引 348，高，BibTeX Key `williams2022introduction`，Query `r1_q2`
 **核心定位**：界定空间转录组学核心技术分类、样本适配及生信分析全流程
 **研究设计与对象**：综述研究，系统对比原位杂交/成像定位与预置空间探针阵列捕获两类技术路线及组织固定兼容边界。
 **核心发现与证据**：
@@ -241,10 +241,10 @@ flowchart LR
 
 </details>
 
-### E2. Chen et al. 2022
+### [2]. Chen et al. 2022
 
 **标题**：[Spatiotemporal transcriptomic atlas of mouse organogenesis using DNA nanoball-patterned arrays](https://doi.org/10.1016/j.cell.2022.04.003)
-**出处与分级**：Cell · 被引 1975 · 高 · BibTeX Key `chen2022spatiotemporal` · Query `r2_q1`
+**出处与分级**：Cell，被引 1975，高，BibTeX Key `chen2022spatiotemporal`，Query `r2_q1`
 **核心定位**：空间条形码测序代表技术 Stereo-seq，突破大视野与单细胞分辨率兼得难题
 **研究设计与对象**：技术创新与图谱构建研究，结合 DNA 纳米球（DNB）阵列与原位 RNA 捕获构建小鼠器官发生时空转录组图谱（MOSTA）。
 **核心发现与证据**：
@@ -259,10 +259,10 @@ flowchart LR
 
 </details>
 
-### E3. Wang et al. 2018
+### [3]. Wang et al. 2018
 
 **标题**：[Three-dimensional intact-tissue sequencing of single-cell transcriptional states](https://doi.org/10.1126/science.aat5691)
-**出处与分级**：Science · 被引 1557 · 高 · BibTeX Key `wang2018threedimensional` · Query `r2_q2`
+**出处与分级**：Science，被引 1557，高，BibTeX Key `wang2018threedimensional`，Query `r2_q2`
 **核心定位**：三维完整组织原位测序奠基工作 STARmap，连接二维原位成像与立体脑图谱
 **研究设计与对象**：方法学开发与应用研究，将高效原位测序与水凝胶-组织化学结合，在完整小鼠脑组织块中开展三维空间检测。
 **核心发现与证据**：
@@ -277,10 +277,10 @@ flowchart LR
 
 </details>
 
-### E4. Salas et al. 2025
+### [4]. Salas et al. 2025
 
 **标题**：[Optimizing Xenium In Situ data utility by quality assessment and best-practice analysis workflows](https://doi.org/10.1038/s41592-025-02617-2)
-**出处与分级**：Nature Methods · 被引 238 · 高 · BibTeX Key `salas2025optimizing` · Query `r2_q2`
+**出处与分级**：Nature Methods，被引 238，高，BibTeX Key `salas2025optimizing`，Query `r2_q2`
 **核心定位**：亚细胞商业化原位成像平台 Xenium 的跨物种系统质控与开源算法指南
 **研究设计与对象**：多数据集方法评测研究，分析跨越多种组织与物种的 25 份 Xenium 数据集，并与另外 8 种空间转录组平台对比。
 **核心发现与证据**：
@@ -295,10 +295,10 @@ flowchart LR
 
 </details>
 
-### E5. Ren et al. 2025
+### [5]. Ren et al. 2025
 
 **标题**：[Systematic benchmarking of high-throughput subcellular spatial transcriptomics platforms across human tumors](https://doi.org/10.1038/s41467-025-64292-3)
-**出处与分级**：Nature Communications · 被引 153 · 高 · BibTeX Key `ren2025systematic` · Query `r2_q2`
+**出处与分级**：Nature Communications，被引 153，高，BibTeX Key `ren2025systematic`，Query `r2_q2`
 **核心定位**：四大主流亚细胞空间平台同源肿瘤连续切片的统一基准评测（SPATCH）
 **研究设计与对象**：多平台横向对比实验，在结肠癌、肝细胞癌和卵巢癌连续切片上对比 Stereo-seq v1.3、Visium HD FFPE、CosMx 6K 与 Xenium 5K，配对相邻 CODEX 与 scRNA-seq。
 **核心发现与证据**：
@@ -313,10 +313,10 @@ flowchart LR
 
 </details>
 
-### E6. Li et al. 2022
+### [6]. Li et al. 2022
 
 **标题**：[Benchmarking spatial and single-cell transcriptomics integration methods for transcript distribution prediction and cell type deconvolution.](https://doi.org/10.1038/s41592-022-01480-9)
-**出处与分级**：Nature methods · 被引 479 · 高 · BibTeX Key `li2022benchmarking` · Query `r2_q3`
+**出处与分级**：Nature methods，被引 479，高，BibTeX Key `li2022benchmarking`，Query `r2_q3`
 **核心定位**：首项系统对比 16 种 scRNA-seq 与空间转录组整合及解卷积算法的权威基准
 **研究设计与对象**：计算基准评测研究，使用 45 组配对真实数据集（同时含空间转录组与 scRNA-seq）以及 32 组模拟数据集评测 16 种整合方法。
 **核心发现与证据**：
@@ -331,10 +331,10 @@ flowchart LR
 
 </details>
 
-### E7. Li et al. 2023
+### [7]. Li et al. 2023
 
 **标题**：[A comprehensive benchmarking with practical guidelines for cellular deconvolution of spatial transcriptomics](https://doi.org/10.1038/s41467-023-37168-7)
-**出处与分级**：Nature Communications · 被引 291 · 高 · BibTeX Key `li2023comprehensive` · Query `r2_q3`
+**出处与分级**：Nature Communications，被引 291，高，BibTeX Key `li2023comprehensive`，Query `r2_q3`
 **核心定位**：针对 18 种空间解卷积算法的多维度评测及场景化决策树指南
 **研究设计与对象**：扩展计算基准研究，涵盖 50 组真实与模拟空间数据集，按分辨率、斑点数、基因数及易用性评测 18 种解卷积算法。
 **核心发现与证据**：
@@ -349,10 +349,10 @@ flowchart LR
 
 </details>
 
-### E8. Efremova et al. 2020
+### [8]. Efremova et al. 2020
 
 **标题**：[CellPhoneDB: inferring cell–cell communication from combined expression of multi-subunit ligand–receptor complexes](https://doi.org/10.1038/s41596-020-0292-x)
-**出处与分级**：Nature Protocols · 被引 3068 · 高 · BibTeX Key `efremova2020cellphonedb` · Query `r2_q4`
+**出处与分级**：Nature Protocols，被引 3068，高，BibTeX Key `efremova2020cellphonedb`，Query `r2_q4`
 **核心定位**：配体-受体微环境互作基石资源 CellPhoneDB（含多亚基异聚体建模）
 **研究设计与对象**：数据库与统计流程方案（Protocol），针对约 10 GB、10,000 个细胞及 19 种细胞类型的示例数据演示完整互作统计检验流程。
 **核心发现与证据**：
@@ -367,10 +367,10 @@ flowchart LR
 
 </details>
 
-### E9. Cang et al. 2023
+### [9]. Cang et al. 2023
 
 **标题**：[Screening cell–cell communication in spatial transcriptomics via collective optimal transport](https://doi.org/10.1038/s41592-022-01728-4)
-**出处与分级**：Nature Methods · 被引 568 · 高 · BibTeX Key `cang2023screening` · Query `r2_q4`
+**出处与分级**：Nature Methods，被引 568，高，BibTeX Key `cang2023screening`，Query `r2_q4`
 **核心定位**：专为空间转录组设计的集合最优传输细胞通讯推断框架 COMMOT
 **研究设计与对象**：算法开发与多平台验证研究，在模拟数据及来自 5 种技术平台的 8 组空间转录组数据集（含人表皮发育案例）上测试 COMMOT。
 **核心发现与证据**：
@@ -385,10 +385,10 @@ flowchart LR
 
 </details>
 
-### E10. Zhang et al. 2023
+### [10]. Zhang et al. 2023
 
 **标题**：[Spatial epigenome–transcriptome co-profiling of mammalian tissues](https://doi.org/10.1038/s41586-023-05795-1)
-**出处与分级**：Nature · 被引 5 · 高 · BibTeX Key `zhang2023spatial` · Query `r2_q5`
+**出处与分级**：Nature，被引 5，高，BibTeX Key `zhang2023spatial`，Query `r2_q5`
 **核心定位**：同切片空间表观组与转录组共测技术，在空间坐标下打通基因调控因果链
 **研究设计与对象**：空间多组学方法开发研究，在胚胎小鼠脑、幼年小鼠脑及成年人脑组织切片上实现近单细胞分辨率的双组学共测序。
 **核心发现与证据**：
@@ -403,10 +403,10 @@ flowchart LR
 
 </details>
 
-### E11. Mo et al. 2024
+### [11]. Mo et al. 2024
 
 **标题**：[Tumour evolution and microenvironment interactions in 2D and 3D space](https://doi.org/10.1038/s41586-024-08087-4)
-**出处与分级**：Nature · 被引 4 · 高 · BibTeX Key `mo2024tumour` · Query `r2_q6`
+**出处与分级**：Nature，被引 4，高，BibTeX Key `mo2024tumour`，Query `r2_q6`
 **核心定位**：大规模 2D/3D 多组学肿瘤图谱，示范三维重构与免疫生态位解析范式
 **研究设计与对象**：多中心大队列空间多组学研究，涵盖 6 种癌症共 78 例患者的 131 张 Visium 切片、48 份单核 RNA-seq、22 份 CODEX 蛋白样本及 16 例共 48 张连续切片三维配准。
 **核心发现与证据**：
@@ -453,7 +453,8 @@ flowchart LR
       "doi": "10.1186/s13073-022-01075-1",
       "query_id": "r1_q2",
       "level": 3,
-      "relation": "界定空间转录组学核心技术分类、样本适配及生信分析全流程"
+      "relation": "界定空间转录组学核心技术分类、样本适配及生信分析全流程",
+      "citation_number": 1
     },
     {
       "id": "E2",
@@ -463,7 +464,8 @@ flowchart LR
       "doi": "10.1016/j.cell.2022.04.003",
       "query_id": "r2_q1",
       "level": 3,
-      "relation": "空间条形码测序代表技术 Stereo-seq，突破大视野与单细胞分辨率兼得难题"
+      "relation": "空间条形码测序代表技术 Stereo-seq，突破大视野与单细胞分辨率兼得难题",
+      "citation_number": 2
     },
     {
       "id": "E3",
@@ -473,7 +475,8 @@ flowchart LR
       "doi": "10.1126/science.aat5691",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "三维完整组织原位测序奠基工作 STARmap，连接二维原位成像与立体脑图谱"
+      "relation": "三维完整组织原位测序奠基工作 STARmap，连接二维原位成像与立体脑图谱",
+      "citation_number": 3
     },
     {
       "id": "E4",
@@ -483,7 +486,8 @@ flowchart LR
       "doi": "10.1038/s41592-025-02617-2",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "亚细胞商业化原位成像平台 Xenium 的跨物种系统质控与开源算法指南"
+      "relation": "亚细胞商业化原位成像平台 Xenium 的跨物种系统质控与开源算法指南",
+      "citation_number": 4
     },
     {
       "id": "E5",
@@ -493,7 +497,8 @@ flowchart LR
       "doi": "10.1038/s41467-025-64292-3",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "四大主流亚细胞空间平台同源肿瘤连续切片的统一基准评测（SPATCH）"
+      "relation": "四大主流亚细胞空间平台同源肿瘤连续切片的统一基准评测（SPATCH）",
+      "citation_number": 5
     },
     {
       "id": "E6",
@@ -503,7 +508,8 @@ flowchart LR
       "doi": "10.1038/s41592-022-01480-9",
       "query_id": "r2_q3",
       "level": 3,
-      "relation": "首项系统对比 16 种 scRNA-seq 与空间转录组整合及解卷积算法的权威基准"
+      "relation": "首项系统对比 16 种 scRNA-seq 与空间转录组整合及解卷积算法的权威基准",
+      "citation_number": 6
     },
     {
       "id": "E7",
@@ -513,7 +519,8 @@ flowchart LR
       "doi": "10.1038/s41467-023-37168-7",
       "query_id": "r2_q3",
       "level": 3,
-      "relation": "针对 18 种空间解卷积算法的多维度评测及场景化决策树指南"
+      "relation": "针对 18 种空间解卷积算法的多维度评测及场景化决策树指南",
+      "citation_number": 7
     },
     {
       "id": "E8",
@@ -523,7 +530,8 @@ flowchart LR
       "doi": "10.1038/s41596-020-0292-x",
       "query_id": "r2_q4",
       "level": 3,
-      "relation": "配体-受体微环境互作基石资源 CellPhoneDB（含多亚基异聚体建模）"
+      "relation": "配体-受体微环境互作基石资源 CellPhoneDB（含多亚基异聚体建模）",
+      "citation_number": 8
     },
     {
       "id": "E9",
@@ -533,7 +541,8 @@ flowchart LR
       "doi": "10.1038/s41592-022-01728-4",
       "query_id": "r2_q4",
       "level": 3,
-      "relation": "专为空间转录组设计的集合最优传输细胞通讯推断框架 COMMOT"
+      "relation": "专为空间转录组设计的集合最优传输细胞通讯推断框架 COMMOT",
+      "citation_number": 9
     },
     {
       "id": "E10",
@@ -543,7 +552,8 @@ flowchart LR
       "doi": "10.1038/s41586-023-05795-1",
       "query_id": "r2_q5",
       "level": 3,
-      "relation": "同切片空间表观组与转录组共测技术，在空间坐标下打通基因调控因果链"
+      "relation": "同切片空间表观组与转录组共测技术，在空间坐标下打通基因调控因果链",
+      "citation_number": 10
     },
     {
       "id": "E11",
@@ -553,7 +563,8 @@ flowchart LR
       "doi": "10.1038/s41586-024-08087-4",
       "query_id": "r2_q6",
       "level": 3,
-      "relation": "大规模 2D/3D 多组学肿瘤图谱，示范三维重构与免疫生态位解析范式"
+      "relation": "大规模 2D/3D 多组学肿瘤图谱，示范三维重构与免疫生态位解析范式",
+      "citation_number": 11
     }
   ]
 }

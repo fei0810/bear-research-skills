@@ -108,128 +108,128 @@ queries:
 
 ## 2. 抗 Aβ 单抗“清斑即逆转/阻断衰退”假说的系统性脆弱脉络
 
-当前早期阿尔茨海默病（AD）的淀粉样蛋白级联假说认为，清除脑内纤维状 Aβ 斑块即可延缓甚至阻断下游神经退行性变。然而，近年的 III 期失败试验与大样本汇总研究正持续削弱这一单线因果推论 [E1][E8]。在 GRADUATE I 与 II 两项 III 期试验中，Gantenerumab 分别在 116 周内降低了 66.44 与 56.46 Centiloids 的脑内斑块负荷，却仍未能达到 CDR-SB 主要临床终点 [E1]。2026 年 Cochrane 系统评价汇总 17 项试验后也指出，全类别单抗的认知标准化均数差仅为 -0.11，不足以支撑“清斑必然带来实质临床逆转”的强主张 [E8]。
+当前早期阿尔茨海默病（AD）的淀粉样蛋白级联假说认为，清除脑内纤维状 Aβ 斑块即可延缓甚至阻断下游神经退行性变。然而，近年的 III 期失败试验与大样本汇总研究正持续削弱这一单线因果推论 [1, 8]。在 GRADUATE I 与 II 两项 III 期试验中，Gantenerumab 分别在 116 周内降低了 66.44 与 56.46 Centiloids 的脑内斑块负荷，却仍未能达到 CDR-SB 主要临床终点 [1]。2026 年 Cochrane 系统评价汇总 17 项试验后也指出，全类别单抗的认知标准化均数差仅为 -0.11，不足以支撑“清斑必然带来实质临床逆转”的强主张 [8]。
 
-即使将视野收窄至已获传统批准的 Lecanemab 与 Donanemab，其窄治疗窗也受到三重挤压 [E3][E4][E9]。方法学偏倚、血管安全性边界与替代驱动通路共同限制了单抗疗效。真实世界临床队列验证显示，套用规范的生物标志物与影像排除标准后，记忆门诊与基层医疗中仅有约一成出头的患者符合用药条件 [E10][E11]。同时，人脑尸检与补体敲除实验提示，突触内 Tau 寡聚体堆积及小胶质细胞过度修剪才是直接区分痴呆与认知韧性的下游推手。单纯针对斑块的单靶点干预难以独自守住长期认知结局 [E6][E7]。
+即使将视野收窄至已获传统批准的 Lecanemab 与 Donanemab，其窄治疗窗也受到三重挤压 [3, 4, 9]。方法学偏倚、血管安全性边界与替代驱动通路共同限制了单抗疗效。真实世界临床队列验证显示，套用规范的生物标志物与影像排除标准后，记忆门诊与基层医疗中仅有约一成出头的患者符合用药条件 [10, 11]。同时，人脑尸检与补体敲除实验提示，突触内 Tau 寡聚体堆积及小胶质细胞过度修剪才是直接区分痴呆与认知韧性的下游推手。单纯针对斑块的单靶点干预难以独自守住长期认知结局 [6, 7]。
 
-### 2.1 维度一：清斑与认知获益解离及异常脑体积变化（直接矛盾） [高危主攻点]（支撑文献：E1, E2, E3）
+### 2.1 维度一：清斑与认知获益解离及异常脑体积变化（直接矛盾） [高危主攻点]（支撑文献：[1, 2, 3]）
 
-多项一级随机试验证据直接挑战“斑块清除量等同于长期认知获益”的前提 [E1][E2]。在 A4 研究的个体水平工具变量与因果中介分析中，Aβ 减少仅中介了约 14.6% 的认知效应，且每降低 10 Centiloids 对应的 CDR-SB 变化点估计接近零 [E2]。另一项覆盖 31 项试验的 MRI 荟萃分析则发现，诱发 ARIA 的抗 Aβ 单抗反而使侧脑室扩张速率比安慰剂高出 38.7%（+2.1 mL），且脑室扩张幅度与 ARIA 发生率高度相关（r = 0.86）[E3]。研究者据此推算，接受治疗的轻度认知障碍患者在脑容积指标上可能提前约 8 个月滑向痴呆典型水平，提示“清除斑块”并不等价于“保住脑实质” [E3]。
+多项一级随机试验证据直接挑战“斑块清除量等同于长期认知获益”的前提 [1, 2]。在 A4 研究的个体水平工具变量与因果中介分析中，Aβ 减少仅中介了约 14.6% 的认知效应，且每降低 10 Centiloids 对应的 CDR-SB 变化点估计接近零 [2]。另一项覆盖 31 项试验的 MRI 荟萃分析则发现，诱发 ARIA 的抗 Aβ 单抗反而使侧脑室扩张速率比安慰剂高出 38.7%（+2.1 mL），且脑室扩张幅度与 ARIA 发生率高度相关（r = 0.86）[3]。研究者据此推算，接受治疗的轻度认知障碍患者在脑容积指标上可能提前约 8 个月滑向痴呆典型水平，提示“清除斑块”并不等价于“保住脑实质” [3]。
 
-- GRADUATE I/II 中近三成受试者达到淀粉样蛋白阴性，但主要认知终点均呈阴性（P = 0.10 与 0.30）[E1]。
-- 抗 Aβ 单抗诱发的脑室加速扩张与 ARIA 频次强相关，不能将斑块减少直接等同于神经保护 [E3]。
+- GRADUATE I/II 中近三成受试者达到淀粉样蛋白阴性，但主要认知终点均呈阴性（P = 0.10 与 0.30）[1]。
+- 抗 Aβ 单抗诱发的脑室加速扩张与 ARIA 频次强相关，不能将斑块减少直接等同于神经保护 [3]。
 
-### 2.2 维度二：ARIA 水肿出血边界与多通路替代退变机制（边界条件 + 替代解释） [安全性与机制盲区]（支撑文献：E4, E5, E6, E7）
+### 2.2 维度二：ARIA 水肿出血边界与多通路替代退变机制（边界条件 + 替代解释） [安全性与机制盲区]（支撑文献：[4, 5, 6, 7]）
 
-血管安全性边界直接限制了抗 Aβ 单抗的长期获益风险比 [E4][E5]。纳入 22 项试验（最多 23,120 例受试者）的网络荟萃分析表明，抗 Aβ 免疫治疗使 ARIA-E 风险升至近 8 倍（OR = 7.93），ARIA-H 风险亦显著升高（OR = 1.87），且 APOE ε4 纯合子呈现明确基因剂量效应 [E4]。由于血管壁淀粉样蛋白清除易诱发微出血与罕见致命性大出血，恰当使用规范明确建议合并抗凝治疗或基线存在超过 4 处微出血的患者禁用 Lecanemab [E5]。在机制层面，尸检配对研究与小鼠模型证实，即使淀粉样斑块与缠结负荷相近，突触 Tau 寡聚体及补体 C3 驱动的胶质突触清除才是区分临床痴呆与认知韧性的关键通路 [E6][E7]。
+血管安全性边界直接限制了抗 Aβ 单抗的长期获益风险比 [4, 5]。纳入 22 项试验（最多 23,120 例受试者）的网络荟萃分析表明，抗 Aβ 免疫治疗使 ARIA-E 风险升至近 8 倍（OR = 7.93），ARIA-H 风险亦显著升高（OR = 1.87），且 APOE ε4 纯合子呈现明确基因剂量效应 [4]。由于血管壁淀粉样蛋白清除易诱发微出血与罕见致命性大出血，恰当使用规范明确建议合并抗凝治疗或基线存在超过 4 处微出血的患者禁用 Lecanemab [5]。在机制层面，尸检配对研究与小鼠模型证实，即使淀粉样斑块与缠结负荷相近，突触 Tau 寡聚体及补体 C3 驱动的胶质突触清除才是区分临床痴呆与认知韧性的关键通路 [6, 7]。
 
-- APOE ε4 携带者及抗凝用药人群面对显著放大的 ARIA-E/H 血管损伤边界，难以承受长期高强度清斑 [E4][E5]。
-- Tau 寡聚体富集与补体 C3 介导的突触丢失可独立于 Aβ 斑块推动神经退行性变 [E6][E7]。
+- APOE ε4 携带者及抗凝用药人群面对显著放大的 ARIA-E/H 血管损伤边界，难以承受长期高强度清斑 [4, 5]。
+- Tau 寡聚体富集与补体 C3 介导的突触丢失可独立于 Aβ 斑块推动神经退行性变 [6, 7]。
 
-### 2.3 维度三：临床意义阈值争议与真实世界极低入组外推性（方法批评 + 复制失败） [转化落差]（支撑文献：E8, E9, E10, E11）
+### 2.3 维度三：临床意义阈值争议与真实世界极低入组外推性（方法批评 + 复制失败） [转化落差]（支撑文献：[8, 9, 10, 11]）
 
-方法学与外部效度审计揭示了试验效应量向日常诊疗转化时的剧烈缩水 [E8][E9][E10]。即便是获批的两款代表性单抗，其 18 个月 CDR-SB 绝对差值（0.45 与 0.67 分）仍低于部分专家界定的最小临床重要差值。此外，输液反应与 ARIA 引发的频繁影像随访和停药，也易导致功能性破盲和失访偏倚 [E8][E9]。当研究团队将试验与恰当使用规范的入排标准套用至瑞典大型多中心记忆门诊队列（n = 2,126）与初级保健队列（n = 607）时，分别仅有 10.6%–11.5% 与 12.8%–14.2% 的患者符合入组条件 [E10][E11]。一旦把缺乏核磁影像者计为不合格，真实世界可治疗比例甚至跌破 3% [E10]。
+方法学与外部效度审计揭示了试验效应量向日常诊疗转化时的剧烈缩水 [8, 9, 10]。即便是获批的两款代表性单抗，其 18 个月 CDR-SB 绝对差值（0.45 与 0.67 分）仍低于部分专家界定的最小临床重要差值。此外，输液反应与 ARIA 引发的频繁影像随访和停药，也易导致功能性破盲和失访偏倚 [8, 9]。当研究团队将试验与恰当使用规范的入排标准套用至瑞典大型多中心记忆门诊队列（n = 2,126）与初级保健队列（n = 607）时，分别仅有 10.6%–11.5% 与 12.8%–14.2% 的患者符合入组条件 [10, 11]。一旦把缺乏核磁影像者计为不合格，真实世界可治疗比例甚至跌破 3% [10]。
 
-- 全类别 18 个月认知 SMD 仅为 -0.11，却伴随十倍的 ARIA-E 风险增幅（RR = 10.02）[E8]。
-- 高龄、共病与抗凝用药导致约 85%–90% 真实世界患者被排除在核心试验人群之外 [E10][E11]。
+- 全类别 18 个月认知 SMD 仅为 -0.11，却伴随十倍的 ARIA-E 风险增幅（RR = 10.02）[8]。
+- 高龄、共病与抗凝用药导致约 85%–90% 真实世界患者被排除在核心试验人群之外 [10, 11]。
 
 ## 3. 结构化图谱与核心格局概览
 
 | 文献 ID | 分类 | 强度/等级 | 核心定位说明 |
 |---|---|---|---|
-| E1 | contradiction | 强 | 直接反例：Gantenerumab 在两项大型 III 期试验中显著清除脑内斑块，却均未达到认知终点 |
-| E2 | contradiction | 中 | 因果中介检验表明在低进展与有限清斑人群中 Aβ 减少仅解释极小比例的认知变化 |
-| E3 | contradiction | 强 | MRI 荟萃分析揭示抗 Aβ 单抗诱导脑室容积加速扩张，且与 ARIA 频次强相关 |
-| E4 | boundary | 强 | 22 项 RCT 网络荟萃确认 APOE ε4 基因剂量效应大幅收窄抗 Aβ 单抗的安全边界 |
-| E5 | boundary | 中 | 恰当使用规范指出抗凝治疗与血管淀粉样负荷使大出血边界风险不可控 |
-| E6 | alternative | 强 | 尸检配对证明等量斑块与缠结负荷下突触 Tau 寡聚体和胶质修剪才决定痴呆发生 |
-| E7 | alternative | 中 | 补体 C3 激活在无 Aβ 斑块的纯 Tau 小鼠模型中独立驱动神经元丢失与脑萎缩 |
-| E8 | method | 强 | 2026 Cochrane 评价显示 2 万余例汇总认知效应仅 -0.11，且获批单抗差值低于 MCID |
-| E9 | method | 中 | Clarity AD 试验存在输液反应与 ARIA 引发的功能性破盲、失访及亚组异质性偏倚 |
-| E10 | replication | 强 | 瑞典七家记忆门诊 2,126 例真实患者仅 10.6%–11.5% 符合抗 Aβ 单抗用药条件 |
-| E11 | replication | 中 | BioFINDER 初级保健队列（n=607）验证仅 12.8%–14.2% 就诊者符合用药标准 |
+| [1] | contradiction | 强 | 直接反例：Gantenerumab 在两项大型 III 期试验中显著清除脑内斑块，却均未达到认知终点 |
+| [2] | contradiction | 中 | 因果中介检验表明在低进展与有限清斑人群中 Aβ 减少仅解释极小比例的认知变化 |
+| [3] | contradiction | 强 | MRI 荟萃分析揭示抗 Aβ 单抗诱导脑室容积加速扩张，且与 ARIA 频次强相关 |
+| [4] | boundary | 强 | 22 项 RCT 网络荟萃确认 APOE ε4 基因剂量效应大幅收窄抗 Aβ 单抗的安全边界 |
+| [5] | boundary | 中 | 恰当使用规范指出抗凝治疗与血管淀粉样负荷使大出血边界风险不可控 |
+| [6] | alternative | 强 | 尸检配对证明等量斑块与缠结负荷下突触 Tau 寡聚体和胶质修剪才决定痴呆发生 |
+| [7] | alternative | 中 | 补体 C3 激活在无 Aβ 斑块的纯 Tau 小鼠模型中独立驱动神经元丢失与脑萎缩 |
+| [8] | method | 强 | 2026 Cochrane 评价显示 2 万余例汇总认知效应仅 -0.11，且获批单抗差值低于 MCID |
+| [9] | method | 中 | Clarity AD 试验存在输液反应与 ARIA 引发的功能性破盲、失访及亚组异质性偏倚 |
+| [10] | replication | 强 | 瑞典七家记忆门诊 2,126 例真实患者仅 10.6%–11.5% 符合抗 Aβ 单抗用药条件 |
+| [11] | replication | 中 | BioFINDER 初级保健队列（n=607）验证仅 12.8%–14.2% 就诊者符合用药标准 |
 
 ## 4. 可执行研究行动方案
 
 ### A1. [P0 必做] 立论修正与引言收敛：将核心命题从“清斑阻止/逆转衰退”降级为“特定早期亚群的有限延缓”
 
-面对 GRADUATE I/II 阴性结果 [E1]、2026 Cochrane 汇总微弱效应 [E8] 及 A4 极低中介比例 [E2]，任何宣称“逆转”或“阻断”衰退的表述都会在同行评议中被直接否决。必须精准限定为“对经过严格筛选且低血管风险的早发患者提供适度进展延缓”。
+面对 GRADUATE I/II 阴性结果 [1]、2026 Cochrane 汇总微弱效应 [8] 及 A4 极低中介比例 [2]，任何宣称“逆转”或“阻断”衰退的表述都会在同行评议中被直接否决。必须精准限定为“对经过严格筛选且低血管风险的早发患者提供适度进展延缓”。
 
 1. 删除“逆转”与“完全阻止”字样，改用“在 18 个月内适度减缓特定早期阶段认知恶化斜率”。
-2. 在引言中并列引用 GRADUATE 阴性试验 [E1] 与 Cochrane 类别均值 [E8]，阐明单抗表位及清除速率差异为何决定了疗效上限。
+2. 在引言中并列引用 GRADUATE 阴性试验 [1] 与 Cochrane 类别均值 [8]，阐明单抗表位及清除速率差异为何决定了疗效上限。
 
-- **文献依据**：依据 [E1][E2][E8] 的定量试验证据与替代终点检验。
+- **文献依据**：依据 [1, 2, 8] 的定量试验证据与替代终点检验。
 
 ### A2. [P0 必做] 临床入排与安全监控设计：强制纳入 APOE ε4 基因分层、基线微出血筛查与脑容积假性萎缩鉴别
 
-抗 Aβ 单抗可使 ARIA-E 风险上升近 8 倍 [E4]，且引发侧脑室容积加速扩张 [E3]。因此研究设计必须在方案阶段预设严密的血管安全阀与结构 MRI 纵向解释框架，避免出现不可控的出血事件或误判脑萎缩。
+抗 Aβ 单抗可使 ARIA-E 风险上升近 8 倍 [4]，且引发侧脑室容积加速扩张 [3]。因此研究设计必须在方案阶段预设严密的血管安全阀与结构 MRI 纵向解释框架，避免出现不可控的出血事件或误判脑萎缩。
 
-1. 参考 AUR 规范 [E5]，将基线脑微出血 > 4 处、皮层表面铁沉积及正在使用抗凝药列为硬性排除指标，并对 APOE ε4 纯合子单列知情同意与加强型 MRI 随访节点。
-2. 在次要终点中同步测量脑脊液/血浆 NfL 及突触生物标志物，区分单抗清斑所致脑容积重排与真实神经元丢失 [E3]。
+1. 参考 AUR 规范 [5]，将基线脑微出血 > 4 处、皮层表面铁沉积及正在使用抗凝药列为硬性排除指标，并对 APOE ε4 纯合子单列知情同意与加强型 MRI 随访节点。
+2. 在次要终点中同步测量脑脊液/血浆 NfL 及突触生物标志物，区分单抗清斑所致脑容积重排与真实神经元丢失 [3]。
 
-- **文献依据**：依据 [E3][E4][E5] 揭示的 ARIA 风险谱与脑室扩张相关性。
+- **文献依据**：依据 [3, 4, 5] 揭示的 ARIA 风险谱与脑室扩张相关性。
 
 ### A3. [P1 建议] 机制对照与审稿防御：增设 Tau 寡聚体、补体炎症协变量与脱落偏倚敏感性分析
 
-审稿人常质疑单抗获益是否混杂了功能性破盲 [E9]，以及清斑后 Tau 与胶质细胞为何仍继续推动认知衰退 [E6][E7]。提前在统计分析计划（SAP）中布设盲态评估与多通路协变量校正，可在答辩中主动化解核心攻击。
+审稿人常质疑单抗获益是否混杂了功能性破盲 [9]，以及清斑后 Tau 与胶质细胞为何仍继续推动认知衰退 [6, 7]。提前在统计分析计划（SAP）中布设盲态评估与多通路协变量校正，可在答辩中主动化解核心攻击。
 
-1. 采用不知晓输液反应及 ARIA 影像结果的独立盲法评分员执行终点评测，并做非随机脱落敏感性填补分析 [E9]。
-2. 对随访队列按基线血浆 p-tau217 与脑脊液补体 C3 水平分层 [E6][E7]，检验高 Tau 或高炎症亚群的清斑无应答假说。
+1. 采用不知晓输液反应及 ARIA 影像结果的独立盲法评分员执行终点评测，并做非随机脱落敏感性填补分析 [9]。
+2. 对随访队列按基线血浆 p-tau217 与脑脊液补体 C3 水平分层 [6, 7]，检验高 Tau 或高炎症亚群的清斑无应答假说。
 
-- **文献依据**：依据 [E6][E7][E9] 的替代机制证据与试验方法学批评。
+- **文献依据**：依据 [6, 7, 9] 的替代机制证据与试验方法学批评。
 
 ### A4. [P1 建议] 真实世界外推与转化评估：依托多中心真实世界登记库量化筛选漏斗与长期净临床获益
 
-瑞典记忆门诊 [E10] 与初级保健队列 [E11] 均显示约 86%–89% 的就诊者被挡在治疗门槛之外。转化医学报告应如实披露筛查漏斗损耗与随访成本，防止高估人群层面公共卫生贡献。
+瑞典记忆门诊 [10] 与初级保健队列 [11] 均显示约 86%–89% 的就诊者被挡在治疗门槛之外。转化医学报告应如实披露筛查漏斗损耗与随访成本，防止高估人群层面公共卫生贡献。
 
-1. 绘制从“社区认知主诉”到“生物标志物确诊＋MRI 安全达标”的逐级筛选漏斗图，标明共病、抗凝与影像缺失导致的淘汰比例 [E10][E11]。
+1. 绘制从“社区认知主诉”到“生物标志物确诊＋MRI 安全达标”的逐级筛选漏斗图，标明共病、抗凝与影像缺失导致的淘汰比例 [10, 11]。
 2. 建立超越 18 个月随访期的真实世界登记队列，记录长期停药率、症状性 ARIA 处置成本与照料者获益感知。
 
-- **文献依据**：依据 [E10][E11] 在专科与基层医疗中的外推率实测数据。
+- **文献依据**：依据 [10, 11] 在专科与基层医疗中的外推率实测数据。
 
 ## 5. 潜在研究方向与开放课题
 
 ### D1. 基于突触 Tau 寡聚体与补体 C3 通路的联合/序贯干预策略 (机制深挖)
 
-- **立题依据与文献缺口**：尸检与动物模型显示，即使 Aβ 斑块负荷相当或已被清除，突触内 Tau 寡聚体与补体 C3 介导的小胶质突触修剪仍在持续推动痴呆发生 [E6][E7]。
+- **立题依据与文献缺口**：尸检与动物模型显示，即使 Aβ 斑块负荷相当或已被清除，突触内 Tau 寡聚体与补体 C3 介导的小胶质突触修剪仍在持续推动痴呆发生 [6, 7]。
 - **建议切入与验证路径**：在早期 AD（A+T+）人群中设计“短程高效清斑单抗诱导 + 靶向补体 C3 或抗 Tau 寡聚体序贯维持”的二阶段随机试验，以突触密度 PET（如 SV2A）与 CDR-SB 为联合终点。
 - **潜在难点与避坑提示**：同时抑制小胶质吞噬功能与补体系统可能削弱中枢抗感染或碎片清除能力，需严格监测长期免疫抑制不良事件。
-- **参考锚点**：E6, E7, E1
+- **参考锚点**：[6, 7, 1]
 
 ### D2. 规避血管内皮激活与 ARIA 的低毒性“脑穿梭”工程化抗 Aβ 单抗 (方法突破)
 
-- **立题依据与文献缺口**：现有单抗因高剂量外周给药及血管周围间隙淀粉样蛋白再分布而诱发高比例 ARIA-E/H [E4][E5]，迫使 APOE ε4 纯合子与抗凝患者被排除 [E10]。
+- **立题依据与文献缺口**：现有单抗因高剂量外周给药及血管周围间隙淀粉样蛋白再分布而诱发高比例 ARIA-E/H [4, 5]，迫使 APOE ε4 纯合子与抗凝患者被排除 [10]。
 - **建议切入与验证路径**：利用转铁蛋白受体（TfR）介导的脑穿梭（brain-shuttle）抗体工程降低外周给药峰值并绕开血管壁免疫复合物沉积，在 APOE ε4 携带者中进行剂量递增 II 期安全性与清斑动力学验证。
 - **潜在难点与避坑提示**：需警惕抗 TfR 载体导致的网织红细胞耗竭或外周贫血等脱靶血液学毒性，以及跨物种血脑屏障转运效率差异。
-- **参考锚点**：E4, E5, E3
+- **参考锚点**：[4, 5, 3]
 
 ### D3. 区分清斑相关“假性脑萎缩”与神经退变的纵向多模态影像图谱 (临床转化)
 
-- **立题依据与文献缺口**：荟萃分析表明抗 Aβ 单抗加速脑室扩张达 38.7% 且与 ARIA 强相关 [E3]，现有临床试验尚无法在个体层面拆解斑块容积移出与真实神经元凋亡的贡献比例 [E8]。
+- **立题依据与文献缺口**：荟萃分析表明抗 Aβ 单抗加速脑室扩张达 38.7% 且与 ARIA 强相关 [3]，现有临床试验尚无法在个体层面拆解斑块容积移出与真实神经元凋亡的贡献比例 [8]。
 - **建议切入与验证路径**：结合治疗前后纵向高分辨结构 MRI、脑脊液/血浆 NfL、GFAP 及 Tau-PET 轨迹，构建空间体素级回归模型，验证脑室扩张是否伴随独立轴突损伤指标升高。
 - **潜在难点与避坑提示**：ARIA 伴随的局部血管源性水肿及糖皮质激素抢救治疗会短期剧烈扰动脑组织含水量，必须在统计模型中对 ARIA 发作窗进行时间掩蔽。
-- **参考锚点**：E3, E8, E9
+- **参考锚点**：[3, 8, 9]
 
 ## 6. 文献证据总表与单篇深度精读
 
 | ID | 分类 | 等级 | 作者年份 | 标题 | DOI | Query |
 |---|---|---|---|---|---|---|
-| E1 | contradiction | 强 | Bateman et al. 2023 | Two Phase 3 Trials of Gantenerumab in Early Alzheimer’s Disease | 10.1056/nejmoa2304430 | r2_q6 |
-| E2 | contradiction | 中 | Ackley et al. 2026 | Evaluation of amyloid change as a surrogate for cognitive decline: demonstration in individual‐level data from the A4 study of solanezumab | 10.1002/trc2.70205 | r2_q1 |
-| E3 | contradiction | 强 | Alves et al. 2023 | Accelerated Brain Volume Loss Caused by Anti–β-Amyloid Drugs: A Systematic Review and Meta-analysis | 10.1212/wnl.0000000000207156 | r2_q1 |
-| E4 | boundary | 强 | Sharma et al. 2026 | Comparative risk of amyloid-related imaging abnormalities with anti–amyloid-β monoclonal antibodies: A systematic review and penalized likelihood network meta-analysis of randomized trials | 10.1177/13872877261466097 | r3_q1 |
-| E5 | boundary | 中 | Cummings et al. 2023 | Lecanemab: Appropriate Use Recommendations | 10.14283/jpad.2023.30 | r3_q1 |
-| E6 | alternative | 强 | Taddei et al. 2023 | Tau Oligomer–Containing Synapse Elimination by Microglia and Astrocytes in Alzheimer Disease | 10.1001/jamaneurol.2023.3530 | r2_q3 |
-| E7 | alternative | 中 | Wu et al. 2019 | Complement C3 Is Activated in Human AD Brain and Is Required for Neurodegeneration in Mouse Models of Amyloidosis and Tauopathy | 10.1016/j.celrep.2019.07.060 | r1_q3 |
-| E8 | method | 强 | Santos & da Silva 2026 | Amyloid-beta-targeting monoclonal antibodies in early Alzheimer's disease: a cochrane review summary and appraisal for the neurological community | 10.1007/s10072-026-09401-w | r2_q4 |
-| E9 | method | 中 | Kepp et al. 2023 | The Anti-Amyloid Monoclonal Antibody Lecanemab: 16 Cautionary Notes | 10.3233/jad-230099 | r2_q4 |
-| E10 | replication | 强 | Rosenberg et al. 2026 | Real-World Patient Eligibility for Alzheimer's Disease Anti-Amyloid Therapy in Seven Swedish Memory Clinics | 10.1111/ene.70786 | r2_q5 |
-| E11 | replication | 中 | Borgström Bolmsjö et al. 2026 | Eligibility for amyloid targeting therapies among primary care patients with cognitive symptoms. | 10.1186/s13195-026-02019-2 | r2_q5 |
+| [1] | contradiction | 强 | Bateman et al. 2023 | Two Phase 3 Trials of Gantenerumab in Early Alzheimer’s Disease | 10.1056/nejmoa2304430 | r2_q6 |
+| [2] | contradiction | 中 | Ackley et al. 2026 | Evaluation of amyloid change as a surrogate for cognitive decline: demonstration in individual‐level data from the A4 study of solanezumab | 10.1002/trc2.70205 | r2_q1 |
+| [3] | contradiction | 强 | Alves et al. 2023 | Accelerated Brain Volume Loss Caused by Anti–β-Amyloid Drugs: A Systematic Review and Meta-analysis | 10.1212/wnl.0000000000207156 | r2_q1 |
+| [4] | boundary | 强 | Sharma et al. 2026 | Comparative risk of amyloid-related imaging abnormalities with anti–amyloid-β monoclonal antibodies: A systematic review and penalized likelihood network meta-analysis of randomized trials | 10.1177/13872877261466097 | r3_q1 |
+| [5] | boundary | 中 | Cummings et al. 2023 | Lecanemab: Appropriate Use Recommendations | 10.14283/jpad.2023.30 | r3_q1 |
+| [6] | alternative | 强 | Taddei et al. 2023 | Tau Oligomer–Containing Synapse Elimination by Microglia and Astrocytes in Alzheimer Disease | 10.1001/jamaneurol.2023.3530 | r2_q3 |
+| [7] | alternative | 中 | Wu et al. 2019 | Complement C3 Is Activated in Human AD Brain and Is Required for Neurodegeneration in Mouse Models of Amyloidosis and Tauopathy | 10.1016/j.celrep.2019.07.060 | r1_q3 |
+| [8] | method | 强 | Santos & da Silva 2026 | Amyloid-beta-targeting monoclonal antibodies in early Alzheimer's disease: a cochrane review summary and appraisal for the neurological community | 10.1007/s10072-026-09401-w | r2_q4 |
+| [9] | method | 中 | Kepp et al. 2023 | The Anti-Amyloid Monoclonal Antibody Lecanemab: 16 Cautionary Notes | 10.3233/jad-230099 | r2_q4 |
+| [10] | replication | 强 | Rosenberg et al. 2026 | Real-World Patient Eligibility for Alzheimer's Disease Anti-Amyloid Therapy in Seven Swedish Memory Clinics | 10.1111/ene.70786 | r2_q5 |
+| [11] | replication | 中 | Borgström Bolmsjö et al. 2026 | Eligibility for amyloid targeting therapies among primary care patients with cognitive symptoms. | 10.1186/s13195-026-02019-2 | r2_q5 |
 
-### E1. Bateman et al. 2023
+### [1]. Bateman et al. 2023
 
 **标题**：[Two Phase 3 Trials of Gantenerumab in Early Alzheimer’s Disease](https://doi.org/10.1056/nejmoa2304430)
-**出处与分级**：New England Journal of Medicine · 被引 365 · 强 · BibTeX Key `bateman2023two` · Query `r2_q6`
+**出处与分级**：New England Journal of Medicine，被引 365，强，BibTeX Key `bateman2023two`，Query `r2_q6`
 **核心定位**：直接反例：Gantenerumab 在两项大型 III 期试验中显著清除脑内斑块，却均未达到认知终点
 **研究设计与对象**：两项双盲 III 期随机对照试验（GRADUATE I n=985，GRADUATE II n=980），纳入 50–90 岁早期 AD 患者，评估皮下注射 Gantenerumab 在第 116 周对 CDR-SB 与淀粉样蛋白 PET 的影响。
 **核心发现与证据**：
@@ -245,10 +245,10 @@ queries:
 
 </details>
 
-### E2. Ackley et al. 2026
+### [2]. Ackley et al. 2026
 
 **标题**：[Evaluation of amyloid change as a surrogate for cognitive decline: demonstration in individual‐level data from the A4 study of solanezumab](https://doi.org/10.1002/trc2.70205)
-**出处与分级**：Alzheimer s & Dementia Translational Research & Clinical Interventions · 被引 4 · 中 · BibTeX Key `ackley2026evaluation` · Query `r2_q1`
+**出处与分级**：Alzheimer s & Dementia Translational Research & Clinical Interventions，被引 4，中，BibTeX Key `ackley2026evaluation`，Query `r2_q1`
 **核心定位**：因果中介检验表明在低进展与有限清斑人群中 Aβ 减少仅解释极小比例的认知变化
 **研究设计与对象**：基于 A4 研究（Solanezumab）个体水平数据的工具变量与因果中介分析（n = 812），以 CDR-SB 量化认知功能变化。
 **核心发现与证据**：
@@ -264,10 +264,10 @@ queries:
 
 </details>
 
-### E3. Alves et al. 2023
+### [3]. Alves et al. 2023
 
 **标题**：[Accelerated Brain Volume Loss Caused by Anti–β-Amyloid Drugs: A Systematic Review and Meta-analysis](https://doi.org/10.1212/wnl.0000000000207156)
-**出处与分级**：Neurology · 被引 236 · 强 · BibTeX Key `alves2023accelerated` · Query `r2_q1`
+**出处与分级**：Neurology，被引 236，强，BibTeX Key `alves2023accelerated`，Query `r2_q1`
 **核心定位**：MRI 荟萃分析揭示抗 Aβ 单抗诱导脑室容积加速扩张，且与 ARIA 频次强相关
 **研究设计与对象**：系统评价与荟萃分析，从 145 项临床试验中纳入 31 项含详细结构 MRI 数据的抗 Aβ 药物 RCT（总分析样本量 n = 8,062–10,279）。
 **核心发现与证据**：
@@ -283,10 +283,10 @@ queries:
 
 </details>
 
-### E4. Sharma et al. 2026
+### [4]. Sharma et al. 2026
 
 **标题**：[Comparative risk of amyloid-related imaging abnormalities with anti–amyloid-β monoclonal antibodies: A systematic review and penalized likelihood network meta-analysis of randomized trials](https://doi.org/10.1177/13872877261466097)
-**出处与分级**：Journal of Alzheimer's Disease · 被引 1 · 强 · BibTeX Key `sharma2026comparative` · Query `r3_q1`
+**出处与分级**：Journal of Alzheimer's Disease，被引 1，强，BibTeX Key `sharma2026comparative`，Query `r3_q1`
 **核心定位**：22 项 RCT 网络荟萃确认 APOE ε4 基因剂量效应大幅收窄抗 Aβ 单抗的安全边界
 **研究设计与对象**：遵循 PRISMA 的系统评价与惩罚似然网络荟萃分析，纳入截至 2026 年 1 月的 22 项 II/III 期抗 Aβ 单抗 RCT（最多 23,120 例参与者），按 APOE ε4 基因型分层。
 **核心发现与证据**：
@@ -302,10 +302,10 @@ queries:
 
 </details>
 
-### E5. Cummings et al. 2023
+### [5]. Cummings et al. 2023
 
 **标题**：[Lecanemab: Appropriate Use Recommendations](https://doi.org/10.14283/jpad.2023.30)
-**出处与分级**：The journal of prevention of Alzheimer's disease · 被引 952 · 中 · BibTeX Key `cummings2023lecanemab` · Query `r3_q1`
+**出处与分级**：The journal of prevention of Alzheimer's disease，被引 952，中，BibTeX Key `cummings2023lecanemab`，Query `r3_q1`
 **核心定位**：恰当使用规范指出抗凝治疗与血管淀粉样负荷使大出血边界风险不可控
 **研究设计与对象**：基于 II/III 期临床试验数据与多学科专家共识制定的 Lecanemab 恰当使用规范（AUR；摘要未披露具体汇总例数）。
 **核心发现与证据**：
@@ -321,10 +321,10 @@ queries:
 
 </details>
 
-### E6. Taddei et al. 2023
+### [6]. Taddei et al. 2023
 
 **标题**：[Tau Oligomer–Containing Synapse Elimination by Microglia and Astrocytes in Alzheimer Disease](https://doi.org/10.1001/jamaneurol.2023.3530)
-**出处与分级**：JAMA Neurology · 被引 20 · 强 · BibTeX Key `taddei2023tau` · Query `r2_q3`
+**出处与分级**：JAMA Neurology，被引 20，强，BibTeX Key `taddei2023tau`，Query `r2_q3`
 **核心定位**：尸检配对证明等量斑块与缠结负荷下突触 Tau 寡聚体和胶质修剪才决定痴呆发生
 **研究设计与对象**：横断面人脑库尸检研究（n = 40，平均死亡年龄 88 ± 8 岁，按年龄、性别与 APOE 匹配），对比 19 例 Braak III–IV 期早发痴呆、13 例同病理负荷认知韧性者及正常对照的视觉皮层。
 **核心发现与证据**：
@@ -340,10 +340,10 @@ queries:
 
 </details>
 
-### E7. Wu et al. 2019
+### [7]. Wu et al. 2019
 
 **标题**：[Complement C3 Is Activated in Human AD Brain and Is Required for Neurodegeneration in Mouse Models of Amyloidosis and Tauopathy](https://doi.org/10.1016/j.celrep.2019.07.060)
-**出处与分级**：Cell Reports · 被引 120 · 中 · BibTeX Key `wu2019complement` · Query `r1_q3`
+**出处与分级**：Cell Reports，被引 120，中，BibTeX Key `wu2019complement`，Query `r1_q3`
 **核心定位**：补体 C3 激活在无 Aβ 斑块的纯 Tau 小鼠模型中独立驱动神经元丢失与脑萎缩
 **研究设计与对象**：转化机制研究，结合人 AD 脑组织/脑脊液检测与淀粉样变性（PS2APP）及纯 Tau 病理（TauP301S）转基因小鼠模型（摘要未披露人体具体样本例数）。
 **核心发现与证据**：
@@ -359,10 +359,10 @@ queries:
 
 </details>
 
-### E8. Santos & da Silva 2026
+### [8]. Santos & da Silva 2026
 
 **标题**：[Amyloid-beta-targeting monoclonal antibodies in early Alzheimer's disease: a cochrane review summary and appraisal for the neurological community](https://doi.org/10.1007/s10072-026-09401-w)
-**出处与分级**：Neurological sciences : official journal of the Italian Neurological Society and of the Italian Society of Clinical Neurophysiology · 被引 0 · 强 · BibTeX Key `santos2026amyloidbetatargeting` · Query `r2_q4`
+**出处与分级**：Neurological sciences : official journal of the Italian Neurological Society and of the Italian Society of Clinical Neurophysiology，被引 0，强，BibTeX Key `santos2026amyloidbetatargeting`，Query `r2_q4`
 **核心定位**：2026 Cochrane 评价显示 2 万余例汇总认知效应仅 -0.11，且获批单抗差值低于 MCID
 **研究设计与对象**：针对 2026 年 Cochrane 系统评价的定量解读与方法学评述，纳入早期 AD 中 7 种抗 Aβ 单抗的 17 项 RCT（共 20,342 例受试者），评估第 18 个月结局。
 **核心发现与证据**：
@@ -378,10 +378,10 @@ queries:
 
 </details>
 
-### E9. Kepp et al. 2023
+### [9]. Kepp et al. 2023
 
 **标题**：[The Anti-Amyloid Monoclonal Antibody Lecanemab: 16 Cautionary Notes](https://doi.org/10.3233/jad-230099)
-**出处与分级**：Journal of Alzheimer s Disease · 被引 62 · 中 · BibTeX Key `kepp2023antiamyloid` · Query `r2_q4`
+**出处与分级**：Journal of Alzheimer s Disease，被引 62，中，BibTeX Key `kepp2023antiamyloid`，Query `r2_q4`
 **核心定位**：Clarity AD 试验存在输液反应与 ARIA 引发的功能性破盲、失访及亚组异质性偏倚
 **研究设计与对象**：针对 Clarity AD（Lecanemab III 期试验）方法学设计与数据稳健性的多学者联合批判性评述（摘要未披露重分析样本量）。
 **核心发现与证据**：
@@ -397,10 +397,10 @@ queries:
 
 </details>
 
-### E10. Rosenberg et al. 2026
+### [10]. Rosenberg et al. 2026
 
 **标题**：[Real-World Patient Eligibility for Alzheimer's Disease Anti-Amyloid Therapy in Seven Swedish Memory Clinics](https://doi.org/10.1111/ene.70786)
-**出处与分级**：European journal of neurology · 被引 0 · 强 · BibTeX Key `rosenberg2026realworld` · Query `r2_q5`
+**出处与分级**：European journal of neurology，被引 0，强，BibTeX Key `rosenberg2026realworld`，Query `r2_q5`
 **核心定位**：瑞典七家记忆门诊 2,126 例真实患者仅 10.6%–11.5% 符合抗 Aβ 单抗用药条件
 **研究设计与对象**：多中心回顾性真实世界临床队列研究（MemClin，2016–2022 年瑞典斯德哥尔摩 7 家专科记忆门诊，n = 2,126，平均年龄 77.1 ± 6.6 岁；61.8% MCI，24.2% 痴呆）。
 **核心发现与证据**：
@@ -416,10 +416,10 @@ queries:
 
 </details>
 
-### E11. Borgström Bolmsjö et al. 2026
+### [11]. Borgström Bolmsjö et al. 2026
 
 **标题**：[Eligibility for amyloid targeting therapies among primary care patients with cognitive symptoms.](https://doi.org/10.1186/s13195-026-02019-2)
-**出处与分级**：Alzheimer's research & therapy · 被引 2 · 中 · BibTeX Key `borgstrmbolmsj2026eligibility` · Query `r2_q5`
+**出处与分级**：Alzheimer's research & therapy，被引 2，中，BibTeX Key `borgstrmbolmsj2026eligibility`，Query `r2_q5`
 **核心定位**：BioFINDER 初级保健队列（n=607）验证仅 12.8%–14.2% 就诊者符合用药标准
 **研究设计与对象**：前瞻性初级保健认知症状患者队列研究（BioFINDER Primary Care，n = 607，2020 年 1 月至 2025 年 4 月招募），依次应用临床诊断、共病禁忌、脑脊液 Aβ42/40、认知与 MRI 排除标准。
 **核心发现与证据**：
@@ -467,7 +467,8 @@ queries:
       "doi": "10.1056/nejmoa2304430",
       "query_id": "r2_q6",
       "level": 3,
-      "relation": "直接反例：Gantenerumab 在两项大型 III 期试验中显著清除脑内斑块，却均未达到认知终点"
+      "relation": "直接反例：Gantenerumab 在两项大型 III 期试验中显著清除脑内斑块，却均未达到认知终点",
+      "citation_number": 1
     },
     {
       "id": "E2",
@@ -477,7 +478,8 @@ queries:
       "doi": "10.1002/trc2.70205",
       "query_id": "r2_q1",
       "level": 2,
-      "relation": "因果中介检验表明在低进展与有限清斑人群中 Aβ 减少仅解释极小比例的认知变化"
+      "relation": "因果中介检验表明在低进展与有限清斑人群中 Aβ 减少仅解释极小比例的认知变化",
+      "citation_number": 2
     },
     {
       "id": "E3",
@@ -487,7 +489,8 @@ queries:
       "doi": "10.1212/wnl.0000000000207156",
       "query_id": "r2_q1",
       "level": 3,
-      "relation": "MRI 荟萃分析揭示抗 Aβ 单抗诱导脑室容积加速扩张，且与 ARIA 频次强相关"
+      "relation": "MRI 荟萃分析揭示抗 Aβ 单抗诱导脑室容积加速扩张，且与 ARIA 频次强相关",
+      "citation_number": 3
     },
     {
       "id": "E4",
@@ -497,7 +500,8 @@ queries:
       "doi": "10.1177/13872877261466097",
       "query_id": "r3_q1",
       "level": 3,
-      "relation": "22 项 RCT 网络荟萃确认 APOE ε4 基因剂量效应大幅收窄抗 Aβ 单抗的安全边界"
+      "relation": "22 项 RCT 网络荟萃确认 APOE ε4 基因剂量效应大幅收窄抗 Aβ 单抗的安全边界",
+      "citation_number": 4
     },
     {
       "id": "E5",
@@ -507,7 +511,8 @@ queries:
       "doi": "10.14283/jpad.2023.30",
       "query_id": "r3_q1",
       "level": 2,
-      "relation": "恰当使用规范指出抗凝治疗与血管淀粉样负荷使大出血边界风险不可控"
+      "relation": "恰当使用规范指出抗凝治疗与血管淀粉样负荷使大出血边界风险不可控",
+      "citation_number": 5
     },
     {
       "id": "E6",
@@ -517,7 +522,8 @@ queries:
       "doi": "10.1001/jamaneurol.2023.3530",
       "query_id": "r2_q3",
       "level": 3,
-      "relation": "尸检配对证明等量斑块与缠结负荷下突触 Tau 寡聚体和胶质修剪才决定痴呆发生"
+      "relation": "尸检配对证明等量斑块与缠结负荷下突触 Tau 寡聚体和胶质修剪才决定痴呆发生",
+      "citation_number": 6
     },
     {
       "id": "E7",
@@ -527,7 +533,8 @@ queries:
       "doi": "10.1016/j.celrep.2019.07.060",
       "query_id": "r1_q3",
       "level": 2,
-      "relation": "补体 C3 激活在无 Aβ 斑块的纯 Tau 小鼠模型中独立驱动神经元丢失与脑萎缩"
+      "relation": "补体 C3 激活在无 Aβ 斑块的纯 Tau 小鼠模型中独立驱动神经元丢失与脑萎缩",
+      "citation_number": 7
     },
     {
       "id": "E8",
@@ -537,7 +544,8 @@ queries:
       "doi": "10.1007/s10072-026-09401-w",
       "query_id": "r2_q4",
       "level": 3,
-      "relation": "2026 Cochrane 评价显示 2 万余例汇总认知效应仅 -0.11，且获批单抗差值低于 MCID"
+      "relation": "2026 Cochrane 评价显示 2 万余例汇总认知效应仅 -0.11，且获批单抗差值低于 MCID",
+      "citation_number": 8
     },
     {
       "id": "E9",
@@ -547,7 +555,8 @@ queries:
       "doi": "10.3233/jad-230099",
       "query_id": "r2_q4",
       "level": 2,
-      "relation": "Clarity AD 试验存在输液反应与 ARIA 引发的功能性破盲、失访及亚组异质性偏倚"
+      "relation": "Clarity AD 试验存在输液反应与 ARIA 引发的功能性破盲、失访及亚组异质性偏倚",
+      "citation_number": 9
     },
     {
       "id": "E10",
@@ -557,7 +566,8 @@ queries:
       "doi": "10.1111/ene.70786",
       "query_id": "r2_q5",
       "level": 3,
-      "relation": "瑞典七家记忆门诊 2,126 例真实患者仅 10.6%–11.5% 符合抗 Aβ 单抗用药条件"
+      "relation": "瑞典七家记忆门诊 2,126 例真实患者仅 10.6%–11.5% 符合抗 Aβ 单抗用药条件",
+      "citation_number": 10
     },
     {
       "id": "E11",
@@ -567,7 +577,8 @@ queries:
       "doi": "10.1186/s13195-026-02019-2",
       "query_id": "r2_q5",
       "level": 2,
-      "relation": "BioFINDER 初级保健队列（n=607）验证仅 12.8%–14.2% 就诊者符合用药标准"
+      "relation": "BioFINDER 初级保健队列（n=607）验证仅 12.8%–14.2% 就诊者符合用药标准",
+      "citation_number": 11
     }
   ]
 }

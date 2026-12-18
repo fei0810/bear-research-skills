@@ -30,7 +30,7 @@ queries:
 
 # 跨学科双向演化实测：大模型高效注意力（NeurIPS 2026 / ICLR 2024）与单细胞基础模型（bioRxiv → Nature Methods）
 
-> 一句话结论：大模型顶会论文以去夸大重写与扩充长程附录过审，生信预印本亦完成向正刊定版升级 [E1][E2][E3]
+> 一句话结论：大模型顶会论文以去夸大重写与扩充长程附录过审，生信预印本亦完成向正刊定版升级 [1, 2, 3]
 > 可信边界：所有结果来自本次真实文献检索（evolve(arxiv+openalex+s2+crossref+openreview+paid)）；未检索到的内容没有补写。
 
 ## 1. 核心结论与关键指标
@@ -46,96 +46,96 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 
 ## 2. 跨学科预印本向顶会及正刊演化的共性与方法差异
 
-本案例演示三种典型追踪路径：反向从 NeurIPS 2026 Spotlight 回溯 arXiv 初版 [E1]、正向从早期 arXiv 编号追至 ICLR 2024 正式版 [E2]，以及从 bioRxiv 预印本追踪至 Nature Methods 期刊发表 [E3]。其中两篇 arXiv 论文均获取了全文本差异，真实记录了定稿前后的写法转变。
+本案例演示三种典型追踪路径：反向从 NeurIPS 2026 Spotlight 回溯 arXiv 初版 [1]、正向从早期 arXiv 编号追至 ICLR 2024 正式版 [2]，以及从 bioRxiv 预印本追踪至 Nature Methods 期刊发表 [3]。其中两篇 arXiv 论文均获取了全文本差异，真实记录了定稿前后的写法转变。
 
-三篇成果的出版周期与修订方式分化清晰。两篇系统工程向论文在正文定型后走不同道路：[E1] 收敛标题夸张承诺并缩减背景章节；[E2] 不改主旨与摘要，集中扩充 12 个新增章节（含附录）与 37 条图表题注（含子图题注）回应长程质疑；[E3] 在 62 天内微调预印本并于 301 天正式登刊，体现期刊流程对元数据规范与开放全文权限的约束差异。
+三篇成果的出版周期与修订方式分化清晰。两篇系统工程向论文在正文定型后走不同道路：[1] 收敛标题夸张承诺并缩减背景章节；[2] 不改主旨与摘要，集中扩充 12 个新增章节（含附录）与 37 条图表题注（含子图题注）回应长程质疑；[3] 在 62 天内微调预印本并于 301 天正式登刊，体现期刊流程对元数据规范与开放全文权限的约束差异。
 
-### 2.1 做法对比一：标题和正文收敛至精确机制，删减泛化宣传与冗余背景 [结构重构]（支撑文献：E1）
+### 2.1 做法对比一：标题和正文收敛至精确机制，删减泛化宣传与冗余背景 [结构重构]（支撑文献：[1]）
 
-[E1] 初版标题包含 `Error-Free` 与 `is a Free Lunch` 等绝对化宣传词。终版改成基于连续时间动力学精确流的平实命名，并删掉基础教程章节。这把版面集中留给了训练吞吐、学习率曲线与高噪声输入边界 [E1]。
+[1] 初版标题包含 `Error-Free` 与 `is a Free Lunch` 等绝对化宣传词。终版改成基于连续时间动力学精确流的平实命名，并删掉基础教程章节。这把版面集中留给了训练吞吐、学习率曲线与高噪声输入边界 [1]。
 
-- 标题应点明具体误差来源与适用条件，删去无条件成立的绝对表述 [E1]
-- 压缩常识性背景铺垫，为定量消融和失效分析腾出正文空间 [E1]
+- 标题应点明具体误差来源与适用条件，删去无条件成立的绝对表述 [1]
+- 压缩常识性背景铺垫，为定量消融和失效分析腾出正文空间 [1]
 
-### 2.2 做法对比二：面对近似架构质疑，在附录补齐长程基准与同期工作对照 [实验扩充]（支撑文献：E2）
+### 2.2 做法对比二：面对近似架构质疑，在附录补齐长程基准与同期工作对照 [实验扩充]（支撑文献：[2]）
 
-[E2] 初版主要依赖困惑度指标论证滑窗机制的有效性，终版新增 12 个小节（含附录）与 37 条图表题注（含子图题注），专门补全 StreamEval 远距问答精度与 LongBench 对比。同时加入 70B 大模型扩展验证并补引 LM-Infinite 等同年同期方法 [E2]。
+[2] 初版主要依赖困惑度指标论证滑窗机制的有效性，终版新增 12 个小节（含附录）与 37 条图表题注（含子图题注），专门补全 StreamEval 远距问答精度与 LongBench 对比。同时加入 70B 大模型扩展验证并补引 LM-Infinite 等同年同期方法 [2]。
 
-- 流式或近似方法不能只报告困惑度，需要远距离检索任务验证真实记忆 [E2]
-- 补充同期平行工作引用可清晰界定方法边界并回应新颖性质疑 [E2]
+- 流式或近似方法不能只报告困惑度，需要远距离检索任务验证真实记忆 [2]
+- 补充同期平行工作引用可清晰界定方法边界并回应新颖性质疑 [2]
 
-### 2.3 跨库边界：arXiv 开放 HTML 全文 Diff vs. 生物医学期刊付费墙诚实分档 [开源能力边界]（支撑文献：E1, E3）
+### 2.3 跨库边界：arXiv 开放 HTML 全文 Diff vs. 生物医学期刊付费墙诚实分档 [开源能力边界]（支撑文献：[1, 3]）
 
-当论文托管于开放的 arXiv HTML 时，脚本可精准抽出章节增删、图表增量与新增参考文献列表 [E1][E2]。当预印本从 bioRxiv 进入传统订阅制期刊时，程序如实停留在元数据比对与正式 DOI 升级层面，绝不臆测未获取正文中的审稿细节 [E3]。
+当论文托管于开放的 arXiv HTML 时，脚本可精准抽出章节增删、图表增量与新增参考文献列表 [1, 2]。当预印本从 bioRxiv 进入传统订阅制期刊时，程序如实停留在元数据比对与正式 DOI 升级层面，绝不臆测未获取正文中的审稿细节 [3]。
 
-- 可开放解析全文时才推导改动轴向与审稿关注点 [E1][E2]
-- 遇到订阅制正刊缺失全文 XML 时，诚实展示题目格式修订与正式 BibTeX 升级即可 [E3]
+- 可开放解析全文时才推导改动轴向与审稿关注点 [1, 2]
+- 遇到订阅制正刊缺失全文 XML 时，诚实展示题目格式修订与正式 BibTeX 升级即可 [3]
 
 ## 3. 结构化图谱与核心格局概览
 
 | 文献 ID | 生命周期状态 | 版本跃迁 | 跨度 (测量锚点) | 对比深度 | 审稿证据等级 | 正式出处 / DOI |
 |---|---|---|---|---|---|---|
-| E1 | 已录用先行 | v1→v5 (+3 无日期) | 288d · v1→v5 | 全文 HTML/TeX/XML 结构化 Diff | Diff 推演 | NeurIPS 2026 (Spotlight) (arXiv:2512.12602 (无会议DOI)) |
-| E2 | 已正式发表 | v1→v4 (+2 无日期) | 245d · v1→出版 | 全文 HTML/TeX/XML 结构化 Diff | Diff 推演 | ICLR 2024 (Poster) (arXiv:2309.17453 (无会议DOI)) |
-| E3 | 已正式发表 | v1→v2 | 301d · v1→出版 | 摘要与参考文献差集 Diff | Diff 推演 | Nature Methods (10.1038/s41592-024-02201-0) |
+| [1] | 已录用先行 | v1→v5 (+3 无日期) | 288d，v1→v5 | 全文 HTML/TeX/XML 结构化 Diff | Diff 推演 | NeurIPS 2026 (Spotlight) (arXiv:2512.12602 (无会议DOI)) |
+| [2] | 已正式发表 | v1→v4 (+2 无日期) | 245d，v1→出版 | 全文 HTML/TeX/XML 结构化 Diff | Diff 推演 | ICLR 2024 (Poster) (arXiv:2309.17453 (无会议DOI)) |
+| [3] | 已正式发表 | v1→v2 | 301d，v1→出版 | 摘要与参考文献差集 Diff | Diff 推演 | Nature Methods (10.1038/s41592-024-02201-0) |
 
 ## 4. 可执行研究行动方案
 
 ### A1. [P0 必做] 论文引言与拟题阶段：先做标题和摘要声明自检，删掉无法全域证明的绝对化用词
 
-参照 [E1] 从 v1 到 v5 的改名方式，避免在题目或首段使用无误差、免费午餐或通用最优等表述，直接写出方法消除的具体误差来源和计算代价。
+参照 [1] 从 v1 到 v5 的改名方式，避免在题目或首段使用无误差、免费午餐或通用最优等表述，直接写出方法消除的具体误差来源和计算代价。
 
 1. 逐句核对标题、摘要与贡献清单中的所有全称修饰词。
 2. 将全称主张替换为明确的数学前提与模型规模范围。
 
-- **文献依据**：依据 [E1] 在 NeurIPS 2026 定稿前删除绝对表述的真实修改轨迹。
+- **文献依据**：依据 [1] 在 NeurIPS 2026 定稿前删除绝对表述的真实修改轨迹。
 
 ### A2. [P0 必做] 高效架构实验与消融设计：在常规困惑度之外补充远距检索与大参数规模验证
 
-只测困惑度难以说明近似机制没有丢失中间上下文；可借鉴 [E2] 的附录结构，同步测试随距离衰减的检索精度、主流长文本综合基准及大参数扩展曲线。
+只测困惑度难以说明近似机制没有丢失中间上下文；可借鉴 [2] 的附录结构，同步测试随距离衰减的检索精度、主流长文本综合基准及大参数扩展曲线。
 
 1. 加入按查询距离分段的准确率评估表（类似 StreamEval 表 7）。
 2. 纳入同期近邻方法同台对比吞吐与稳定性。
 
-- **文献依据**：结合 [E1] 的吞吐稳定性图表与 [E2] 新增的 37 条图表题注（含子图题注）设计对照清单。
+- **文献依据**：结合 [1] 的吞吐稳定性图表与 [2] 新增的 37 条图表题注（含子图题注）设计对照清单。
 
 ### A3. [P1 建议] 手稿参考文献定稿自查：投稿前统一执行预印本升级检查，优先引用正式会议与期刊版
 
-如 [E2] 和 [E3] 所示，高关注 arXiv 与 bioRxiv 工作往往在 8 到 10 个月内完成正式刊发，定稿前用 bear_evolve.py 扫描 .bib 可在不改 CiteKey 的前提下自动替换为正式卷期或会议录。
+如 [2] 和 [3] 所示，高关注 arXiv 与 bioRxiv 工作往往在 8 到 10 个月内完成正式刊发，定稿前用 bear_evolve.py 扫描 .bib 可在不改 CiteKey 的前提下自动替换为正式卷期或会议录。
 
 1. 传入文稿 references.bib 执行一次全量正式出处回溯。
 2. 确认保留原有 Citation Key，确保正文中 \cite{} 零报错。
 
-- **文献依据**：依据 [E2] ICLR 2024 录用升级与 [E3] Nature Methods 正式卷期页码回填能力。
+- **文献依据**：依据 [2] ICLR 2024 录用升级与 [3] Nature Methods 正式卷期页码回填能力。
 
 ## 5. 潜在研究方向与开放课题
 
 ### D1. 兼顾连续时间精确性与远距信息保留的混合流式注意力 (方法融合)
 
-- **立题依据与文献缺口**：[E1] 通过精确流降低了状态更新的离散误差，而 [E2] 的 StreamEval 结果说明固定容量窗口仍受限于有限历史保留距离，两者的失效瓶颈互补。
+- **立题依据与文献缺口**：[1] 通过精确流降低了状态更新的离散误差，而 [2] 的 StreamEval 结果说明固定容量窗口仍受限于有限历史保留距离，两者的失效瓶颈互补。
 - **建议切入与验证路径**：在 Attention Sink 常驻首部状态的流式窗口中，用精确流压缩矩阵管理中远距离被逐出的 KV 摘要，并在 LongBench 与 MAD 任务上评测检索衰减。
 - **潜在难点与避坑提示**：需要实测压缩状态更新引入的核函数额外延迟，确保长上下文吞吐仍显著快于分块全注意力。
-- **参考锚点**：E1, E2
+- **参考锚点**：[1, 2]
 
 ### D2. 跨学科开放论文版本 Diff 与公开审稿意见对齐语料构建 (评估基准)
 
-- **立题依据与文献缺口**：本次 [E1][E2] 能从 arXiv HTML 抽出细粒度改稿记录，而 [E3] 类生信正刊往往受限于订阅墙缺乏开放全文 XML，目前尚缺跨会议与期刊的统一对比基准。
+- **立题依据与文献缺口**：本次 [1, 2] 能从 arXiv HTML 抽出细粒度改稿记录，而 [3] 类生信正刊往往受限于订阅墙缺乏开放全文 XML，目前尚缺跨会议与期刊的统一对比基准。
 - **建议切入与验证路径**：收集已公开 OpenReview 评审与 PMC / eLife 开放审稿 XML 论文，建立审稿问题条目与章节及表格改动的句级对齐样本库。
 - **潜在难点与避坑提示**：需严格过滤作者自身润色与排版拆图导致的伪变动，避免将正常定稿修改误标为审稿意见驱动。
-- **参考锚点**：E1, E2, E3
+- **参考锚点**：[1, 2, 3]
 
 ## 6. 文献证据总表与单篇深度精读
 
 | ID | 分类 | 等级 | 作者年份 | 标题 | DOI | Query |
 |---|---|---|---|---|---|---|
-| E1 | accepted_signal | 高（全文Diff） | Lei et al. 2026 | Exact Flow Linear Attention: Exact Solution from Continuous-Time Dynamics | 10.48550/arxiv.2512.12602 | evolve |
-| E2 | published_confirmed | 高（全文Diff） | Xiao et al. 2024 | Efficient Streaming Language Models with Attention Sinks | 10.48550/arxiv.2309.17453 | evolve |
-| E3 | published_confirmed | 中（元数据配对） | Cui et al. 2024 | scGPT: toward building a foundation model for single-cell multi-omics using generative AI | 10.1038/s41592-024-02201-0 | bio_evolve |
+| [1] | accepted_signal | 高（全文Diff） | Lei et al. 2026 | Exact Flow Linear Attention: Exact Solution from Continuous-Time Dynamics | 10.48550/arxiv.2512.12602 | evolve |
+| [2] | published_confirmed | 高（全文Diff） | Xiao et al. 2024 | Efficient Streaming Language Models with Attention Sinks | 10.48550/arxiv.2309.17453 | evolve |
+| [3] | published_confirmed | 中（元数据配对） | Cui et al. 2024 | scGPT: toward building a foundation model for single-cell multi-omics using generative AI | 10.1038/s41592-024-02201-0 | bio_evolve |
 
-### E1. Lei et al. 2026
+### [1]. Lei et al. 2026
 
 **标题**：[Exact Flow Linear Attention: Exact Solution from Continuous-Time Dynamics](https://openreview.net/forum?id=GOjRwLmiSD)
-**出处与分级**：NeurIPS 2026 (Spotlight) · 被引 6 · 高（全文Diff） · BibTeX Key `lei2026exact` · Query `evolve`
+**出处与分级**：NeurIPS 2026 (Spotlight)，被引 6，高（全文Diff），BibTeX Key `lei2026exact`，Query `evolve`
 **核心定位**：反向从 NeurIPS 2026 Spotlight 追回 `arXiv:2512.12602` 五版历史，呈现从宣传式标题到严格边界的重写。
 **研究设计与对象**：在语言建模（SlimPajama 340M / 1.3B）、sMNIST 抗噪、MAD 合成任务与 DeltaNet 吞吐对比中评测精确流更新。
 **核心发现与证据**：
@@ -166,10 +166,10 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 
 </details>
 
-### E2. Xiao et al. 2024
+### [2]. Xiao et al. 2024
 
 **标题**：[Efficient Streaming Language Models with Attention Sinks](https://proceedings.iclr.cc/paper_files/paper/2024/hash/5e5fd18f863cbe6d8ae392a93fd271c9-Abstract-Conference.html)
-**出处与分级**：ICLR 2024 (Poster) · 被引 3162 · 高（全文Diff） · BibTeX Key `xiao2024efficient` · Query `evolve`
+**出处与分级**：ICLR 2024 (Poster)，被引 3162，高（全文Diff），BibTeX Key `xiao2024efficient`，Query `evolve`
 **核心定位**：正向从 `arXiv:2309.17453` 初版追到 ICLR 2024 Poster 正式刊出，展示主文定型后用附录补齐长程实证的路径。
 **研究设计与对象**：在 Llama-2（7B/70B）、MPT、Falcon 与 Pythia 模型上检验 Attention Sink 滑窗推理在 4M 序列与长程问答下的表现。
 **核心发现与证据**：
@@ -196,10 +196,10 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
 
 </details>
 
-### E3. Cui et al. 2024
+### [3]. Cui et al. 2024
 
 **标题**：[scGPT: toward building a foundation model for single-cell multi-omics using generative AI](https://doi.org/10.1038/s41592-024-02201-0)
-**出处与分级**：Nature Methods · 被引 2252 · 中（元数据配对） · BibTeX Key `cui2024scgpt` · Query `bio_evolve`
+**出处与分级**：Nature Methods，被引 2252，中（元数据配对），BibTeX Key `cui2024scgpt`，Query `bio_evolve`
 **核心定位**：正向从 `bioRxiv:10.1101/2023.04.30.538439` 追到 Nature Methods 正式发表，演示生命科学预印本的正刊配对与 BibTeX 自动升级。
 **研究设计与对象**：基于超过 3300 万个细胞的单细胞测序数据构建生成式预训练模型 scGPT，并在细胞注释、多批次整合、多组学融合及基因调控网络推断任务上迁移评估。
 **核心发现与证据**：
@@ -242,7 +242,8 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
       "doi": "10.48550/arxiv.2512.12602",
       "query_id": "evolve",
       "level": 3,
-      "relation": "反向从 NeurIPS 2026 Spotlight 追回 `arXiv:2512.12602` 五版历史，呈现从宣传式标题到严格边界的重写。"
+      "relation": "反向从 NeurIPS 2026 Spotlight 追回 `arXiv:2512.12602` 五版历史，呈现从宣传式标题到严格边界的重写。",
+      "citation_number": 1
     },
     {
       "id": "E2",
@@ -252,7 +253,8 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
       "doi": "10.48550/arxiv.2309.17453",
       "query_id": "evolve",
       "level": 3,
-      "relation": "正向从 `arXiv:2309.17453` 初版追到 ICLR 2024 Poster 正式刊出，展示主文定型后用附录补齐长程实证的路径。"
+      "relation": "正向从 `arXiv:2309.17453` 初版追到 ICLR 2024 Poster 正式刊出，展示主文定型后用附录补齐长程实证的路径。",
+      "citation_number": 2
     },
     {
       "id": "E3",
@@ -262,7 +264,8 @@ E1 与 E2 基于 arXiv HTML 多版本全文 Diff（无 OpenReview 原文）；E3
       "doi": "10.1038/s41592-024-02201-0",
       "query_id": "bio_evolve",
       "level": 2,
-      "relation": "正向从 `bioRxiv:10.1101/2023.04.30.538439` 追到 Nature Methods 正式发表，演示生命科学预印本的正刊配对与 BibTeX 自动升级。"
+      "relation": "正向从 `bioRxiv:10.1101/2023.04.30.538439` 追到 Nature Methods 正式发表，演示生命科学预印本的正刊配对与 BibTeX 自动升级。",
+      "citation_number": 3
     }
   ]
 }

@@ -106,139 +106,139 @@ queries:
 | 空结果查询 | 0 |
 | 检索通道 | bohr+preprints(arxiv), bohr+preprints(biorxiv,medrxiv,arxiv), bohr+preprints(medrxiv,arxiv), open(europepmc,openalex,s2), open(pubmed,europepmc,openalex,s2) |
 
-- **Stage 1 · 撞车与定位修正**：放弃连续血糖回归，切入夜间二阶段预警（通用连续 PPG 血糖值回归已极度拥挤且长程误差飙升至 15.2% [sc-2][sc-3]。应将题目收敛为“多波长质量门控 + 睡前稀疏指尖基线校准 + 夜间 HRV 提前预警”。）
-- **Stage 2 · 支撑可行性**：自主神经 HRV 变化先于 CGM 出现，夜间贡献占优（动态心电与手表队列证实 RMSSD/HF 下降先于 CGM 报警 [sp-1]，且夜间模型心脏特征贡献达 42.2% [sp-2]。但纯手表夜间阳性预测值仅 0.13–0.25，亟需睡前指尖基线降噪 [sp-3]。）
-- **Stage 3 · 风险准入判断**：有条件推进：须先过四重混杂门禁（必须解决深肤色绿光吸收偏差 [ct-4]、自适应滤波失真 [ct-1]、β 受体阻滞剂干扰 [ct-2] 及自主神经病变（CAN）失灵边界 [ct-3]，否则误报疲劳将导致产品弃用 [ct-5]。）
+- **Stage 1，撞车与定位修正**：放弃连续血糖回归，切入夜间二阶段预警（通用连续 PPG 血糖值回归已极度拥挤且长程误差飙升至 15.2% [2, 3]。应将题目收敛为“多波长质量门控 + 睡前稀疏指尖基线校准 + 夜间 HRV 提前预警”。）
+- **Stage 2，支撑可行性**：自主神经 HRV 变化先于 CGM 出现，夜间贡献占优（动态心电与手表队列证实 RMSSD/HF 下降先于 CGM 报警 [5]，且夜间模型心脏特征贡献达 42.2% [6]。但纯手表夜间阳性预测值仅 0.13–0.25，亟需睡前指尖基线降噪 [7]。）
+- **Stage 3，风险准入判断**：有条件推进：须先过四重混杂门禁（必须解决深肤色绿光吸收偏差 [11]、自适应滤波失真 [8]、β 受体阻滞剂干扰 [9] 及自主神经病变（CAN）失灵边界 [10]，否则误报疲劳将导致产品弃用 [12]。）
 
 ## 2. 三阶开题评估脉络：从拥挤的 PPG 血糖回归转向安静的夜间二阶段预警
 
-Stage 1 近两年检索显示，直接利用 PPG 波形做“全天候连续血糖值回归”已成高度拥挤且物理上易失效的赛道 [sc-1][sc-2][sc-3]。最新纵向基准数据集（183 人、285 天）已在做增量学习校准连续血糖 [sc-2]，但包含 32 项研究的荟萃分析揭露了一个残酷缺口 [sc-3]。无创测糖在长程随访中的 MARD 从 8.7% 恶化至 15.2%，且仅 15% 的队列真正在低血糖区间完成过验证 [sc-3]。
+Stage 1 近两年检索显示，直接利用 PPG 波形做“全天候连续血糖值回归”已成高度拥挤且物理上易失效的赛道 [1, 2, 3]。最新纵向基准数据集（183 人、285 天）已在做增量学习校准连续血糖 [2]，但包含 32 项研究的荟萃分析揭露了一个残酷缺口 [3]。无创测糖在长程随访中的 MARD 从 8.7% 恶化至 15.2%，且仅 15% 的队列真正在低血糖区间完成过验证 [3]。
 
-将命题收缩为“夜间低血糖提前预警”后，Stage 2 与 Stage 3 清晰勾勒出可行路径与技术难点 [sp-1][sp-3][ct-4]。生理上，儿童及成人 T1D 队列证实 HRV 降低与心率抬升早于 CGM 低血糖报警 [sp-1][sc-4]，且夜间手表模型中心脏特征重要度跃居首位（42.2%）[sp-2]。然而纯手表预测的阳性预测值仅 0.13–0.25 [sp-3]，同时面临滤波误差、药物混杂与肤色光衰减 [ct-1][ct-2][ct-4]。因此本课题必须采用“多波长信号质控＋睡前一次指尖基线锚定＋夜间低阈值触发复测”的二阶段架构。
+将命题收缩为“夜间低血糖提前预警”后，Stage 2 与 Stage 3 清晰勾勒出可行路径与技术难点 [5, 7, 11]。生理上，儿童及成人 T1D 队列证实 HRV 降低与心率抬升早于 CGM 低血糖报警 [5, 4]，且夜间手表模型中心脏特征重要度跃居首位（42.2%）[6]。然而纯手表预测的阳性预测值仅 0.13–0.25 [7]，同时面临滤波误差、药物混杂与肤色光衰减 [8, 9, 11]。因此本课题必须采用“多波长信号质控＋睡前一次指尖基线锚定＋夜间低阈值触发复测”的二阶段架构。
 
-### 2.1 Stage 1 定位修正：为何放弃连续血糖回归而锚定“稀疏校准＋二阶段预警” [安静切入]（支撑文献：sc-1, sc-2, sc-3, sc-4, sp-3）
+### 2.1 Stage 1 定位修正：为何放弃连续血糖回归而锚定“稀疏校准＋二阶段预警” [安静切入]（支撑文献：[1, 2, 3, 4, 7]）
 
-对比近两年预印本可见，730 nm 通道与 14 项 PPG 形态特征在 133 人公开集上的血糖回归 R² 仅 0.410 [sc-1]，难以达到临床级绝对值精度。而面向睡眠期低血糖的穿戴研究（573 晚）发现，2 级低血糖发作前 15–60 分钟已出现心率升高 9.8% 与觉醒时间缩短 [sc-4]。再结合消费级手表在 351 晚测试中虽取得 0.83 的 AUROC 却仅有 0.13 阳性预测值 [sp-3]，刚好验证了“睡前稀疏指尖定锚＋夜间 HRV 异常唤醒提示补测指尖”的二阶段闭环具备真实刚需与低撞车度。
+对比近两年预印本可见，730 nm 通道与 14 项 PPG 形态特征在 133 人公开集上的血糖回归 R² 仅 0.410 [1]，难以达到临床级绝对值精度。而面向睡眠期低血糖的穿戴研究（573 晚）发现，2 级低血糖发作前 15–60 分钟已出现心率升高 9.8% 与觉醒时间缩短 [4]。再结合消费级手表在 351 晚测试中虽取得 0.83 的 AUROC 却仅有 0.13 阳性预测值 [7]，刚好验证了“睡前稀疏指尖定锚＋夜间 HRV 异常唤醒提示补测指尖”的二阶段闭环具备真实刚需与低撞车度。
 
-- 连续无创血糖长程 MARD 显著退化（P < 0.001），且 85% 既往研究回避了低血糖区验证 [sc-3]。
-- 把目标从“连续回归毫摩尔数”改为“夜间低血糖前驱窗口预警”可避开光学绝对定标物理瓶颈 [sc-4][sp-3]。
+- 连续无创血糖长程 MARD 显著退化（P < 0.001），且 85% 既往研究回避了低血糖区验证 [3]。
+- 把目标从“连续回归毫摩尔数”改为“夜间低血糖前驱窗口预警”可避开光学绝对定标物理瓶颈 [4, 7]。
 
-### 2.2 Stage 2 生理与算法支柱：夜间自主神经窗口与个体化基线校准 [共识主线]（支撑文献：sp-1, sp-2, sp-3）
+### 2.2 Stage 2 生理与算法支柱：夜间自主神经窗口与个体化基线校准 [共识主线]（支撑文献：[5, 6, 7]）
 
-夜间低血糖的自主神经前驱窗口具备明确的电生理基础 [sp-1][sp-2]。Holter 心电联合 CGM 连续 5 晚监测证实，自发夜间低血糖（<3.7 mmol/L）期间 RMSSD 与高频功率 HF 显著下降，心率与低频功率 LF 升高，且 HRV 偏移发生于 CGM 检出之前 [sp-1]。与此同时，18 例 T1D 患者夜间个性化树模型在睡眠期高度依赖心脏特征（SHAP 占 42.2%，远高于白天的 24.0%）[sp-2]。睡前单次指尖血糖恰好能提供当晚的初始代谢风险先验（如睡前临界低值或降糖药物残余斜率），与个性化 HRV 基线融合，有望显著抬升夜间低血糖阳性预测值 [sp-2][sp-3]。
+夜间低血糖的自主神经前驱窗口具备明确的电生理基础 [5, 6]。Holter 心电联合 CGM 连续 5 晚监测证实，自发夜间低血糖（<3.7 mmol/L）期间 RMSSD 与高频功率 HF 显著下降，心率与低频功率 LF 升高，且 HRV 偏移发生于 CGM 检出之前 [5]。与此同时，18 例 T1D 患者夜间个性化树模型在睡眠期高度依赖心脏特征（SHAP 占 42.2%，远高于白天的 24.0%）[6]。睡前单次指尖血糖恰好能提供当晚的初始代谢风险先验（如睡前临界低值或降糖药物残余斜率），与个性化 HRV 基线融合，有望显著抬升夜间低血糖阳性预测值 [6, 7]。
 
-- RMSSD 下降、HF 降低与心率升高是夜间低血糖先于组织间液滞后传感器的早期生理信号 [sp-1]。
-- 个性化夜间模型显著优于跨人通用模型，为“睡前稀疏指尖 + 个体基线”提供了直接建模依据 [sp-2][sp-3]。
+- RMSSD 下降、HF 降低与心率升高是夜间低血糖先于组织间液滞后传感器的早期生理信号 [5]。
+- 个性化夜间模型显著优于跨人通用模型，为“睡前稀疏指尖 + 个体基线”提供了直接建模依据 [6, 7]。
 
-### 2.3 Stage 3 四重反证压测：信号失真、药物/病变屏蔽、肤色偏差与报警疲劳 [高频争议]（支撑文献：ct-1, ct-2, ct-3, ct-4, ct-5）
+### 2.3 Stage 3 四重反证压测：信号失真、药物/病变屏蔽、肤色偏差与报警疲劳 [高频争议]（支撑文献：[8, 9, 10, 11, 12]）
 
-多波长 PPG 在真实睡眠场景的脆弱性集中在传感器前端与临床混杂两个层面 [ct-1][ct-4]。即便在低运动睡眠期，固定带通滤波器仍会造成高达 145 ms 的脉率变异性（PRV）估算误差，而深肤色人群受黑色素吸收绿光影响，部分手表静息心率可低估 10–15 bpm [ct-1][ct-4]。在生理端，β 受体阻滞剂会人为抬高 RMSSD（+13.27%）与 HF（+44.25%）[ct-2]，心脏自主神经病变（CAN）更会直接抹平心率变异性与低血糖感知 [ct-3]。若模型无法识别并剔除上述混杂，低特异性引发的夜间误报将迅速触发患者报警疲劳并导致停用 [ct-5][sp-3]。
+多波长 PPG 在真实睡眠场景的脆弱性集中在传感器前端与临床混杂两个层面 [8, 11]。即便在低运动睡眠期，固定带通滤波器仍会造成高达 145 ms 的脉率变异性（PRV）估算误差，而深肤色人群受黑色素吸收绿光影响，部分手表静息心率可低估 10–15 bpm [8, 11]。在生理端，β 受体阻滞剂会人为抬高 RMSSD（+13.27%）与 HF（+44.25%）[9]，心脏自主神经病变（CAN）更会直接抹平心率变异性与低血糖感知 [10]。若模型无法识别并剔除上述混杂，低特异性引发的夜间误报将迅速触发患者报警疲劳并导致停用 [12, 7]。
 
-- 多波长（绿光＋红光/近红外）除提供脉搏波外，更应承担深肤色信噪比补偿与运动质量门控职责 [ct-1][ct-4]。
-- 用药史（β 阻滞剂）与 CAN 筛查必须作为模型前置准入开关，否则会输出假阴性风险 [ct-2][ct-3]。
+- 多波长（绿光＋红光/近红外）除提供脉搏波外，更应承担深肤色信噪比补偿与运动质量门控职责 [8, 11]。
+- 用药史（β 阻滞剂）与 CAN 筛查必须作为模型前置准入开关，否则会输出假阴性风险 [9, 10]。
 
 ## 3. 结构化图谱与核心格局概览
 
-- **拥挤区**：连续 PPG 绝对血糖值回归（angle 0）与常规无校准手表二分类（angle 1）已挤满深度学习与多特征论文 [sc-1][sc-2][sc-4]，且无创血糖长程 MARD 明显退化 [sc-3]。
+- **拥挤区**：连续 PPG 绝对血糖值回归（angle 0）与常规无校准手表二分类（angle 1）已挤满深度学习与多特征论文 [1, 2, 4]，且无创血糖长程 MARD 明显退化 [3]。
 - **安静区**：融合夜间自主神经 HRV 早期漂移（angle 2）、睡前稀疏指尖血糖锚定（angle 4）与先筛后测的低误报二阶段预警（angle 5），尚无成熟闭环系统占据。
 
 | 文献 ID | 分类 | 强度/等级 | 核心定位说明 |
 |---|---|---|---|
-| sc-1 | method_twin | 中 | 多波长 PPG 特征选择与 730 nm 通道在血糖回归任务中仅达 R² = 0.410 |
-| sc-2 | direct | 强 | 183 人 285 天纵向 PPG＋稀疏指尖校准基准已占领通用无创血糖增量学习赛道 |
-| sc-3 | method_twin | 强 | 32 项无创测糖荟萃揭露：长程 MARD 恶化至 15.2%，且仅 15% 研究在低血糖区验证 |
-| sc-4 | direct | 强 | 17 例 T1D 患者 573 晚 Garmin 手表监测证实 2 级夜间低血糖前心率已升高 9.8% |
-| sp-1 | direct | 强 | 连续 5 晚 Holter+CGM 证明 HRV 改变早于 CGM 检出夜间低血糖，奠定提前预警时序依据 |
-| sp-2 | direct | 中 | SHAP 归因显示夜间低血糖模型中心脏特征重要度达 42.2%，且个体化建模有效 |
-| sp-3 | direct | 强 | 351 晚手表检测夜间 2 级低血糖 AUROC 达 0.83，但阳性预测值仅 0.13 凸显稀疏校准必要性 |
-| ct-1 | method | 中 | 方法陷阱：即使在低运动状态下，固定带通滤波仍导致 PPG 脉率变异性高达 145 ms 误差 |
-| ct-2 | alternative | 中 | 混淆因素：β 受体阻滞剂显著抬高 RMSSD（+13.27%）与 HF（+44.25%），改写自主 HRV 基线 |
-| ct-3 | boundary | 强 | 失效边界：合并心脏自主神经病变（CAN）与低血糖无感知时，HRV 自主反应趋于丧失 |
-| ct-4 | boundary | 强 | 光学边界：23 项研究综述揭示黑色素吸光致深肤色用户 PPG 静息心率低估 10–15 bpm |
-| ct-5 | replication | 中 | 转化警示：高血糖偏倚校准与低血糖区间延迟极易诱发报警疲劳并导致患者弃用 |
+| [1] | method_twin | 中 | 多波长 PPG 特征选择与 730 nm 通道在血糖回归任务中仅达 R² = 0.410 |
+| [2] | direct | 强 | 183 人 285 天纵向 PPG＋稀疏指尖校准基准已占领通用无创血糖增量学习赛道 |
+| [3] | method_twin | 强 | 32 项无创测糖荟萃揭露：长程 MARD 恶化至 15.2%，且仅 15% 研究在低血糖区验证 |
+| [4] | direct | 强 | 17 例 T1D 患者 573 晚 Garmin 手表监测证实 2 级夜间低血糖前心率已升高 9.8% |
+| [5] | direct | 强 | 连续 5 晚 Holter+CGM 证明 HRV 改变早于 CGM 检出夜间低血糖，奠定提前预警时序依据 |
+| [6] | direct | 中 | SHAP 归因显示夜间低血糖模型中心脏特征重要度达 42.2%，且个体化建模有效 |
+| [7] | direct | 强 | 351 晚手表检测夜间 2 级低血糖 AUROC 达 0.83，但阳性预测值仅 0.13 凸显稀疏校准必要性 |
+| [8] | method | 中 | 方法陷阱：即使在低运动状态下，固定带通滤波仍导致 PPG 脉率变异性高达 145 ms 误差 |
+| [9] | alternative | 中 | 混淆因素：β 受体阻滞剂显著抬高 RMSSD（+13.27%）与 HF（+44.25%），改写自主 HRV 基线 |
+| [10] | boundary | 强 | 失效边界：合并心脏自主神经病变（CAN）与低血糖无感知时，HRV 自主反应趋于丧失 |
+| [11] | boundary | 强 | 光学边界：23 项研究综述揭示黑色素吸光致深肤色用户 PPG 静息心率低估 10–15 bpm |
+| [12] | replication | 中 | 转化警示：高血糖偏倚校准与低血糖区间延迟极易诱发报警疲劳并导致患者弃用 |
 
 ## 4. 可执行研究行动方案
 
 ### A1. [P0 必做] 开题题目收敛与临床定位：把研究目标从“连续血糖回归”正式重构为“夜间低血糖二阶段早期预警”
 
-Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长程 MARD 明显退化 [sc-3]。建议开题答辩直接放弃“输出连续毫摩尔血糖曲线”，改为主攻“睡前指尖基线锚定＋夜间多波长 HRV 异常预警提示复测”。
+Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [2] 且长程 MARD 明显退化 [3]。建议开题答辩直接放弃“输出连续毫摩尔血糖曲线”，改为主攻“睡前指尖基线锚定＋夜间多波长 HRV 异常预警提示复测”。
 
 1. 在立项摘要与创新点中明确定义系统输出为“未来 30–60 分钟低血糖风险概率及分级唤醒建议”，而非连续血糖数值。
-2. 引用 [sc-3] 指出 85% 既往 NIGM 研究回避了低血糖区验证，以此建立本课题专注夜间低血糖空白区的立题正当性。
+2. 引用 [3] 指出 85% 既往 NIGM 研究回避了低血糖区验证，以此建立本课题专注夜间低血糖空白区的立题正当性。
 
-- **文献依据**：依据 [sc-1][sc-2][sc-3][sc-4] 的赛道查重与长程误差实证。
+- **文献依据**：依据 [1, 2, 3, 4] 的赛道查重与长程误差实证。
 
 ### A2. [P0 必做] 硬件采集与算法消融设计：构建“多波长融合质量门控 + 自适应滤波 + 睡前稀疏指尖”基线对照组
 
-单波长绿光受肤色衰减 [ct-4]，固定滤波器受低运动失真 [ct-1]，纯手表预警则受制于 PPV 仅 0.13–0.25 [sp-3]。必须在实验设计中逐层拆解每项组件的真实增益，防止被审稿人质疑“拼凑模块”。
+单波长绿光受肤色衰减 [11]，固定滤波器受低运动失真 [8]，纯手表预警则受制于 PPV 仅 0.13–0.25 [7]。必须在实验设计中逐层拆解每项组件的真实增益，防止被审稿人质疑“拼凑模块”。
 
-1. 设置四组严格消融基线：纯绿光固定滤波基线、多波长自适应滤波组、加睡前单次指尖基线组、以及夜间后半段动态阈值校准组 [ct-1][sp-3]。
+1. 设置四组严格消融基线：纯绿光固定滤波基线、多波长自适应滤波组、加睡前单次指尖基线组、以及夜间后半段动态阈值校准组 [8, 7]。
 2. 将睡前指尖校准限制在“每周 2–3 晚或睡前高危波动日 1 次”，量化对比不同稀疏频率下的 PPV 提升幅度与用户依从性成本。
 
-- **文献依据**：依据 [sp-3][ct-1][ct-4] 的阳性预测值瓶颈与光学/滤波失真证据。
+- **文献依据**：依据 [7, 8, 11] 的阳性预测值瓶颈与光学/滤波失真证据。
 
 ### A3. [P0 必做] 临床入排与偏倚控制：按 Fitzpatrick 肤色、β 阻滞剂用药与自主神经病变（CAN）做三重分层
 
-审稿人对穿戴式医疗模型最常攻击外部效度与亚组失灵 [ct-2][ct-3][ct-4]。提前在试验方案中把这三类混杂因子纳入分层入组和失败诊断逻辑，能将致命漏洞转化为临床安全性亮点。
+审稿人对穿戴式医疗模型最常攻击外部效度与亚组失灵 [9, 10, 11]。提前在试验方案中把这三类混杂因子纳入分层入组和失败诊断逻辑，能将致命漏洞转化为临床安全性亮点。
 
-1. 采集受试者 Fitzpatrick I–VI 肤色分级与用药清单（尤其 β 受体阻滞剂），在结果部分单列各亚组灵敏度与 FA/100 nights [ct-2][ct-4]。
-2. 制定 CAN 基线筛查与自动退场规则：对基线夜间 HRV 变异度极度钝化者，系统触发“自主神经反应受限警告”并建议依赖 CGM [ct-3]。
+1. 采集受试者 Fitzpatrick I–VI 肤色分级与用药清单（尤其 β 受体阻滞剂），在结果部分单列各亚组灵敏度与 FA/100 nights [9, 11]。
+2. 制定 CAN 基线筛查与自动退场规则：对基线夜间 HRV 变异度极度钝化者，系统触发“自主神经反应受限警告”并建议依赖 CGM [10]。
 
-- **文献依据**：依据 [ct-2][ct-3][ct-4] 暴露的临床与光学混杂边界。
+- **文献依据**：依据 [9, 10, 11] 暴露的临床与光学混杂边界。
 
 ### A4. [P1 建议] 评价指标体系重构：引入临床唤醒代价指标（FA/100 nights 与预警提前时间）替代传统 MARD
 
-全范围 MARD 会掩盖低血糖区失灵 [ct-5]，单纯汇报高 AUROC 也掩盖了极低 PPV 带来的半夜频繁误报 [sp-3]。采用面向临床可用性的事件级评价矩阵，更易获得糖尿病专科与生物医学工程期刊认可。
+全范围 MARD 会掩盖低血糖区失灵 [12]，单纯汇报高 AUROC 也掩盖了极低 PPV 带来的半夜频繁误报 [7]。采用面向临床可用性的事件级评价矩阵，更易获得糖尿病专科与生物医学工程期刊认可。
 
-1. 联合汇报事件级敏感度、阳性预测值（PPV）、每百晚误报次数（FA/100 nights）以及相对 CGM/指尖参考值的提前预警分钟数 [sp-1][ct-5]。
-2. 区分入睡早期与睡眠后半段（[sp-3] 发现后半段生理效应衰减）分别评测模型表现，验证睡前指尖锚定对后半夜预测衰减的补偿效果。
+1. 联合汇报事件级敏感度、阳性预测值（PPV）、每百晚误报次数（FA/100 nights）以及相对 CGM/指尖参考值的提前预警分钟数 [5, 12]。
+2. 区分入睡早期与睡眠后半段（[7] 发现后半段生理效应衰减）分别评测模型表现，验证睡前指尖锚定对后半夜预测衰减的补偿效果。
 
-- **文献依据**：依据 [sp-1][sp-3][ct-5] 揭示的预警时序、早晚睡眠分化与报警疲劳问题。
+- **文献依据**：依据 [5, 7, 12] 揭示的预警时序、早晚睡眠分化与报警疲劳问题。
 
 ## 5. 潜在研究方向与开放课题
 
 ### D1. 多波长 PPG 信号质量门控与睡前指尖贝叶斯先验融合模型 (方法突破)
 
-- **立题依据与文献缺口**：纯手表夜间低血糖模型虽有较高 NPV（0.99），但 PPV 低至 0.13 [sp-3]；且肤色吸光与低运动滤波误差会持续污染 PRV 特征 [ct-1][ct-4]。
+- **立题依据与文献缺口**：纯手表夜间低血糖模型虽有较高 NPV（0.99），但 PPV 低至 0.13 [7]；且肤色吸光与低运动滤波误差会持续污染 PRV 特征 [8, 11]。
 - **建议切入与验证路径**：利用红光/近红外通道穿透深层微血管补偿黑色素衰减并计算逐搏 SQI，同时把睡前单次指尖血糖与胰岛素在体余量编码为动态隐状态先验，与夜间 HRV 漂移做贝叶斯序贯更新。
 - **潜在难点与避坑提示**：须防止模型过度依赖睡前指尖先验而退化为“静态血糖外推器”，应在睡前正常血糖但深夜突降的样本中做专项消融检验。
-- **参考锚点**：sp-3, ct-1, ct-4
+- **参考锚点**：[7, 8, 11]
 
 ### D2. 糖尿病自主神经反应钝化（CAN/β 阻滞剂）识别与多模态补偿机制 (空白填补)
 
-- **立题依据与文献缺口**：β 受体阻滞剂显著改变 HRV 频域比值 [ct-2]，而合并 CAN 时心脏自主调节几乎丧失 [ct-3]，导致纯 HRV 方案在最需保护的高危人群中失效。
+- **立题依据与文献缺口**：β 受体阻滞剂显著改变 HRV 频域比值 [9]，而合并 CAN 时心脏自主调节几乎丧失 [10]，导致纯 HRV 方案在最需保护的高危人群中失效。
 - **建议切入与验证路径**：在手表端联合皮肤电活动（GSR/EDA）、外周皮温与呼吸频率变化，构建不完全依赖交感心率飙升的“替代自主特征支路”，并对长期固定心率者建立自适应置信度退场阈值。
 - **潜在难点与避坑提示**：夜间被窝温度变化剧烈易污染手腕皮温与皮肤电信号，需结合环境温度参考与相对变化斜率做去趋势校正。
-- **参考锚点**：ct-2, ct-3, sp-2
+- **参考锚点**：[9, 10, 6]
 
 ### D3. 面向真实睡眠周期（早期 vs 后半夜）的二阶段低血糖干预闭环验证 (临床转化)
 
-- **立题依据与文献缺口**：现有 351 晚手表数据表明夜间低血糖检测在睡眠早期表现更佳、后半夜信号减弱 [sp-3]，且高误报会触发报警疲劳 [ct-5]。
+- **立题依据与文献缺口**：现有 351 晚手表数据表明夜间低血糖检测在睡眠早期表现更佳、后半夜信号减弱 [7]，且高误报会触发报警疲劳 [12]。
 - **建议切入与验证路径**：设计两阶段前瞻性居家验证试验（>60 例佩戴盲态 CGM 对照），一阶段以手表多波长 HRV 触发轻触觉提示引导快速指尖确认或碳水干预，量化真实降低 2 级夜间低血糖时长与睡眠中断率。
 - **潜在难点与避坑提示**：居家试验中患者若看到提示后提前进食，会导致未干预对照标签缺失（治疗悖论）；须通过随机化开启提示夜 vs 盲态记录夜来无偏估计真实获益。
-- **参考锚点**：sp-3, sc-4, ct-5
+- **参考锚点**：[7, 4, 12]
 
 ## 6. 文献证据总表与单篇深度精读
 
 | ID | 分类 | 等级 | 作者年份 | 标题 | DOI | Query |
 |---|---|---|---|---|---|---|
-| sc-1 | method_twin | 中 | Singha & Chowdhury 2026 | Photoplethysmography-based glucose estimation with feature selection | 10.64898/2026.10.07.757242 | r1_q1 |
-| sc-2 | direct | 强 | Zhang et al. 2026 | Non-invasive Blood Glucose Estimation from Wearable Physiological Signals |  | r1_q1 |
-| sc-3 | method_twin | 强 | Zhang et al. 2026 | Non-invasive glucose monitoring vs iCGM: a systematic review and meta-analysis of accuracy and methodological challenges | 10.64898/2026.04.24.26351680 | r1_q4 |
-| sc-4 | direct | 强 | Alsuhaymi et al. 2026 | Hidden in the Night: Wearable Sleep Assessment of Nocturnal Hypoglycaemia in Type 1 Diabetes | 10.64898/2026.01.22.26344161 | r1_q2 |
-| sp-1 | direct | 强 | Bachmann et al. 2021 | Autonomic cardiac regulation during spontaneous nocturnal hypoglycemia in children with type 1 diabetes | 10.1111/pedi.13262 | r2_q1 |
-| sp-2 | direct | 中 | Mohamed et al. 2025 | Personalized machine learning models for noninvasive hypoglycemia detection in people with type 1 diabetes using a smartwatch: Insights into feature importance during waking and sleeping times | 10.1371/journal.pone.0325956 | r2_q2 |
-| sp-3 | direct | 强 | Mendez et al. 2025 | Toward Detection of Nocturnal Hypoglycemia in People With Diabetes Using Consumer-Grade Smartwatches and a Machine Learning Approach | 10.1177/19322968251319800 | r2_q2 |
-| ct-1 | method | 中 | Watanabe et al. 2025 | Beyond Motion Artifacts: Optimizing PPG Preprocessing for Accurate Pulse Rate Variability Estimation | 10.1145/3714394.3756241 | r2_q3 |
-| ct-2 | alternative | 中 | Saleem et al. 2023 | Investigating the effects of beta-blockers on circadian heart rhythm using heart rate variability in ischemic heart disease with preserved ejection fraction | 10.1038/s41598-023-32963-0 | r2_q4 |
-| ct-3 | boundary | 强 | Pop‐Busui 2010 | Cardiac Autonomic Neuropathy in Diabetes: A clinical perspective | 10.2337/dc09-1294 | r2_q4 |
-| ct-4 | boundary | 强 | Asif et al. 2025 | Photoplethysmography in Diverse Skin Tones: Evaluating Bias in Smartwatch Health Monitoring | 10.7759/cureus.94074 | r2_q5 |
-| ct-5 | replication | 中 | Worth et al. 2020 | Continuous glucose monitoring for hypoglycaemia in children: Perspectives in 2020 | 10.1111/pedi.13029 | r2_q6 |
+| [1] | method_twin | 中 | Singha & Chowdhury 2026 | Photoplethysmography-based glucose estimation with feature selection | 10.64898/2026.10.07.757242 | r1_q1 |
+| [2] | direct | 强 | Zhang et al. 2026 | Non-invasive Blood Glucose Estimation from Wearable Physiological Signals |  | r1_q1 |
+| [3] | method_twin | 强 | Zhang et al. 2026 | Non-invasive glucose monitoring vs iCGM: a systematic review and meta-analysis of accuracy and methodological challenges | 10.64898/2026.04.24.26351680 | r1_q4 |
+| [4] | direct | 强 | Alsuhaymi et al. 2026 | Hidden in the Night: Wearable Sleep Assessment of Nocturnal Hypoglycaemia in Type 1 Diabetes | 10.64898/2026.01.22.26344161 | r1_q2 |
+| [5] | direct | 强 | Bachmann et al. 2021 | Autonomic cardiac regulation during spontaneous nocturnal hypoglycemia in children with type 1 diabetes | 10.1111/pedi.13262 | r2_q1 |
+| [6] | direct | 中 | Mohamed et al. 2025 | Personalized machine learning models for noninvasive hypoglycemia detection in people with type 1 diabetes using a smartwatch: Insights into feature importance during waking and sleeping times | 10.1371/journal.pone.0325956 | r2_q2 |
+| [7] | direct | 强 | Mendez et al. 2025 | Toward Detection of Nocturnal Hypoglycemia in People With Diabetes Using Consumer-Grade Smartwatches and a Machine Learning Approach | 10.1177/19322968251319800 | r2_q2 |
+| [8] | method | 中 | Watanabe et al. 2025 | Beyond Motion Artifacts: Optimizing PPG Preprocessing for Accurate Pulse Rate Variability Estimation | 10.1145/3714394.3756241 | r2_q3 |
+| [9] | alternative | 中 | Saleem et al. 2023 | Investigating the effects of beta-blockers on circadian heart rhythm using heart rate variability in ischemic heart disease with preserved ejection fraction | 10.1038/s41598-023-32963-0 | r2_q4 |
+| [10] | boundary | 强 | Pop‐Busui 2010 | Cardiac Autonomic Neuropathy in Diabetes: A clinical perspective | 10.2337/dc09-1294 | r2_q4 |
+| [11] | boundary | 强 | Asif et al. 2025 | Photoplethysmography in Diverse Skin Tones: Evaluating Bias in Smartwatch Health Monitoring | 10.7759/cureus.94074 | r2_q5 |
+| [12] | replication | 中 | Worth et al. 2020 | Continuous glucose monitoring for hypoglycaemia in children: Perspectives in 2020 | 10.1111/pedi.13029 | r2_q6 |
 
-### sc-1. Singha & Chowdhury 2026
+### [1]. Singha & Chowdhury 2026
 
 **标题**：[Photoplethysmography-based glucose estimation with feature selection](https://doi.org/10.64898/2026.10.07.757242)
-**出处与分级**：bioRxiv · [预印本] · 被引 0 · 中 · BibTeX Key `singha2026photoplethysmographybased` · Query `r1_q1`
+**出处与分级**：bioRxiv，[预印本]，被引 0，中，BibTeX Key `singha2026photoplethysmographybased`，Query `r1_q1`
 **核心定位**：多波长 PPG 特征选择与 730 nm 通道在血糖回归任务中仅达 R² = 0.410
 **研究设计与对象**：两队列验证研究（51 人自采 PPG 队列提取 14 项时域/频域/非线性特征 + 133 人公开四波长 PPG 基准数据集），对比随机森林回归配置。
 **核心发现与证据**：
@@ -253,10 +253,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### sc-2. Zhang et al. 2026
+### [2]. Zhang et al. 2026
 
 **标题**：[Non-invasive Blood Glucose Estimation from Wearable Physiological Signals](http://arxiv.org/abs/2607.04414v1)
-**出处与分级**：arxiv · [预印本] · 强 · BibTeX Key `zhang2026noninvasive` · Query `r1_q1`
+**出处与分级**：arxiv，[预印本]，强，BibTeX Key `zhang2026noninvasive`，Query `r1_q1`
 **核心定位**：183 人 285 天纵向 PPG＋稀疏指尖校准基准已占领通用无创血糖增量学习赛道
 **研究设计与对象**：长程前瞻性纵向数据集与动态增量学习框架（MERDC + PGBA），采集 183 名受试者长达 285 天的 PPG、参考指尖血糖与袖带血压数据，行 5 折跨受试者验证。
 **核心发现与证据**：
@@ -271,10 +271,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### sc-3. Zhang et al. 2026
+### [3]. Zhang et al. 2026
 
 **标题**：[Non-invasive glucose monitoring vs iCGM: a systematic review and meta-analysis of accuracy and methodological challenges](https://doi.org/10.64898/2026.04.24.26351680)
-**出处与分级**：medRxiv · [预印本] · 被引 1 · 强 · BibTeX Key `zhang2026noninvasiveb` · Query `r1_q4`
+**出处与分级**：medRxiv，[预印本]，被引 1，强，BibTeX Key `zhang2026noninvasiveb`，Query `r1_q4`
 **核心定位**：32 项无创测糖荟萃揭露：长程 MARD 恶化至 15.2%，且仅 15% 研究在低血糖区验证
 **研究设计与对象**：系统评价与荟萃回归，纳入 32 项研究（38 个队列：20 个 NIGM、18 个 iCGM，总样本 N = 1,693），对比精度指标与方法学不对称性。
 **核心发现与证据**：
@@ -289,10 +289,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### sc-4. Alsuhaymi et al. 2026
+### [4]. Alsuhaymi et al. 2026
 
 **标题**：[Hidden in the Night: Wearable Sleep Assessment of Nocturnal Hypoglycaemia in Type 1 Diabetes](https://doi.org/10.64898/2026.01.22.26344161)
-**出处与分级**：medRxiv · [预印本] · 被引 1 · 强 · BibTeX Key `alsuhaymi2026hidden` · Query `r1_q2`
+**出处与分级**：medRxiv，[预印本]，被引 1，强，BibTeX Key `alsuhaymi2026hidden`，Query `r1_q2`
 **核心定位**：17 例 T1D 患者 573 晚 Garmin 手表监测证实 2 级夜间低血糖前心率已升高 9.8%
 **研究设计与对象**：自由生活观察性队列对比研究，收集 17 例成年 1 型糖尿病患者连续 12 周（共 573 晚）配对 CGM 与 Garmin 智能手表睡眠及生理特征，分析事件前 60 分钟与 15 分钟窗口。
 **核心发现与证据**：
@@ -307,10 +307,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### sp-1. Bachmann et al. 2021
+### [5]. Bachmann et al. 2021
 
 **标题**：[Autonomic cardiac regulation during spontaneous nocturnal hypoglycemia in children with type 1 diabetes](https://doi.org/10.1111/pedi.13262)
-**出处与分级**：Pediatric Diabetes · 被引 18 · 强 · BibTeX Key `bachmann2021autonomic` · Query `r2_q1`
+**出处与分级**：Pediatric Diabetes，被引 18，强，BibTeX Key `bachmann2021autonomic`，Query `r2_q1`
 **核心定位**：连续 5 晚 Holter+CGM 证明 HRV 改变早于 CGM 检出夜间低血糖，奠定提前预警时序依据
 **研究设计与对象**：观察性临床监测研究（摘要未披露具体入组例数），对病程 >=6 个月的 1 型糖尿病儿童与青少年连续 5 晚同步佩戴 CGM 与动态心电图，分 15 分钟窗口分析 HRV 与 QTc。
 **核心发现与证据**：
@@ -325,10 +325,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### sp-2. Mohamed et al. 2025
+### [6]. Mohamed et al. 2025
 
 **标题**：[Personalized machine learning models for noninvasive hypoglycemia detection in people with type 1 diabetes using a smartwatch: Insights into feature importance during waking and sleeping times](https://doi.org/10.1371/journal.pone.0325956)
-**出处与分级**：PLoS ONE · 被引 4 · 中 · BibTeX Key `mohamed2025personalized` · Query `r2_q2`
+**出处与分级**：PLoS ONE，被引 4，中，BibTeX Key `mohamed2025personalized`，Query `r2_q2`
 **核心定位**：SHAP 归因显示夜间低血糖模型中心脏特征重要度达 42.2%，且个体化建模有效
 **研究设计与对象**：前瞻性个体化机器学习建模研究，采集 18 例成年 T1D 患者智能手表与 CGM 配对数据，构建 17 套个体化树集成模型，区分白天与夜间并用 SHAP 解释特征权重。
 **核心发现与证据**：
@@ -343,10 +343,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### sp-3. Mendez et al. 2025
+### [7]. Mendez et al. 2025
 
 **标题**：[Toward Detection of Nocturnal Hypoglycemia in People With Diabetes Using Consumer-Grade Smartwatches and a Machine Learning Approach](https://doi.org/10.1177/19322968251319800)
-**出处与分级**：Journal of Diabetes Science and Technology · 被引 10 · 强 · BibTeX Key `mendez2025toward` · Query `r2_q2`
+**出处与分级**：Journal of Diabetes Science and Technology，被引 10，强，BibTeX Key `mendez2025toward`，Query `r2_q2`
 **核心定位**：351 晚手表检测夜间 2 级低血糖 AUROC 达 0.83，但阳性预测值仅 0.13 凸显稀疏校准必要性
 **研究设计与对象**：真实睡眠多晚监测研究，纳入 36 例使用胰岛素的糖尿病成人患者，同步佩戴双智能手表与 CGM 共计 351 晚（记录到 66 晚自发低血糖），采用混合效应模型与机器学习评估。
 **核心发现与证据**：
@@ -361,16 +361,16 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### ct-1. Watanabe et al. 2025
+### [8]. Watanabe et al. 2025
 
 **标题**：[Beyond Motion Artifacts: Optimizing PPG Preprocessing for Accurate Pulse Rate Variability Estimation](https://doi.org/10.1145/3714394.3756241)
-**出处与分级**：UbiComp Companion · 被引 10 · 中 · BibTeX Key `watanabe2025beyond` · Query `r2_q3`
+**出处与分级**：UbiComp Companion，被引 10，中，BibTeX Key `watanabe2025beyond`，Query `r2_q3`
 **核心定位**：方法陷阱：即使在低运动状态下，固定带通滤波仍导致 PPG 脉率变异性高达 145 ms 误差
 **研究设计与对象**：穿戴 PPG 信号预处理与心跳检测基准评估（摘要未披露具体样本量），对比固定带通滤波截止频率与跨个体、跨任务自适应滤波在低运动数据中的 IBI 与 PRV 误差。
 **核心发现与证据**：
 - 即使在低运动数据中，传统固定带通滤波器仍产生显著心拍检出偏差，说明仅靠运动伪影剔除不足以保障 PRV 精确度。
 - 按个体和任务场景自适应调优滤波截止频率后，心拍定位准确率最高提升 7.15%，且逐拍间期（IBI）与 PRV 误差分别下降高达 35 ms 与 145 ms。
-**对本主题的启示与边界**：对 HRV 提取管线构成直接方法学预警：夜间翻身等微动加固定滤波器会直接吞噬低血糖引起的十余毫秒 RMSSD 变化 [sp-1]。若预处理不随个体与睡眠期自适应调节，下游分类器学到的可能只是滤波失真噪声。
+**对本主题的启示与边界**：对 HRV 提取管线构成直接方法学预警：夜间翻身等微动加固定滤波器会直接吞噬低血糖引起的十余毫秒 RMSSD 变化 [5]。若预处理不随个体与睡眠期自适应调节，下游分类器学到的可能只是滤波失真噪声。
 **审稿回应与实验预案**：在信号前端引入加速度计协同微动门控，放弃固定参数带通滤波。算法端宜联合红光/红外抗运动通道与绿光高搏动通道进行个体化自适应滤波，并结合信号质量指数（SQI）加权剔除低质片段。
 
 <details>
@@ -380,10 +380,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### ct-2. Saleem et al. 2023
+### [9]. Saleem et al. 2023
 
 **标题**：[Investigating the effects of beta-blockers on circadian heart rhythm using heart rate variability in ischemic heart disease with preserved ejection fraction](https://doi.org/10.1038/s41598-023-32963-0)
-**出处与分级**：Scientific Reports · 被引 21 · 中 · BibTeX Key `saleem2023investigating` · Query `r2_q4`
+**出处与分级**：Scientific Reports，被引 21，中，BibTeX Key `saleem2023investigating`，Query `r2_q4`
 **核心定位**：混淆因素：β 受体阻滞剂显著抬高 RMSSD（+13.27%）与 HF（+44.25%），改写自主 HRV 基线
 **研究设计与对象**：昼夜心电 HRV 对照研究，纳入 73 例射血分数保留型心衰（HFpEF）患者（56 例使用 β 受体阻滞剂 BB，17 例未使用 NBB），分 1/4/8 小时窗比较 24 小时昼夜 HRV 指标。
 **核心发现与证据**：
@@ -399,10 +399,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### ct-3. Pop‐Busui 2010
+### [10]. Pop‐Busui 2010
 
 **标题**：[Cardiac Autonomic Neuropathy in Diabetes: A clinical perspective](https://doi.org/10.2337/dc09-1294)
-**出处与分级**：Diabetes Care · 被引 581 · 强 · BibTeX Key `popbusui2010cardiac` · Query `r2_q4`
+**出处与分级**：Diabetes Care，被引 581，强，BibTeX Key `popbusui2010cardiac`，Query `r2_q4`
 **核心定位**：失效边界：合并心脏自主神经病变（CAN）与低血糖无感知时，HRV 自主反应趋于丧失
 **研究设计与对象**：糖尿病心脏自主神经病变（CAN）临床综述与典型重症 1 型糖尿病病例病理生理剖析（摘要未披露队列规模）。
 **核心发现与证据**：
@@ -418,10 +418,10 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### ct-4. Asif et al. 2025
+### [11]. Asif et al. 2025
 
 **标题**：[Photoplethysmography in Diverse Skin Tones: Evaluating Bias in Smartwatch Health Monitoring](https://doi.org/10.7759/cureus.94074)
-**出处与分级**：Cureus · 被引 19 · 强 · BibTeX Key `asif2025photoplethysmography` · Query `r2_q5`
+**出处与分级**：Cureus，被引 19，强，BibTeX Key `asif2025photoplethysmography`，Query `r2_q5`
 **核心定位**：光学边界：23 项研究综述揭示黑色素吸光致深肤色用户 PPG 静息心率低估 10–15 bpm
 **研究设计与对象**：遵循 PRISMA 扩展规范的叙述性系统综述，检索 2017 年 5 月至 2025 年 5 月 PubMed、Google Scholar 与 ACC 数据库的 50 条记录，最终纳入 23 项智能手表肤色偏差实证研究。
 **核心发现与证据**：
@@ -437,16 +437,16 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
 
 </details>
 
-### ct-5. Worth et al. 2020
+### [12]. Worth et al. 2020
 
 **标题**：[Continuous glucose monitoring for hypoglycaemia in children: Perspectives in 2020](https://doi.org/10.1111/pedi.13029)
-**出处与分级**：Pediatric Diabetes · 被引 41 · 中 · BibTeX Key `worth2020continuous` · Query `r2_q6`
+**出处与分级**：Pediatric Diabetes，被引 41，中，BibTeX Key `worth2020continuous`，Query `r2_q6`
 **核心定位**：转化警示：高血糖偏倚校准与低血糖区间延迟极易诱发报警疲劳并导致患者弃用
 **研究设计与对象**：针对低血糖监测中 CGM 与传统评估指标（MARD）方法学局限及临床转化障碍的专题分析（摘要未披露独立样本量）。
 **核心发现与证据**：
 - 常规全血糖范围计算的 MARD 会高估传感器在真实低血糖区间的准确度，因为校准算法往往向高血糖区间倾斜而非针对低血糖优化。
 - 低血糖检测延迟、频繁误报导致的报警疲劳、繁琐校准流程以及高成本，是阻碍穿戴式连续监测技术在易发低血糖人群中长期坚持使用的核心壁垒。
-**对本主题的启示与边界**：直接警告“不能用常规全范围 MARD 或单一高敏低特异阈值交差”。如果夜间每晚都响起假警报（类似 [sp-3] 中 PPV = 0.13 的现状），即便线下数据集指标再好看，真实睡眠场景也会因用户关闭通知而彻底失败。
+**对本主题的启示与边界**：直接警告“不能用常规全范围 MARD 或单一高敏低特异阈值交差”。如果夜间每晚都响起假警报（类似 [7] 中 PPV = 0.13 的现状），即便线下数据集指标再好看，真实睡眠场景也会因用户关闭通知而彻底失败。
 **审稿回应与实验预案**：彻底弃用全血糖 MARD，改为围绕低血糖区间（<3.9 与 <3.0 mmol/L）设计时间提前量（lead time）与“每百晚误报次数（FA/100 nights）”联合指标；采用“轻震动复核提示 + 睡前 1 次极简指尖确认”控制睡眠打扰。
 
 <details>
@@ -488,7 +488,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.64898/2026.10.07.757242",
       "query_id": "r1_q1",
       "level": 2,
-      "relation": "多波长 PPG 特征选择与 730 nm 通道在血糖回归任务中仅达 R² = 0.410"
+      "relation": "多波长 PPG 特征选择与 730 nm 通道在血糖回归任务中仅达 R² = 0.410",
+      "citation_number": 1
     },
     {
       "id": "sc-2",
@@ -498,7 +499,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "",
       "query_id": "r1_q1",
       "level": 3,
-      "relation": "183 人 285 天纵向 PPG＋稀疏指尖校准基准已占领通用无创血糖增量学习赛道"
+      "relation": "183 人 285 天纵向 PPG＋稀疏指尖校准基准已占领通用无创血糖增量学习赛道",
+      "citation_number": 2
     },
     {
       "id": "sc-3",
@@ -508,7 +510,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.64898/2026.04.24.26351680",
       "query_id": "r1_q4",
       "level": 3,
-      "relation": "32 项无创测糖荟萃揭露：长程 MARD 恶化至 15.2%，且仅 15% 研究在低血糖区验证"
+      "relation": "32 项无创测糖荟萃揭露：长程 MARD 恶化至 15.2%，且仅 15% 研究在低血糖区验证",
+      "citation_number": 3
     },
     {
       "id": "sc-4",
@@ -518,7 +521,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.64898/2026.01.22.26344161",
       "query_id": "r1_q2",
       "level": 3,
-      "relation": "17 例 T1D 患者 573 晚 Garmin 手表监测证实 2 级夜间低血糖前心率已升高 9.8%"
+      "relation": "17 例 T1D 患者 573 晚 Garmin 手表监测证实 2 级夜间低血糖前心率已升高 9.8%",
+      "citation_number": 4
     },
     {
       "id": "sp-1",
@@ -528,7 +532,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.1111/pedi.13262",
       "query_id": "r2_q1",
       "level": 3,
-      "relation": "连续 5 晚 Holter+CGM 证明 HRV 改变早于 CGM 检出夜间低血糖，奠定提前预警时序依据"
+      "relation": "连续 5 晚 Holter+CGM 证明 HRV 改变早于 CGM 检出夜间低血糖，奠定提前预警时序依据",
+      "citation_number": 5
     },
     {
       "id": "sp-2",
@@ -538,7 +543,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.1371/journal.pone.0325956",
       "query_id": "r2_q2",
       "level": 2,
-      "relation": "SHAP 归因显示夜间低血糖模型中心脏特征重要度达 42.2%，且个体化建模有效"
+      "relation": "SHAP 归因显示夜间低血糖模型中心脏特征重要度达 42.2%，且个体化建模有效",
+      "citation_number": 6
     },
     {
       "id": "sp-3",
@@ -548,7 +554,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.1177/19322968251319800",
       "query_id": "r2_q2",
       "level": 3,
-      "relation": "351 晚手表检测夜间 2 级低血糖 AUROC 达 0.83，但阳性预测值仅 0.13 凸显稀疏校准必要性"
+      "relation": "351 晚手表检测夜间 2 级低血糖 AUROC 达 0.83，但阳性预测值仅 0.13 凸显稀疏校准必要性",
+      "citation_number": 7
     },
     {
       "id": "ct-1",
@@ -558,7 +565,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.1145/3714394.3756241",
       "query_id": "r2_q3",
       "level": 2,
-      "relation": "方法陷阱：即使在低运动状态下，固定带通滤波仍导致 PPG 脉率变异性高达 145 ms 误差"
+      "relation": "方法陷阱：即使在低运动状态下，固定带通滤波仍导致 PPG 脉率变异性高达 145 ms 误差",
+      "citation_number": 8
     },
     {
       "id": "ct-2",
@@ -568,7 +576,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.1038/s41598-023-32963-0",
       "query_id": "r2_q4",
       "level": 2,
-      "relation": "混淆因素：β 受体阻滞剂显著抬高 RMSSD（+13.27%）与 HF（+44.25%），改写自主 HRV 基线"
+      "relation": "混淆因素：β 受体阻滞剂显著抬高 RMSSD（+13.27%）与 HF（+44.25%），改写自主 HRV 基线",
+      "citation_number": 9
     },
     {
       "id": "ct-3",
@@ -578,7 +587,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.2337/dc09-1294",
       "query_id": "r2_q4",
       "level": 3,
-      "relation": "失效边界：合并心脏自主神经病变（CAN）与低血糖无感知时，HRV 自主反应趋于丧失"
+      "relation": "失效边界：合并心脏自主神经病变（CAN）与低血糖无感知时，HRV 自主反应趋于丧失",
+      "citation_number": 10
     },
     {
       "id": "ct-4",
@@ -588,7 +598,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.7759/cureus.94074",
       "query_id": "r2_q5",
       "level": 3,
-      "relation": "光学边界：23 项研究综述揭示黑色素吸光致深肤色用户 PPG 静息心率低估 10–15 bpm"
+      "relation": "光学边界：23 项研究综述揭示黑色素吸光致深肤色用户 PPG 静息心率低估 10–15 bpm",
+      "citation_number": 11
     },
     {
       "id": "ct-5",
@@ -598,7 +609,8 @@ Stage 1 已证明通用连续 PPG 血糖估算赛道高度拥挤 [sc-2] 且长�
       "doi": "10.1111/pedi.13029",
       "query_id": "r2_q6",
       "level": 2,
-      "relation": "转化警示：高血糖偏倚校准与低血糖区间延迟极易诱发报警疲劳并导致患者弃用"
+      "relation": "转化警示：高血糖偏倚校准与低血糖区间延迟极易诱发报警疲劳并导致患者弃用",
+      "citation_number": 12
     }
   ]
 }
