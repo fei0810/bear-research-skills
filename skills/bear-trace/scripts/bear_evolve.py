@@ -106,6 +106,90 @@ _REVIEW_MARKERS = (
 )
 
 
+_PAID_ENDPOINTS = {
+    "https://api.exa.ai/search": ("exa", "search"),
+    "https://api.exa.ai/contents": ("exa", "extract"),
+    "https://api.parallel.ai/v1/search": ("parallel", "search"),
+    "https://api.parallel.ai/v1beta/extract": ("parallel", "extract"),
+}
+
+
+def _confirm_paid(message: str, timeout: float) -> str:
+    """Local user interaction only. No approval via stdin, CLI, files or environment."""
+    if timeout < 1:
+        return "timeout"
+    try:
+        if sys.platform == "darwin":
+            # Keep the program constant. Never interpolate a query into AppleScript.
+            script = '''on run argv
+                set promptText to (item 1 of argv) & return & return & "同意请填数字 1，再点「仅同意这一次」。"
+                set resultBox to display dialog promptText default answer "" with title "Bear Research 付费确认" buttons {"取消", "仅同意这一次"} default button "取消" cancel button "取消" with icon caution giving up after (item 2 of argv as integer)
+                if gave up of resultBox then return "timeout"
+                if (button returned of resultBox is "仅同意这一次") and (text returned of resultBox is "1") then return "approved-once"
+                return "denied"
+            end run'''
+            cmd = ["/usr/bin/osascript", "-e", script, message, str(int(timeout))]
+        elif sys.platform.startswith("linux"):
+            cmd = ["/usr/bin/zenity", "--question", "--no-markup", "--default-cancel",
+                   "--title=Bear Research 付费确认", "--ok-label=仅同意这一次", "--cancel-label=取消",
+                   "--timeout=" + str(int(timeout)), "--text=" + message]
+        elif sys.platform == "win32":
+            # Run the modal in a child so the same timeout applies on Windows.
+            script = ("import ctypes,sys; r=ctypes.windll.user32.MessageBoxW("
+                      "None,sys.argv[1],'Bear Research 付费确认',0x134); sys.exit(0 if r==6 else 1)")
+            cmd = [sys.executable, "-I", "-S", "-c", script, message]
+        else:
+            return "unavailable"
+        result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, env=bs._child_env(),
+                                timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return "timeout"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "unavailable"
+    if result.returncode:
+        return "declined_or_unavailable"
+    if sys.platform == "darwin":
+        if result.stdout.strip() == b"timeout":
+            return "timeout"
+        if result.stdout not in (b"approved-once\n", b"approved-once"):
+            return "declined_or_unavailable"
+    return "confirmed"
+
+
+def _paid_message(provider: str, kind: str, payload: dict[str, Any], used: int, limit: int) -> str:
+    service = {"exa": "Exa", "parallel": "Parallel"}[provider]
+    if kind == "search":
+        action = "网页检索"
+        detail = payload.get("query") or " ".join(payload.get("search_queries", []))
+    else:
+        urls = payload.get("urls", [])
+        action = f"正文提取（{len(urls)} 个网页）"
+        detail = "、".join(urllib.parse.urlsplit(u).hostname or "?" for u in urls)
+    # Treat remote metadata as untrusted text. No URL parameters or credentials.
+    detail = " ".join("".join(c if c.isprintable() else " " for c in str(detail)).split())
+    detail = bs._redact_secrets(detail)
+    if len(detail) > 140:
+        detail = detail[:139] + "…"
+    return (f"允许 {service} 为论文版本追踪执行 1 次{action}吗？\n"
+            f"将按服务商套餐计费。本次是第 {used + 1} 次，上限 {limit} 次。\n"
+            f"取消将停止本轮后续付费请求，仍可使用公开来源。\n\n"
+            f"检索内容或站点\n「{detail}」")
+
+
+class _PaidAttempt:
+    """One pending operation, never serialized or accepted from CLI arguments."""
+    def __init__(self, budget: PaidBudgetTracker, logical_key: str, target_id: str):
+        self.budget = budget
+        self.logical_key = logical_key
+        self.target_id = target_id
+        self.request_id: str | None = None
+
+
+class _NoPaidRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class PaidBudgetTracker:
     """Thread-safe persistent paid API budget & key-pool failover ledger."""
 
@@ -117,8 +201,12 @@ class PaidBudgetTracker:
         max_extracts: int,
         ledger_path: Path | None = None,
         resume: bool = False,
+        provider: str | None = None,
     ) -> None:
         self.allow_paid = allow_paid
+        self.requested_paid = allow_paid
+        self.confirmations: list[dict[str, str]] = []
+        self.provider = provider
         self.max_searches = max(0, max_searches)
         self.max_extracts = max(0, max_extracts)
         self.searches_used = 0
@@ -126,6 +214,11 @@ class PaidBudgetTracker:
         self.exa_keys, _ = bs.get_exa_keys()
         self.parallel_keys, _ = bs.get_parallel_keys()
         self.firecrawl_keys, _ = bs.get_firecrawl_keys()
+        if provider:
+            if provider != "parallel":
+                self.parallel_keys = []
+            if provider != "exa":
+                self.exa_keys = []
         self.disabled_keys: set[str] = set()
         self.calls: list[dict[str, Any]] = []
         self._lock = threading.Lock()
@@ -185,18 +278,30 @@ class PaidBudgetTracker:
                 return "blocked_uncertain", None
             return "miss", None
 
-    def reserve_attempt(self, kind: str, logical_key: str, provider: str, target_id: str) -> str | None:
-        """Persist an in-flight reservation BEFORE sending any real HTTP request."""
+    def reserve_attempt(self, attempt: _PaidAttempt, url: str, payload: dict[str, Any],
+                        deadline: float | None = None) -> str | None:
+        """Serialize prompts and reservations. Approval applies only to this HTTP attempt."""
+        provider, kind = _PAID_ENDPOINTS[url]
+        logical_key, target_id = attempt.logical_key, attempt.target_id
         with self._lock:
-            if not self.allow_paid:
+            if not self.allow_paid or attempt.request_id or (self.provider and self.provider != provider):
+                return None
+            used, limit = ((self.searches_used, self.max_searches) if kind == "search"
+                           else (self.extracts_used, self.max_extracts))
+            if used >= limit:
+                return None
+            remaining = 60.0 if deadline is None else min(60.0, deadline - time.monotonic())
+            decision = _confirm_paid(_paid_message(provider, kind, payload, used, limit), remaining)
+            if deadline is not None and time.monotonic() >= deadline:
+                decision = "timeout"
+            self.confirmations.append({"provider": provider, "kind": kind, "decision": decision})
+            if decision != "confirmed":
+                # Also stop fallback providers and workers waiting on this same lock.
+                self.allow_paid = False
                 return None
             if kind == "search":
-                if self.searches_used >= self.max_searches:
-                    return None
                 self.searches_used += 1
             else:
-                if self.extracts_used >= self.max_extracts:
-                    return None
                 self.extracts_used += 1
             req_id = f"req-{len(self._reservations) + 1}-{uuid.uuid4().hex[:6]}"
             self._reservations.append({
@@ -215,6 +320,7 @@ class PaidBudgetTracker:
                 "ts": time.time(),
             }
             self._persist_ledger_unlocked()
+            attempt.request_id = req_id
             return req_id
 
     def finalize_attempt(
@@ -259,7 +365,10 @@ class PaidBudgetTracker:
     def summary(self) -> dict[str, Any]:
         with self._lock:
             return {
-                "paid_enabled": self.allow_paid,
+                "paid_requested": self.requested_paid,
+                "paid_enabled": self.allow_paid and bool(self.confirmations),
+                "provider_filter": self.provider,
+                "confirmations": list(self.confirmations),
                 "searches_used": self.searches_used,
                 "max_searches": self.max_searches,
                 "extracts_used": self.extracts_used,
@@ -278,7 +387,14 @@ def _http_post_json(
     timeout: float = 20,
     min_interval: float = 0.2,
     deadline: float | None = None,
+    attempt: _PaidAttempt | None = None,
 ) -> tuple[int, dict[str, Any] | None, str]:
+    # Every paid transport, including fallback and retries, must pass this gate.
+    if url in _PAID_ENDPOINTS:
+        if attempt is None or not attempt.budget.reserve_attempt(attempt, url, payload, deadline):
+            return 0, None, "paid_not_confirmed"
+    elif attempt is not None or not url.startswith("https://api.semanticscholar.org/graph/v1/paper/batch?"):
+        return 0, None, "unexpected_post_endpoint"
     parsed = urllib.parse.urlparse(url)
     host = parsed.netloc.lower()
     try:
@@ -296,7 +412,10 @@ def _http_post_json(
     body = json.dumps(payload).encode("utf-8")
     try:
         req = urllib.request.Request(url, data=body, headers=req_headers, method="POST")
-        with urllib.request.urlopen(req, timeout=eff_t) as resp:
+        # A paid confirmation never follows a redirect or retries via another transport.
+        opener = (urllib.request.build_opener(_NoPaidRedirect()).open
+                  if url in _PAID_ENDPOINTS else urllib.request.urlopen)
+        with opener(req, timeout=eff_t) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             try:
                 return resp.status, json.loads(raw), ""
@@ -310,7 +429,7 @@ def _http_post_json(
             pass
         return exc.code, None, bs._redact_secrets(err_body or f"HTTP {exc.code}")
     except urllib.error.URLError as exc:
-        if isinstance(exc.reason, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(exc.reason):
+        if url not in _PAID_ENDPOINTS and (isinstance(exc.reason, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(exc.reason)):
             return _curl_post_json(url, body, req_headers, eff_t, deadline=deadline)
         return 0, None, bs._redact_secrets(str(exc.reason))
     except Exception as exc:  # noqa: BLE001
@@ -324,6 +443,8 @@ def _curl_post_json(
     timeout: float,
     deadline: float | None = None,
 ) -> tuple[int, dict[str, Any] | None, str]:
+    if url in _PAID_ENDPOINTS:
+        return 0, None, "paid_retry_not_allowed"
     import shutil
     curl_bin = shutil.which("curl")
     if not curl_bin:
@@ -351,6 +472,7 @@ def _curl_post_json(
             proc = subprocess.run(
                 [curl_bin, "-sS", "--max-time", max_time_arg, "-X", "POST", "-w", "\n%{http_code}", "--config", tf.name, "--data-binary", "@-"],
                 input=body,
+                env=bs._child_env(),
                 capture_output=True,
                 timeout=eff_t + 0.5,
                 check=False,
@@ -1160,14 +1282,18 @@ def search_openreview_forum(
             continue
         sim = _title_similarity(clean_t, nt)
         nau = _val(c, "authors") or []
-        au_ov = _author_overlap(authors, nau) if (authors and nau) else 1.0
-        if sim < 0.72 and not (sim >= 0.50 and au_ov >= 0.60):
+        # A shared subtitle or method name does not establish paper identity.
+        # Require independent author agreement for any non-exact title.
+        exact = bs._normalize_title(clean_t) == bs._normalize_title(nt)
+        if not exact and (sim < 0.50 or _author_overlap(authors, nau) < 0.60):
+            continue
+        if exact and _author_surnames(authors) and _author_surnames(nau) and not _author_overlap(authors, nau):
             continue
         venue = bs._clean_text(_val(c, "venue"))
         venueid = bs._clean_text(_val(c, "venueid"))
         # Prefer peer-reviewed conference forums over CoRR mirrors
         bonus = 0.2 if (venue and "corr" not in venue.lower() and "dblp.org/journals/corr" not in venueid.lower()) else 0.0
-        score = sim + bonus
+        score = sim + bonus + (1.0 if exact else 0.0)
         if score > best_score:
             best_score = score
             v_norm, tier = _canonical_venue(venue)
@@ -1215,9 +1341,7 @@ def _paid_parallel_search(
         with budget._lock:
             if key in budget.disabled_keys:
                 continue
-        req_id = budget.reserve_attempt("search", lkey, "parallel", target_id)
-        if not req_id:
-            break
+        attempt = _PaidAttempt(budget, lkey, target_id)
         code, data, err = _http_post_json(
             "https://api.parallel.ai/v1/search",
             {
@@ -1231,7 +1355,11 @@ def _paid_parallel_search(
             timeout=12,
             min_interval=0.15,
             deadline=deadline,
+            attempt=attempt,
         )
+        req_id = attempt.request_id
+        if not req_id:
+            break
         if code in (401, 402, 403):
             with budget._lock:
                 budget.disabled_keys.add(key)
@@ -1269,9 +1397,7 @@ def _paid_exa_search(
         with budget._lock:
             if key in budget.disabled_keys:
                 continue
-        req_id = budget.reserve_attempt("search", lkey, "exa", target_id)
-        if not req_id:
-            break
+        attempt = _PaidAttempt(budget, lkey, target_id)
         body: dict[str, Any] = {
             "query": query[:600],
             "type": "auto",
@@ -1287,7 +1413,11 @@ def _paid_exa_search(
             timeout=12,
             min_interval=0.15,
             deadline=deadline,
+            attempt=attempt,
         )
+        req_id = attempt.request_id
+        if not req_id:
+            break
         if code in (401, 402, 403):
             with budget._lock:
                 budget.disabled_keys.add(key)
@@ -1329,9 +1459,7 @@ def _paid_extract_pages(
         with budget._lock:
             if key in budget.disabled_keys:
                 continue
-        req_id = budget.reserve_attempt("extract", lkey, "parallel", target_id)
-        if not req_id:
-            break
+        attempt = _PaidAttempt(budget, lkey, target_id)
         code, data, err = _http_post_json(
             "https://api.parallel.ai/v1beta/extract",
             {
@@ -1344,7 +1472,11 @@ def _paid_extract_pages(
             timeout=15,
             min_interval=0.15,
             deadline=deadline,
+            attempt=attempt,
         )
+        req_id = attempt.request_id
+        if not req_id:
+            break
         if code in (401, 402, 403):
             with budget._lock:
                 budget.disabled_keys.add(key)
@@ -1375,9 +1507,7 @@ def _paid_extract_pages(
             with budget._lock:
                 if key in budget.disabled_keys:
                     continue
-            req_id = budget.reserve_attempt("extract", lkey, "exa", target_id)
-            if not req_id:
-                break
+            attempt = _PaidAttempt(budget, lkey, target_id)
             code, data, err = _http_post_json(
                 "https://api.exa.ai/contents",
                 {"urls": clean_urls, "text": {"maxCharacters": 28000}, "livecrawl": "fallback"},
@@ -1385,7 +1515,11 @@ def _paid_extract_pages(
                 timeout=15,
                 min_interval=0.15,
                 deadline=deadline,
+                attempt=attempt,
             )
+            req_id = attempt.request_id
+            if not req_id:
+                break
             if code in (401, 402, 403):
                 with budget._lock:
                     budget.disabled_keys.add(key)
@@ -1931,6 +2065,8 @@ def _input_fingerprint(parsed_inputs: list[dict[str, Any]]) -> str:
             "arxiv": p.get("arxiv_id", ""),
             "pmid": p.get("pmid", ""),
             "title": p.get("title", ""),
+            "authors": p.get("authors", ""),
+            "openreview_match_version": 2,
         }
         for p in parsed_inputs
     ]
@@ -2355,6 +2491,12 @@ def resolve_papers(
             if not formal_year and s2_yr and s2_yr != v1_yr:
                 formal_year = s2_yr
 
+        # A title search must never replace a different, directly linked forum.
+        linked_forum = re.search(r"openreview\.net/forum\?id=([A-Za-z0-9_-]+)", formal_url)
+        known_forum = p.get("openreview_id") or (linked_forum.group(1) if linked_forum else "")
+        if or_hit and known_forum and or_hit.get("forum_id") != known_forum:
+            or_hit = None
+            local_statuses["openreview"] = "id_mismatch"
         or_accepted = bool(or_hit and not or_hit["is_corr_mirror"] and not or_hit["is_withdrawn"] and not or_hit["is_rejected"])
         if or_hit and or_hit.get("is_withdrawn"):
             is_retracted = True
@@ -2998,7 +3140,7 @@ def run_bib_upgrade(
         "|---|---|---|---|---|---:|---|",
     ]
     for r in report_rows:
-        doi_disp = r["doi"] or (f"(无正式DOI · {r['preprint_doi']})" if r["preprint_doi"] else "—")
+        doi_disp = r["doi"] or (f"(无正式DOI，{r['preprint_doi']})" if r["preprint_doi"] else "—")
         md_lines.append(f"| `{r['citekey']}` | {r['action']} | `{r['lifecycle_stage']}` | {r['old_venue']} | {r['new_venue']} | {r['new_year']} | {doi_disp} |")
     report_md_path = target_bib.parent / "bib_upgrade_report.md"
     bs._atomic_write_text(report_md_path, "\n".join(md_lines) + "\n")
@@ -3283,6 +3425,16 @@ def _write_evolve_outputs(
     }
 
 
+def _portable_path(path_str: str, base_dir: Path) -> str:
+    try:
+        rel = Path(os.path.relpath(path_str, base_dir)).as_posix()
+    except ValueError:
+        return Path(path_str).name
+    if rel.startswith("../..") or os.path.isabs(rel):
+        return Path(path_str).name
+    return rel
+
+
 def main() -> int:
     bs._configure_stdio()
     t_start = time.monotonic()
@@ -3300,7 +3452,9 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="Re-check even published_confirmed entries on --refresh.")
     parser.add_argument("--no-deep-diff", action="store_true", help="Skip full-text HTML/TeX/XML structural diff.")
     parser.add_argument("--max-deep-pairs", type=int, default=6, help="Max paired papers to run full-text diff on (default: 6).")
-    parser.add_argument("--no-paid", action="store_true", help="Disable Exa/Parallel paid API calls.")
+    parser.add_argument("--allow-paid", action="store_true", help="Request a local confirmation before each paid API call. Never authorizes payment by itself.")
+    parser.add_argument("--paid-provider", choices=("exa", "parallel"), help="Restrict paid attempts to this provider.")
+    parser.add_argument("--no-paid", action="store_true", help="Disable Exa/Parallel paid API calls (default; overrides --allow-paid).")
     parser.add_argument("--max-paid-searches", type=int, default=10, help="Hard cap on paid search API calls (default: 10).")
     parser.add_argument("--max-paid-extracts", type=int, default=6, help="Hard cap on paid extract API calls (default: 6).")
     parser.add_argument("--max-targets", type=int, default=20, help="Max targets processed per invocation (default: 20).")
@@ -3403,6 +3557,10 @@ def main() -> int:
             worker_cmd.append("--force")
         if args.no_deep_diff:
             worker_cmd.append("--no-deep-diff")
+        if args.allow_paid and not args.no_paid:
+            worker_cmd.append("--allow-paid")
+            if args.paid_provider:
+                worker_cmd.extend(["--paid-provider", args.paid_provider])
         if args.no_paid:
             worker_cmd.append("--no-paid")
         if args.resume:
@@ -3470,7 +3628,8 @@ def main() -> int:
 
     bs.load_credentials(args.env_file)
     budget = PaidBudgetTracker(
-        allow_paid=not args.no_paid,
+        allow_paid=bool(args.allow_paid and not args.no_paid),
+        provider=args.paid_provider,
         max_searches=args.max_paid_searches,
         max_extracts=args.max_paid_extracts,
         ledger_path=out_dir / "paid_budget_ledger.json",
@@ -3498,7 +3657,7 @@ def main() -> int:
         written = _write_evolve_outputs(
             bib_res["items"], out_dir, args.prefix, f"bib-upgrade:{Path(args.bib).name}", budget,
             extra_meta={
-                "upgraded_bib": bib_res["upgraded_bib"],
+                "upgraded_bib": _portable_path(bib_res["upgraded_bib"], out_dir),
                 "upgraded_count": bib_res["upgraded_count"],
                 "truncated_targets": bib_res["truncated_targets"],
                 "rows": bib_res["rows"],

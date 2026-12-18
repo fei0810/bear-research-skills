@@ -31,7 +31,7 @@
   ```
 - **产物目录优先级**：原始检索输出 `*.json` 与运行账本 `run_ledger.json` 按 `--out` > `BEAR_OUTPUT_DIR` > `BEAR_RUN_DIR` > 临时目录 `<tmp>/bear-research-runs/<run_id>/.raw` 解析；常规技能运行建议显式传 `--out "./<ascii-slug>/.raw"`，不要向项目根目录创建 `out/`。
 - **原始结果 Schema 与隔离**：`bear_search.py` 与 `bear_evolve.py` 写出的原始 JSON 均带 `record_type`（`bear_search_result` / `bear_evolve_result`）与唯一 `attempt_id`（如 `q1#1`），彻底与 `report_spec.json`、`run_ledger.json`、`evolve_checkpoint.json` 隔离。
-- 若宿主的技能目录路径未知，可先用一行命令在 `~/.claude/skills`、`~/.agents/skills`、`~/.claude/plugins` 或当前工作区 `.agents/skills` / `.claude/skills` 定位 `bear_search.py`。
+- 以宿主已加载的技能目录为准。玻尔项目安装通常位于当前工作空间的 `.bohrium/skills/`。不要为定位脚本扫描主目录或申请提权。
 
 ---
 
@@ -40,27 +40,18 @@
 ### Step 0：前置探测（严格只读，零副作用）
 
 ```bash
-python3 "$SKILL_DIR/scripts/bear_search.py" --check
+python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest
 ```
 
-该命令为**严格只读探测**（不写入 `~/.bear-research/.env`、不写缓存、不自动触发登录或网络刷新，仅输出脱敏后的环境变量与工具状态），探测本地 `~/.bear-research/.env`、`~/.env`、进程环境变量及 `bohr-cli` / `sci` / 开源引擎 Key（**绝不打印明文密钥**）。如需首次安全生成或补齐 `~/.bear-research/.env` 空配置模板（不覆盖已有 Key），单独显式执行 `--init-env`（禁止与 `--check` 混用）：
+体检会查询玻尔检索额度，不执行论文检索，不写模板、缓存或登录状态。普通任务首次最多用一句 `onboarding_notice` 说明当前通道，随即执行。不要重复转述、列出缺少的 Key、等用户配置或申请提权。预印本核查使用独立公开源，不要将玻尔就绪说成已经完成核查。优先使用可用的玻尔 CLI，其次兼容旧版 `sci`，也可用公开文献库。是否实际连通，以本次检索结果为准。
 
-```bash
-python3 "$SKILL_DIR/scripts/bear_search.py" --init-env
-```
+**用户主动问设置时**才运行 `--check --onboarding --digest`，根据 `credentials.config_file.status` 区分可读（`readable`）、不存在（`missing`）和不可读（`unavailable`）。无法读取不能推断为没有配置。已就绪时无需额外 Key，网络故障与额度不足不能靠反复登录解决。玻尔可在个人终端运行 `bohr auth login` 用浏览器登录。若需个人 Key，[玻尔账户与安全](https://www.bohrium.com/settings/account)里的 AccessKey 对应 `BOHR_ACCESS_KEY`，[OpenAlex 设置](https://openalex.org/settings/api)对应 `OPENALEX_API_KEY`，都不填在模型的「自有 API」里。
 
-- **首次运行环境引导（`first_run == true` 或返回 `onboarding_notice`）**：若 `--check` 返回 `onboarding_notice` 非空（例如未检测到 `bohr-cli` 或未登录），Agent **应在汇报进展时一次性完整透出该提示**（含 `bohr-cli` 介绍 <https://www.bohrium.com/bohr-cli/intro>、安装命令 `npm install -g @dptech-corp/bohr-cli`、AccessKey 获取 <https://www.bohrium.com/settings/account>、`--init-env` 配置说明、公开引擎可选提速 Key 清单，以及**“若暂不配置将自动采用公开免费引擎检索，但深度与重排质量会有折扣”**的说明）。
-- **零阻塞继续**：给出该提示后**立即继续执行 Round 1 检索，严禁停步等待用户安装完才开工**。
-- 非首次运行可通过 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --onboarding` 重看完整配置指引。
+如果 `credentials.config_file.status` 为 `unavailable`，不提权，不建议换到工作空间或改名保存密钥。玻尔可继续用已就绪的通道或公开源。配置文件说明仅适用于可以读取它的个人终端。默认个人文件为 `~/.bear-research/.env`，仅用户明确要求时运行 `--init-env`，成功后告知实际目录，用户自行在本机纯文本编辑器中填写并保存。不查看文件内容，不发到聊天，不上传、不提交。
 
-1. **首选通道：`bohr-cli`（玻尔命令行工具）**
-   - 详细介绍见 <https://www.bohrium.com/bohr-cli/intro>。当 `bohr.ready == true` 时优先使用，支持 `ultra_low` / `low` / `mid` / `high` 模式；若未配置可从 <https://www.bohrium.com/settings/account> 获取 AccessKey 后执行 `bohr auth login --ak "<AccessKey>"`。
-2. **兼容通道：老版本 `sci` CLI（自动向后兼容）**
-   - 若本机尚未迁移至 `bohr-cli`，但保留了旧版可运行的 `sci` CLI 登录态，脚本会自动作为第二顺位兼容承接；若旧版接口报错或不可达，则自动无缝滑落至第三顺位开源引擎，不中断检索。
-3. **开源与预印本备选通道：八大开源与免费额度英文引擎（零配置可用，有 Key 自动提速）**
-   - 统一涵盖 `pubmed`、`europepmc`、`openalex`、`crossref`、`arxiv`、**`biorxiv`**、**`medrxiv`**、`s2`（Semantic Scholar）八个开源/公开学术引擎。
-   - **近两年预印本融合机制**：在 `--backend auto` 主力走 `bohr-cli` 且携带 `--recent-years`（如 `-r` 近 2 年抢发排查）时，脚本会自动追加一轮 **`biorxiv + medrxiv + arxiv` 预印本并发扫库**并与主通道按 DOI/标题去重融合，避免遗漏刚上线尚未被常规索引收录的生物医学预印本。
-   - **有 Key 提速，无 Key 走免费额度**：脚本主动探测 `~/.bear-research/.env`、`~/.env` 及环境变量中是否配置了 `OPENALEX_API_KEY`、`NCBI_API_KEY`、`S2_API_KEY`、`CROSSREF_MAILTO`；已配置则自动切换高配额/专属通道，未配置时默认走免 Key 免费额度（若 `bohr-cli` 未配置，用 1 句话轻量提示，绝不阻塞任务）。
+复查时只报告识别到的字段来源 `credentials.detected_sources` 与 `bohr.ready`。字段存在不能证明服务验证成功。按服务依次读取进程环境、用户指定的 `--env-file`、插件的 `retrieval-keys.json`、同目录的 `.env`、`~/.bear-research/.env`、`~/.env`。每项服务及其别名只采用最先有值的一层。不主动加载项目配置。指定私人文件时，复查、检索与追更使用同一参数。
+
+用户问如何配置检索 Key 时，若安装了带「设置 → 检索资源与密钥」的 DSH 插件，优先引导在对应服务中「设置 → 获取密钥」，用户自行保存。模型密钥单独在 DSH「设置 → 模型」填写。新版脚本自动读取同一系统账户的 `~/.bear-research/retrieval-keys.json`，如指定 `BEAR_STATE_DIR` 则双方需使用同一绝对目录。`credentials.config_file.retrieval_status` 单独表示该文件是否可读，不能用 `.env` 缺失判断插件配置。只运行脚本体检，不直接读取密钥文件。
 
 ### 开源引擎学科路由建议（`--sources`）
 
@@ -71,10 +62,12 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --init-env
 
 ### 可选付费增强通道（`EXA_API_KEY` / `PARALLEL_API_KEY`）
 
+普通检索、报告追问和首次使用不主动推荐付费服务。只有用户问配置或论文版本追踪确需补查时，说明 [Exa](https://dashboard.exa.ai/api-keys) 和 [Parallel](https://platform.parallel.ai/) 的用途、费用由对应服务商收取、可继续用公开库。没有插件时让用户自己在本机个人配置里填对应字段。已保存、询问价格、同意联网和同意生成报告都不授权付费。先说明本次可能用到的服务、用途和调用上限，单独取得本次同意。限定一家服务时必须使用 `--paid-provider exa` 或 `--paid-provider parallel`。
+
 - 供 `bear-paper-evolve`（`scripts/bear_evolve.py`）在免费开放学术源（arXiv / OpenAlex / S2 / Crossref / OpenReview / bioRxiv）遇盲区时**按需补充**：
   1. 穿透非 OpenReview 最新顶会日程页（如 `neurips.cc/virtual`、`openaccess.thecvf.com`、`aclanthology.org`）与官方 GitHub 录用声明；
   2. 提取公开 OpenReview 论坛同行评议意见与出版社 OA 网页正文 Markdown。
-- **零阻塞与硬预算上限**：未配置 `EXA_API_KEY` / `PARALLEL_API_KEY`（或传入 `--no-paid`）时，自动降级为纯免费公开学术源完成溯源与结构化 Diff；单次调用默认硬封顶 `--max-paid-searches 10`、`--max-paid-extracts 6`，且仅在免费强 ID 未能闭环时触发。
+- **逐次确认**。`bear_evolve.py` 默认关闭付费。`--allow-paid` 只请求本机窗口，`--no-paid` 优先。明确传入本次同意的 `--max-paid-searches` 和 `--max-paid-extracts`，不用的设为 0，未指定时脚本上限分别为 10 和 6。每个请求都须由用户本人确认，一次提取可能包含多个网页。macOS 请提示用户填数字 `1` 并点击「仅同意这一次」。重试、切换服务和续跑也要重新确认。不得代点、模拟确认、绕过脚本或直接调用付费接口。取消、超时或无法弹窗后，本次运行停止付费。依照 `paid_usage.confirmations` 报告是否获准，实际预留次数见 `searches_used` 与 `extracts_used`，不能据此推断服务商结算。
 
 ---
 
@@ -121,11 +114,14 @@ python3 "$SKILL_DIR/scripts/bear_search.py" "<english_query>" \
 
 ### 同轮多角度批量并发（推荐每轮拆为 `queries_r1.json`、`queries_r2.json`…）
 
-将本轮多条查询写入 `./<slug>/.raw/queries_r1.json` 后单次调度执行，脚本会在单进程内按主机速率令牌桶统一调度并发（避免击穿 PubMed/arXiv 限流），并仅返回精简摘要供模型审阅决策下一轮：
+同一轮的独立问题放在一个查询文件里，保持每条查询的 ID 和阶段标记稳定。默认并发 3 条，上限 4 条。若某条要用 `recent_years` 补查预印本，且它与主问题同等重要，把它和两条核心查询排在前三位。脚本按文件顺序提交，较慢的请求可以和其他请求同时进行。不要启动多个进程抢跑下一轮，否则不能共享进程内的限速，也可能错过首轮识别出的新术语。
+
+同一目录下的 360 秒累计上限仅覆盖 Bear 检索批次。宿主的其他搜索、模型阅读与写作、文档保存和最终回复均需另计。若有交付时限，按剩余时间决定是否追加可选检索，给写作、校验和回复留出时间。用一次 `--show` 读取多篇关键摘要，能复用的题录不反复搜索。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_search.py" \
   --queries-file "./<slug>/.raw/queries_r1.json" \
+  --workers 3 --digest \
   --out "./<slug>/.raw"
 ```
 

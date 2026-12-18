@@ -78,6 +78,9 @@ def sync_all() -> None:
     print(f"Synced {len(src_scripts)} scripts and {len(src_refs)} references into {len(SKILL_NAMES)} execution skills.")
 
 
+SEPARATOR_DOTS = tuple(map(chr, (0x00B7, 0x2022, 0x2027, 0x2219, 0x30FB)))
+
+
 def _readme_outside_changelog(text: str) -> str:
     marker = "## 版本更新说明"
     idx = text.find(marker)
@@ -280,6 +283,12 @@ def check_all() -> int:
         for bad in FORBIDDEN_GLOBAL:
             if bad in low:
                 errors.append(f"Forbidden phrase '{bad}' in {path}")
+
+    # User-facing output and docs never use separator dots (U+00B7 and look-alikes).
+    for path in [*scan_targets, *src_scripts, *sorted((ROOT / "docs").rglob("*.md")), *sorted((ROOT / "docs").rglob("*.html")),
+                 *[src for src, _ in MANIFEST_PAIRS]]:
+        if path.is_file() and any(ch in path.read_text(encoding="utf-8") for ch in SEPARATOR_DOTS):
+            errors.append(f"Forbidden separator dot in {path}")
 
     if errors:
         for e in errors:

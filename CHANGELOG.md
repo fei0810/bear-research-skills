@@ -1,6 +1,13 @@
 # Changelog
 
-Bear Research for DSH and Bear Research Skills are versioned separately. The DSH packages below bundle Skills 1.3.0.
+Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.5.0 bundles Skills 1.4.0.
+
+## [DSH 0.5.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.5.0) and [Skills 1.4.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.4.0) (2026-12-18)
+
+- Manage seven retrieval settings in DSH separately from model credentials. Updated standalone skills read the same local settings. Environment variables and explicit environment files retain priority.
+- Disable paid paper tracking by default. The shared transport requires local confirmation before each Exa or Parallel request, including retries. Cancellation, timeout and unavailable dialogs stop further paid attempts for that run. Added a provider filter and confirmation history without key values.
+- Show credential sources in read-only checks, avoid creating templates on startup and preserve public search when private settings are unavailable. Improved rendering for multiple evidence labels while retaining older report previews.
+- Update standalone installations separately. Earlier releases do not gain the new protections from installing the DSH plugin.
 
 ## [DSH 0.4.1](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.1) (2026-12-18)
 

@@ -29,6 +29,21 @@ def _mock_s2_timeout(*args, **kwargs):
 
 
 class TestEvolveReliability(unittest.TestCase):
+    def test_openreview_near_titles_cannot_supply_another_papers_year(self):
+        title = "LoRA: Low-Rank Adaptation of Large Language Models"
+        other = {"id": "other", "content": {
+            "title": {"value": "QA-LoRA: Quantization-Aware Low-Rank Adaptation of Large Language Models"},
+            "venue": {"value": "ICLR 2024 poster"}, "authors": {"value": ["Yuhui Xu", "Xin Chen"]}}}
+        authors = "Edward Hu and Weizhu Chen and Yelong Shen"
+        with patch.object(be, "_get_json", return_value={"notes": [other]}):
+            self.assertIsNone(be.search_openreview_forum(title, authors)[0])
+            self.assertIsNone(be.search_openreview_forum(title)[0])
+        good = {"id": "right", "content": {
+            "title": title, "venue": "ICLR 2022 poster", "authors": ["Edward Hu", "Weizhu Chen"]}}
+        with patch.object(be, "_get_json", return_value={"notes": [other, good]}):
+            hit = be.search_openreview_forum(title, authors)[0]
+            self.assertEqual((hit["forum_id"], hit["year"]), ("right", "2022"))
+
     def test_paid_ledger_reserves_before_http_and_prevents_double_bill_on_resume(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             ledger_path = Path(td) / "paid_budget_ledger.json"
@@ -43,7 +58,9 @@ class TestEvolveReliability(unittest.TestCase):
                 lkey = tracker1.make_logical_key("conf_search", {"title": "Test Paper"}, "t1")
                 self.assertEqual(tracker1.lookup_logical_op(lkey), ("miss", None))
 
-                req_id = tracker1.reserve_attempt("search", lkey, "exa", "t1")
+                with patch.object(be, "_confirm_paid", return_value="confirmed"):
+                    req_id = tracker1.reserve_attempt(be._PaidAttempt(tracker1, lkey, "t1"),
+                                                      "https://api.exa.ai/search", {"query": "Test Paper"})
                 self.assertIsNotNone(req_id)
                 # Ledger must already reflect in_flight BEFORE HTTP finishes
                 doc_mid = json.loads(ledger_path.read_text(encoding="utf-8"))
@@ -287,6 +304,56 @@ class TestEvolveReliability(unittest.TestCase):
                 be.run_watchlist(wl_path, [be._parse_identifier("2501.00009")], refresh=True, force=False, budget=budget, deep_diff=False)
             saved = json.loads(wl_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["entries"][0]["last_checked_at"], "2026-12-01T00:00:00Z")
+
+    def test_cli_paid_is_off_by_default_and_requires_allow_paid(self) -> None:
+        import os
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as td:
+            bib_in = Path(td) / "refs.bib"
+            bib_in.write_text("@article{k1, title={Already Published Paper}, year={2020}, journal={Nature}}", encoding="utf-8")
+            env = dict(os.environ)
+            env["EXA_API_KEY"] = "fake-exa-key-9999"
+            env["HOME"] = td
+
+            # Default run without --allow-paid: paid budget must be disabled (max_searches=0 / allow_paid=False)
+            out1 = Path(td) / "out1"
+            r1 = subprocess.run(
+                [sys.executable, "-B", str(SCRIPTS_DIR / "bear_evolve.py"), "--bib", str(bib_in), "--out", str(out1)],
+                capture_output=True, text=True, env=env, timeout=20,
+            )
+            self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+            d1 = json.loads(r1.stdout)
+            self.assertFalse(d1["paid_usage"]["paid_enabled"])
+
+            # --allow-paid requests interactive confirmation, while --no-paid overrides --allow-paid
+            out2 = Path(td) / "out2"
+            r2 = subprocess.run(
+                [sys.executable, "-B", str(SCRIPTS_DIR / "bear_evolve.py"), "--bib", str(bib_in), "--out", str(out2), "--allow-paid", "--no-paid"],
+                capture_output=True, text=True, env=env, timeout=20,
+            )
+            self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+            d2 = json.loads(r2.stdout)
+            self.assertFalse(d2["paid_usage"]["paid_enabled"])
+
+            out3 = Path(td) / "out3"
+            r3 = subprocess.run(
+                [sys.executable, "-B", str(SCRIPTS_DIR / "bear_evolve.py"), "--bib", str(bib_in), "--out", str(out3), "--allow-paid"],
+                capture_output=True, text=True, env=env, timeout=20,
+            )
+            self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+            d3 = json.loads(r3.stdout)
+            self.assertTrue(d3["paid_usage"]["paid_requested"])
+            self.assertFalse(d3["paid_usage"]["paid_enabled"])
+
+    def test_portable_path_falls_back_to_basename_for_distant_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td) / "a" / "b" / "c" / ".raw"
+            base.mkdir(parents=True)
+            distant = Path(td) / "other" / "references_upgraded.bib"
+            self.assertEqual(be._portable_path(str(distant), base), "references_upgraded.bib")
+            nearby = Path(td) / "a" / "b" / "c" / "references_upgraded.bib"
+            self.assertEqual(be._portable_path(str(nearby), base), "../references_upgraded.bib")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
       'bear-scoop': ['选题查重', 'Check novelty', '检索最相似的已发表论文和预印本，判断选题的新意。', 'Check novelty against similar papers and preprints.'],
       'bear-propose': ['开题评估', 'Assess a proposal', '评估选题的新意、前提依据与主要风险。', 'Assess novelty, supporting evidence and risks.'],
       'bear-paper-evolve': ['论文追踪', 'Track versions', '核对预印本与发表版本，保留原引用键。', 'Check preprints against published papers and preserve citation keys.'],
-      check: ['环境体检', 'Check setup', '请用 bear-research 只执行检索环境体检（--check）。仅报告可用渠道和缺失项，不展示密钥，不发起文献检索，不创建文件。', 'Use bear-research only for a read-only setup check (--check). List available and missing channels. Do not show keys, search for papers or create files.']
+      check: ['环境体检', 'Check setup', '请用 bear-research 只执行检索环境体检（--check --digest）。仅报告可用渠道和各配置项的实际来源，不展示密钥，不发起文献检索，不创建文件。', 'Use bear-research only for a read-only setup check (--check --digest). List available channels and effective configuration sources. Do not show keys, search for papers or create files.']
     }
     const options = { source: ['auto', 'open'], depth: ['standard', 'quick'], language: ['zh', 'en'] }
     const copy = {
@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
       sourceHint: ['自动选源优先使用可用的玻尔或 sci。仅公开来源会要求跳过这些渠道及付费增强。', 'Automatic prefers available Bohrium or sci tools. Public only requests public indexes without paid enrichment.'],
       depthHint: ['一轮初查只做一次检索或版本核对，并说明证据缺口。常规调研遵循所选技能的预算。', 'One pass requests a single search or version check with evidence gaps noted. Standard follows the skill budget.'],
       languageHint: ['保留论文原题、原始摘要与引用标识。', 'Keep original titles, abstracts and citation identifiers.'],
-      local: ['只在本客户端保存这三项偏好，不保存问题或密钥。直接发送普通消息不会自动附加偏好。', 'Only these choices are stored on this client. Questions and keys are not stored. Ordinary messages are unchanged.'],
+      local: ['本页只保存三项偏好。检索密钥请到「检索资源与密钥」设置。直接发送普通消息不会自动附加偏好。', 'This page saves only these preferences. Manage keys in Search sources and keys. Ordinary messages are unchanged.'],
       reset: ['恢复默认', 'Restore defaults'], volatile: ['本地存储不可用，设置仅本次生效。', 'Storage unavailable. Changes apply until reload.'],
       openRule: ['仅用公开来源，不调用玻尔、sci 或付费增强。', 'Use public indexes only. Skip Bohrium, sci and paid enrichment.'],
       quickRule: ['只做一轮初查，至多一次检索或版本核对，不追加查询，明确证据缺口。', 'Make at most one search or version check, with no follow-up queries. State evidence gaps.'],
@@ -203,6 +203,7 @@ window.__ModuleLoader__.load({
         registerReportCenter(ctx, require('react'), createReportReader, locales, tasks, styles)
         ctx.effect(() => prefs.listen())
         ctx.effect(() => ctx.locale.register(ns, locales))
+        ctx.slots.inject('settings.section', () => installResourcePage(ctx, require('react'), ns))
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section', id: 'bear-research', label: () => 'Bear Research',
           order: 65, locale: ns, inject: () => ({ prefs })

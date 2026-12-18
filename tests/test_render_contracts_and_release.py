@@ -67,6 +67,49 @@ class TestRenderContractsAndRelease(unittest.TestCase):
                 ver_res = self._run_render(["--verify-output", str(case_dir)])
                 self.assertEqual(ver_res.returncode, 0, f"{skill} verify failed: {ver_res.stdout}\n{ver_res.stderr}")
 
+    def test_potential_energy_and_word_boundary_are_not_jargon(self):
+        with tempfile.TemporaryDirectory() as td:
+            spec = self._prepare_raw_dir(td) / "report_spec.json"
+            data = copy.deepcopy(self.all_specs["bear-onboard"])
+            for sentence, code in [
+                ("它决定零样本优势能否被解释为泛化，而非数据重叠或单一指标选择。", 0),
+                ("研究者沿反应坐标计算势能面并比较不同构象之间的能垒。", 0),
+                ("本研究借助已有技术积累建立新的品牌势能。", 4),
+            ]:
+                with self.subTest(sentence=sentence):
+                    data["hubs"][0]["why_hub"] = sentence
+                    spec.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                    result = self._run_render(["--spec", str(spec), "--lint"])
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    if code:
+                        self.assertIn("品牌势能", result.stdout)
+
+    def test_onboard_cards_keep_all_overlapping_memberships(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw = self._prepare_raw_dir(td)
+            data = self.all_specs["bear-onboard"]
+            spec = raw / "report_spec.json"
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            r = self._run_render(["--spec", str(spec), "--out-dir", td])
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            page = (Path(td) / "report.html").read_text(encoding="utf-8")
+            self.assertIn("篇证据，1 条查询，", page)
+            self.assertIn("检索透明度账本 (1 条查询，", page)
+            # The four sample papers are all hubs, neighbors and timeline nodes.
+            self.assertEqual(page.count('data-obgrp="hub map trace"'), len(data["evidence"]))
+            self.assertEqual(page.count('<details class="folio"'), len(data["evidence"]))
+
+    def test_bad_synthesis_returns_field_error_instead_of_crashing(self):
+        with tempfile.TemporaryDirectory() as td:
+            spec_path = self._prepare_raw_dir(td) / "report_spec.json"
+            for value in (["short paragraph"], [{"wrong": "shape"}], {"themes": 1}, {"overview": "plain text"}):
+                spec = dict(self.all_specs["bear-support"], synthesis=value)
+                spec_path.write_text(json.dumps(spec), encoding="utf-8")
+                result = self._run_render(["--spec", str(spec_path), "--lint"])
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("synthesis", json.dumps(json.loads(result.stdout)))
+
     def test_two_phase_release_tamper_detection_and_recovery(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             raw_dir = self._prepare_raw_dir(td)
@@ -193,6 +236,25 @@ class TestRenderContractsAndRelease(unittest.TestCase):
             self.assertEqual(r_ang.returncode, 4)
             self.assertIn("invalid angle_index", r_ang.stdout)
 
+    def test_upgraded_citekeys_survive_cards_and_bib_export(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw = self._prepare_raw_dir(td, include_evolve=True)
+            data = copy.deepcopy(self.evolve_raw)
+            keys = ["2021_hu:original", "lin_2022_preprint", "dao.2023+v1"]
+            for item, key in zip(data["items"], keys):
+                item["evolve"]["bib_key"] = key
+                item["bib"] = "@article{legacy, title={Example}}"
+            (raw / "evolve_raw.json").write_text(json.dumps(data), encoding="utf-8")
+            spec = raw / "report_spec.json"
+            spec.write_text(json.dumps(self.all_specs["bear-paper-evolve"]), encoding="utf-8")
+            result = self._run_render(["--spec", str(spec), "--out-dir", td])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for output in ("references.bib", "report.md", "report.html"):
+                text = (Path(td) / output).read_text(encoding="utf-8")
+                for key in keys:
+                    self.assertIn(key, text, output)
+                self.assertNotIn("@article{legacy,", text)
+
     def test_union_find_bib_dedup_across_duplicate_paper_ids(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             raw_dir = Path(td) / ".raw"
@@ -268,6 +330,15 @@ class TestRenderContractsAndRelease(unittest.TestCase):
             s_ev2["evidence"][0]["evolve_analysis"]["modified_axes"] = {"bogus_axis": "made_up"}
             spec_path.write_text(json.dumps(s_ev2, ensure_ascii=False), encoding="utf-8")
             self.assertEqual(self._run_render(["--spec", str(spec_path), "--lint"]).returncode, 4)
+
+            # 7. non-dict verdict triggers structured lint error rather than AttributeError
+            s_bad_verdict = copy.deepcopy(self.all_specs["bear-support"])
+            s_bad_verdict["verdict"] = ["not-a-dict"]
+            spec_path.write_text(json.dumps(s_bad_verdict, ensure_ascii=False), encoding="utf-8")
+            r_bad_v = self._run_render(["--spec", str(spec_path), "--lint"])
+            self.assertEqual(r_bad_v.returncode, 4)
+            err_fields = {e["field"] for e in json.loads(r_bad_v.stdout).get("errors", [])}
+            self.assertIn("verdict", err_fields)
 
     def test_init_spec_merge_stdin_and_draft_cli(self) -> None:
         with tempfile.TemporaryDirectory() as td:

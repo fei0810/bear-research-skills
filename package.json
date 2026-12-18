@@ -1,6 +1,6 @@
 {
   "name": "dsh-bear-research",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Bear Research 文献调研。在 DSH 里检索文献、阅读报告、选中原文追问并回到阅读位置。",
   "type": "module",
   "author": "熊言熊语",
@@ -42,6 +42,7 @@
   },
   "files": [
     "dsh/index.mjs",
+    "dsh/credentials.mjs",
     "dsh/client.js",
     "dsh/cordis.patch.yml",
     "dsh/locale/*.json",

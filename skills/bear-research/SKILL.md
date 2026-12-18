@@ -4,14 +4,14 @@ description: >
   Interactive triage router and multi-stage workflow planner for the bear-research-skills suite.
   Use strictly for broad or ambiguous literature research requests, explicit invocations
   ("bear-research", "帮我做文献调研", "不知道用哪个 bear 技能", "规划调研路径"), suite-wide
-  environment diagnostics, or multi-skill plans. Do not use when intent unambiguously matches a
+  environment diagnostics ("首次使用", "Bear 的 API Key 在哪里填", "检查文献检索配置"), or multi-skill plans. Do not use when intent unambiguously matches a
   single specialized skill—defer directly to bear-support, bear-counter, bear-scoop, bear-map,
   bear-trace, bear-review, bear-onboard, bear-propose, or bear-paper-evolve.
 license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access when dispatching to execution skills. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # bear-research — 文献调研分诊路由与路径规划入口
@@ -73,16 +73,21 @@ metadata:
 - **争议定稿到引文升级**：`bear-review`（理清争议焦点与表述边界）→ `bear-paper-evolve`（升级手稿 `.bib` 并核对关键代表作录用改版）。
 
 ### 4. 环境与密钥体检引导
-当用户询问检索后端是否就绪、如何配置 API Key 或排查检索异常时，引导运行与当前 `bear-research` 同级的 `../bear-support/scripts/bear_search.py --check`（或 `--init-env`）。注意需先由当前已加载 `bear-research/SKILL.md` 的上层目录定位绝对路径 `SKILL_ROOT`（常见为 `~/.agents/skills` 或 `~/.claude/skills`），再执行：
+用户只问配置时不检索论文。把当前已加载的 `bear-research` 目录的父目录作为绝对路径 `SKILL_ROOT`，直接执行下方命令，勿先搜索文件。仅在脚本不存在时才改用同级其他已安装执行技能的同名脚本。若只装了路由，说明需补装至少一个执行技能，不扫描主目录。
 
 ```bash
-# 按同级 ../bear-support/scripts/bear_search.py 定位绝对路径（严禁从任意工作目录直接跑未解析的相对路径）
-python3 "$SKILL_ROOT/bear-support/scripts/bear_search.py" --check
-# 如需首次生成或安全补齐 ~/.bear-research/.env 密钥模板（不会覆盖已有 Key）：
-python3 "$SKILL_ROOT/bear-support/scripts/bear_search.py" --init-env
+python3 "$SKILL_ROOT/bear-support/scripts/bear_search.py" --check --onboarding --digest
 ```
 
-说明：`--check` 为严格只读体检（不写入 `~/.bear-research/.env` 或缓存文件，仅输出脱敏状态），自动检测 `bohr-cli`、老版 `sci` 兼容通道、八大开源/预印本引擎 Key（`OPENALEX_API_KEY`、`NCBI_API_KEY`、`S2_API_KEY`、`CROSSREF_MAILTO`）以及 `EXA_API_KEY` / `PARALLEL_API_KEY`。未配置 Key 时也可直接走公开免费额度运行，不阻塞后续任务；如需写入环境模板再显式加 `--init-env`。
+用两三句短话回答，先说当前是否可查。不要贴 JSON、版本、配额表或未询问的服务。不索要、查看或复述密钥，不申请提权。普通任务直接检索，无需用户先配置。
+
+玻尔就绪时无需再填 Key。「自有 API」用于模型。只有用户询问设置时才给对应入口。若 `credentials.config_file.status` 为 `unavailable`，说明这里无法读取个人文件，不要推断用户未配置，也不要让用户把 Key 放进工作空间、样例文件或聊天。桌面端优先用已有登录或公开源。用户可以说「复查 Bear 检索配置」。`bohr.ready` 是额度查询结果，`credentials.detected_sources` 只说明识别到哪些字段及其来源，不证明其他服务已认证。
+
+用户问检索 Key 时，使用新版 DSH 插件可到「设置 → 检索资源与密钥」，在对应服务点「设置」后通过「获取密钥」前往服务商，由用户自行填写并保存。对话模型另在「设置 → 模型」配置。新版独立技能自动复用同账户、同配置目录的 `retrieval-keys.json`，环境变量、显式 `--env-file` 优先，旧的个人 `.env` 作后备。看 `credentials.config_file.retrieval_status` 单独判断共享文件可读性。旧插件无该菜单时给个人终端方案。
+
+仅在用户询问付费配置或论文版本追踪确需补查时，说明 [Exa](https://dashboard.exa.ai/api-keys) 和 [Parallel](https://platform.parallel.ai/) 分别对应 `EXA_API_KEY` 和 `PARALLEL_API_KEY`，用于补查会议录用或公开正文。按服务商规则计费，缺少密钥可继续用公开来源。保存密钥不授权使用，先说明服务和本次调用上限，明确同意本次付费才可用 `--allow-paid` 请求本机逐次确认。限定服务用 `--paid-provider exa` 或 `--paid-provider parallel`。不得替用户确认或绕过脚本。
+
+在个人终端使用时，玻尔可运行 `bohr auth login` 通过浏览器登录。若确需个人 Key，[玻尔账户与安全](https://www.bohrium.com/settings/account)中 AccessKey → 创建对应 `BOHR_ACCESS_KEY`，[OpenAlex API 设置](https://openalex.org/settings/api)对应 `OPENALEX_API_KEY`。仅在用户要求且目录可用时用 `--init-env` 生成空模板，按成功回执给出真实位置。默认文件 `~/.bear-research/.env` 用本地纯文本编辑器打开，在等号右侧填写并保存。Mac 访达按 ⇧⌘G 输入目录，⇧⌘. 显示隐藏文件。复查需与检索在同一环境运行，个人终端识别成功不表示桌面能读到。
 
 > 默认执行预算上限：常规技能每轮不超过 8 条查询 / 180 秒，跨轮累计不超过 10 条查询 / 360 秒（`bear_search.py` 自动维护 `.raw/run_ledger.json` 防超支）；报告默认简体中文产出，支持 `bear_render.py --init-spec` / `--merge-spec` 分阶段装配与 `--partial` 部分结果标注。
 

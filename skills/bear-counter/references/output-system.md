@@ -30,13 +30,14 @@
    - **仅在用户用完整指令明确要求英文报告时**（如「请用英文写报告」 / `"Write the report in English"`），才可在 `report_spec.json` 顶层填写 `"lang": "en"` 放行英文报告。
    - 论文原标题、作者姓氏、期刊/会议名、专业缩写（`LLM`、`CUDA`、`API`）以及 `Original Abstract` 折叠区保留英文原文。
 2. **去黑话、去大词、去空洞套话**：
-   - 禁用互联网汇报黑话与营销词：`赋能`、`抓手`、`组合拳`、`护城河`、`飞轮`、`势能`、`心智`、`一站式`、`拉通`、`颗粒度`。
+   - 禁用互联网汇报黑话与营销词：`赋能`、`抓手`、`组合拳`、`护城河`、`飞轮`、`品牌势能`、`增长势能`、`心智`、`一站式`、`拉通`、`颗粒度`。
    - 禁用工程内审俚语：`落盘`（改用「保存到本地文件」）、`收口`（改用「确定边界 / 完成收敛」）、`透传`（改用「原样传递」）、`兜底`（改用「备选 / 降级方案」）、`坐实`（改用「经实测确认」）、`撞墙早退`（改用「报错中止」）、`词元`（改用 `Token`）、`计费点`。
    - 禁用零信息过渡语：`值得注意的是`、`综上所述`、`不难发现`、`众所周知`、`毋庸置疑`、`总而言之`。保留具有明确学科含义的学术/工程专业术语，不乱改专名。
 3. **STE 简明学术表达**：
    - **一句一事，控制句长**：单句尽量控制在 **35–55 汉字**（超过 95 汉字会触发 `--lint` 阻断报错），一个复杂观点拆成 2–3 句讲清「条件 → 做法/发现 → 边界或影响」。
    - **直白动词＋实证紧贴**：少用「针对……进行了深入研究 / 开展了全面分析」等绕弯词，直接写谁在什么条件/样本上测出了什么结果；每个判断旁注明对应文献 `[E*]`、样本或对比基线。
    - 正文不用中文破折号（`——`），少用生造四字/六字机制复合词。
+   - 不用间隔点：正文、标题和标签都不用居中的小圆点（U+00B7）作分隔，改用逗号、顿号、冒号或换行。论文原题和人名保持原样。
 
 ---
 
@@ -172,7 +173,7 @@ python3 "$SKILL_DIR/scripts/bear_render.py" --verify-output "./<slug>"
 5. **`bear-trace`**：顶层填 `"trace": { "core_question": "...", "open_edge": "...", "gap_summary": "...", "nodes": [{ "eid": "E1", "year": "2018", "turning": "...", "changed": "...", "edge": "...", "candidate": false }, { "is_gap": true, "year": "2019–2021", "note": "..." }] }`。
 6. **`bear-review`**：`verdict` 用三栏 `"tri"`；顶层填 `"cross_analysis": { "support_only": [...], "counter_only": [...] }`；`evidence[]` 标 `"phase": "support" | "counter"`。
 7. **`bear-onboard`**：顶层同时包含 `"map"`、`"trace"`（枢纽标 `"is_hub": true`）与 `"hubs": [{ "name": "...", "what": "...", "why_hub": "...", "eids": [...] }]`；`evidence[]` 标 `"phase": "map" | "trace"`。
-8. **`bear-propose`**：`verdict` 用三栏 `"tri"`；顶层填 `"scoop"`（可含 `"quiet_angle_indices"`）；`evidence[]` 按阶段标 `"phase": "scoop" | "support" | "counter"`。
+8. **`bear-propose`** 的 `verdict.tri` 恰有三栏，每栏填写 `eyebrow` 和 `title`。`scoop.angles` 列出 3 至 6 个查重角度，`quiet_angle_indices` 和每篇文献的 `angle_index` 均按这张表从 0 编号，不按并发返回顺序编号。`evidence[]` 按阶段标 `"phase": "scoop" | "support" | "counter"`。每条 `scoop` 证据在首次写入时就要给出四项重合度 `axes`，例如 `{"problem":2,"method":1,"conclusion":0,"setting":1}`。各项按实际证据填 0 到 2 的整数，分别表示不同、部分重合和重合。已有明确的查重分层 `scoop_layer` 时也可直接使用。
 9. **`bear-paper-evolve`**：每条 `evidence[]` 须绑定 `bear_evolve.py` 产出的 `item_id`（含 `raw.evolve` 元数据），并填写 `evolve_analysis`:
    - `observed_summary`: 基于实测 `diff` 提炼的客观版本演化概述（标题/摘要/新增章节/图表/新增对比引用）；
    - `verified_review_points`: **仅当**原始条目 `evolve.review_evidence_tier == "verified_review_record"` 时才允许填写（`--lint` 强制校验）；

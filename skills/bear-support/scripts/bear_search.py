@@ -18,10 +18,11 @@ Tier 3 (Fallback & Preprint Extension): 8 open / free-quota academic engines:
   - Semantic Scholar / S2 (optional S2_API_KEY for 1 req/s dedicated quota)
 
 Credentials are loaded without overriding exported shell env vars from:
-  1. --env-file <path>
-  2. process environment
-  3. ~/.bear-research/.env (recommended canonical config)
-  4. ~/.env
+  1. process environment
+  2. --env-file <path> (explicit only)
+  3. retrieval-keys.json in BEAR_STATE_DIR (default ~/.bear-research)
+  4. .env in BEAR_STATE_DIR, then ~/.bear-research/.env
+  5. ~/.env
 
 Raw secret values are never emitted to stdout, stderr, or output JSON files.
 """
@@ -41,6 +42,7 @@ import re
 import shutil
 import signal
 import ssl
+import stat
 import subprocess
 import sys
 import tempfile
@@ -61,7 +63,7 @@ except ImportError:  # pragma: no cover - Windows fallback
     fcntl = None  # type: ignore[assignment]
 
 
-BEAR_VERSION = "1.3.0"
+BEAR_VERSION = "1.4.0"
 ALL_OPEN_SOURCES = ["pubmed", "europepmc", "openalex", "crossref", "arxiv", "biorxiv", "medrxiv", "s2"]
 DEFAULT_OPEN_SOURCES = list(ALL_OPEN_SOURCES)
 VALID_MODES = ("ultra_low", "low", "mid", "high")
@@ -357,9 +359,8 @@ def _truncate_text(text: str, max_chars: int) -> tuple[str, bool]:
 
 
 def _display_path(path: Path) -> str:
-    home = Path.home()
     try:
-        rel = path.resolve().relative_to(home.resolve())
+        rel = path.absolute().relative_to(Path.home())
         return f"~/{rel.as_posix()}"
     except Exception:  # noqa: BLE001
         return str(path)
@@ -391,12 +392,8 @@ def _strip_unquoted_comment(val: str) -> str:
     return val.strip()
 
 
-def _parse_dotenv_file(path: Path) -> dict[str, str]:
+def _parse_dotenv(text: str) -> dict[str, str]:
     parsed: dict[str, str] = {}
-    try:
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
-    except OSError:
-        return parsed
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#"):
@@ -427,11 +424,45 @@ def _redact_secrets(text: str) -> str:
     return masked
 
 
-def _bear_state_dir() -> Path:
+def _optional_home() -> Path | None:
+    try:
+        return Path.home()
+    except (OSError, RuntimeError):
+        return None
+
+
+def _bear_state_dir() -> Path | None:
     override = os.environ.get("BEAR_STATE_DIR", "").strip()
     if override:
-        return Path(override).expanduser()
-    return Path.home() / ".bear-research"
+        try:
+            return Path(override).expanduser()
+        except (OSError, RuntimeError):
+            return None
+    home = _optional_home()
+    return home / ".bear-research" if home else None
+
+
+def _read_optional(path: Path | None) -> tuple[str, str]:
+    """A denied optional file is not evidence of an absent credential."""
+    if path is None:
+        return "unavailable", ""
+    try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            return "unavailable", ""
+        return "readable", path.read_text(encoding="utf-8-sig", errors="replace")
+    except FileNotFoundError:
+        return "missing", ""
+    except (OSError, ValueError):
+        return "unavailable", ""
+
+
+def _read_optional_json(path: Path | None) -> dict[str, Any]:
+    _, text = _read_optional(path)
+    try:
+        doc = json.loads(text) if text else {}
+        return doc if isinstance(doc, dict) else {}
+    except ValueError:
+        return {}
 
 
 def _register_secret(val: str) -> None:
@@ -444,60 +475,148 @@ def _register_secret(val: str) -> None:
             _LOADED_SECRETS.add(tok)
 
 
-def load_credentials(explicit_env_file: str | None = None) -> list[str]:
-    """Load credentials without overriding exported shell env vars."""
-    for k in MANAGED_ENV_KEYS:
-        val = os.environ.get(k, "").strip()
-        if val:
-            _CREDENTIAL_SOURCES[k] = "process_env"
-            if k in SECRET_ENV_KEYS:
-                _register_secret(val)
+_RETRIEVAL_FIELDS = frozenset((
+    "BOHR_ACCESS_KEY", "NCBI_API_KEY", "OPENALEX_API_KEY", "S2_API_KEY",
+    "CROSSREF_MAILTO", "EXA_API_KEY", "PARALLEL_API_KEY",
+))
+# Select one layer per provider. Within that layer existing pools still work.
+_ALIASES = {
+    key: family[0]
+    for family in (
+        ("S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"),
+        ("CROSSREF_MAILTO", "NCBI_EMAIL", "USER_EMAIL"),
+        ("EXA_API_KEY", "BEAR_EXA_API_KEYS"),
+        ("PARALLEL_API_KEY", "PARALLEL_API_KEYS", "BEAR_PARALLEL_API_KEYS"),
+        ("FIRECRAWL_API_KEY", "BEAR_FIRECRAWL_API_KEYS"),
+    ) for key in family
+}
 
-    candidate_files: list[Path] = []
+
+def _read_retrieval_keys(path: Path | None) -> tuple[str, dict[str, str]]:
+    """Read the plugin's private settings without following links or editing them."""
+    if path is None or not path.is_absolute():
+        return "unavailable", {}
+    try:
+        parent = path.parent.lstat()
+        if not stat.S_ISDIR(parent.st_mode) or (hasattr(os, "getuid") and
+                (parent.st_uid != os.getuid() or parent.st_mode & 0o022)):
+            return "unavailable", {}
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 16384:
+            return "unavailable", {}
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if (not os.path.samestat(info, opened) or opened.st_nlink != 1 or
+                    (hasattr(os, "getuid") and (opened.st_uid != os.getuid() or opened.st_mode & 0o077))):
+                return "unavailable", {}
+            raw = stream.read(16385)
+        if len(raw) > 16384:
+            return "unavailable", {}
+        data = json.loads(raw.decode("utf-8"))
+        if (not isinstance(data, dict) or set(data) != {"version", "revision", "keys"} or
+                type(data["version"]) is not int or data["version"] != 1 or
+                not isinstance(data["revision"], str) or not re.fullmatch(r"[a-f0-9-]{36}", data["revision"]) or
+                not isinstance(data["keys"], dict) or not _RETRIEVAL_FIELDS.issuperset(data["keys"])):
+            return "unavailable", {}
+        for name, value in data["keys"].items():
+            if not isinstance(value, str) or not re.fullmatch(r"[!-~]{1,1024}", value) or "," in value:
+                return "unavailable", {}
+            if name == "CROSSREF_MAILTO" and (not re.fullmatch(r"[^@]+@[^@]+\.[^@]+", value)
+                    or value.lower().endswith(("example.com", "localhost"))):
+                return "unavailable", {}
+        return "readable", data["keys"]
+    except FileNotFoundError:
+        return "missing", {}
+    except (OSError, ValueError, RecursionError):
+        return "unavailable", {}
+
+
+def _child_env(*keep: str) -> dict[str, str]:
+    """Do not forward retrieval secrets to unrelated executables."""
+    return {k: v for k, v in os.environ.items() if k not in MANAGED_ENV_KEYS or k in keep}
+
+
+def load_credentials(explicit_env_file: str | None = None, *, config: dict[str, str] | None = None) -> list[str]:
+    """Resolve each provider independently, preserving exported variables."""
+    _CREDENTIAL_SOURCES.clear()
+    used: set[str] = set()
+
+    def add_layer(pairs, source):
+        selected = set()
+        for k, value in pairs.items():
+            family = _ALIASES.get(k, k)
+            if k not in MANAGED_ENV_KEYS or family in used or not value.strip():
+                continue
+            if source != "process_env":
+                os.environ[k] = value
+            _CREDENTIAL_SOURCES[k] = source
+            selected.add(family)
+            if k in SECRET_ENV_KEYS:
+                _register_secret(value.strip())
+        used.update(selected)
+
+    add_layer(os.environ, "process_env")
+    home = _optional_home()
+    state_dir = _bear_state_dir()
+    primary = state_dir / ".env" if state_dir else None
+    retrieval = state_dir / "retrieval-keys.json" if state_dir else None
+    candidates = [primary]
     if explicit_env_file:
-        candidate_files.append(Path(explicit_env_file).expanduser())
-    candidate_files.extend([
-        _bear_state_dir() / ".env",
-        Path.home() / ".bear-research" / ".env",
-        Path.home() / ".env",
-    ])
+        try:
+            candidates.insert(0, Path(explicit_env_file).expanduser())
+        except (OSError, RuntimeError):
+            candidates.insert(0, None)
+    if home:
+        candidates.extend([home / ".bear-research" / ".env", home / ".env"])
+
+    def add_plugin():
+        status, pairs = _read_retrieval_keys(retrieval)
+        if config is not None:
+            config.update(retrieval_status=status, retrieval_path=_display_path(retrieval) if retrieval else "")
+        if retrieval and status == "readable":
+            add_layer(pairs, _display_path(retrieval))
 
     loaded_files: list[str] = []
-    seen_resolved: set[str] = set()
-    for path in candidate_files:
-        try:
-            resolved = str(path.resolve())
-        except OSError:
-            continue
-        if resolved in seen_resolved or not path.is_file():
-            continue
-        seen_resolved.add(resolved)
-        loaded_files.append(_display_path(path))
-        pairs = _parse_dotenv_file(path)
-        for k, v in pairs.items():
-            if k in MANAGED_ENV_KEYS and not os.environ.get(k, "").strip():
-                os.environ[k] = v
-                _CREDENTIAL_SOURCES[k] = _display_path(path)
-                if k in SECRET_ENV_KEYS:
-                    _register_secret(v)
+    if not explicit_env_file:
+        add_plugin()
+    for index, path in enumerate(dict.fromkeys(candidates)):
+        status, text = _read_optional(path)
+        if index == 0 and config is not None:
+            config.update(path=_display_path(path) if path else "", status=status)
+        if path and status == "readable":
+            loaded_files.append(_display_path(path))
+            add_layer(_parse_dotenv(text), _display_path(path))
+        if index == 0 and explicit_env_file:
+            add_plugin()
     return loaded_files
 
 
 def init_env_file(target_path: Path | None = None) -> dict[str, Any]:
     """Safely initialize ~/.bear-research/.env without overwriting existing keys."""
-    env_path = target_path or (_bear_state_dir() / ".env")
-    env_path.parent.mkdir(parents=True, exist_ok=True)
+    state_dir = _bear_state_dir()
+    if target_path is None and state_dir is None:
+        raise OSError("No accessible configuration directory")
+    env_path = target_path if target_path is not None else state_dir / ".env"
+    if env_path.name.casefold() == "retrieval-keys.json":
+        raise OSError("The plugin settings file cannot be used as a dotenv template")
+    env_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     template_keys = [
-        ("BOHR_ACCESS_KEY", "Recommended primary engine: Get AccessKey at https://www.bohrium.com/settings/account (install bohr-cli: npm install -g @dptech-corp/bohr-cli; intro: https://www.bohrium.com/bohr-cli/intro)"),
-        ("OPENALEX_API_KEY", "Optional: Free $1/day & 30 req/s at https://openalex.org/settings/api"),
-        ("NCBI_API_KEY", "Optional: Raises PubMed rate limit to 10 req/s at https://www.ncbi.nlm.nih.gov/account/settings/"),
-        ("S2_API_KEY", "Optional: Dedicated 1 req/s quota at https://www.semanticscholar.org/product/api#api-key-form"),
-        ("CROSSREF_MAILTO", "Optional: Your email address (e.g. name@uni.edu) to enter Crossref 50 req/s Polite Pool"),
-        ("EXA_API_KEY", "Optional paid boost (bear-paper-evolve): Exa search & OA page extraction"),
-        ("PARALLEL_API_KEY", "Optional paid boost (bear-paper-evolve): Parallel web discovery, conference schedules & OpenReview extraction"),
+        ("BOHR_ACCESS_KEY", "可选。玻尔已就绪时留空。个人账户与安全 → AccessKey → 创建 https://www.bohrium.com/settings/account"),
+        ("OPENALEX_API_KEY", "可选。登录 OpenAlex 后在 API 设置页获取 https://openalex.org/settings/api"),
+        ("NCBI_API_KEY", "可选。PubMed 个人密钥 https://www.ncbi.nlm.nih.gov/account/settings/"),
+        ("S2_API_KEY", "可选。Semantic Scholar 个人密钥 https://www.semanticscholar.org/product/api#api-key-form"),
+        ("CROSSREF_MAILTO", "可选。检索联系邮箱，也可能发给 PubMed、OpenAlex 等文献库"),
+        ("EXA_API_KEY", "论文版本追踪可选付费。保存后默认关闭，需单次授权。https://dashboard.exa.ai/api-keys"),
+        ("PARALLEL_API_KEY", "论文版本追踪可选付费。保存后默认关闭，需单次授权。https://platform.parallel.ai/"),
     ]
-    existing_text = env_path.read_text(encoding="utf-8-sig", errors="replace") if env_path.is_file() else ""
-    existing_keys = set(_parse_dotenv_file(env_path).keys())
+    try:
+        if not stat.S_ISREG(env_path.lstat().st_mode):
+            raise OSError("Configuration target must be a regular file")
+        existing_text = env_path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        existing_text = ""
+    existing_keys = set(_parse_dotenv(existing_text).keys())
     for raw_line in existing_text.splitlines():
         s = raw_line.strip()
         if s and not s.startswith("#") and "=" in s:
@@ -506,7 +625,7 @@ def init_env_file(target_path: Path | None = None) -> dict[str, Any]:
     added: list[str] = []
     append_lines: list[str] = []
     if not existing_text:
-        append_lines.append("# bear-research-skills API configuration (leave blank to use free public quotas)")
+        append_lines.append("# 可全部留空。用本机文本编辑器在等号右边填写。不要发到聊天、上传或提交此文件。")
     for key, comment in template_keys:
         if key not in existing_keys:
             append_lines.append(f"# {comment}")
@@ -587,10 +706,11 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
         "bohr": {
             "configured": bool(bohr_probe.get("ready")),
             "ak_in_env": bohr_ak_set,
+            "source": _CREDENTIAL_SOURCES.get("BOHR_ACCESS_KEY") if bohr_ak_set else None,
             "tier": "keyed" if bohr_probe.get("ready") else ("skipped" if bohr_probe.get("status") == "skipped" else "unavailable"),
             "apply_url": "https://www.bohrium.com/settings/account",
             "intro_url": "https://www.bohrium.com/bohr-cli/intro",
-            "note": "登录账户页点击 AccessKey 获取密钥，运行 bohr auth login --ak \"<AccessKey>\"",
+            "note": "玻尔已就绪时无需填 Key。需要登录时在个人终端运行 bohr auth login。",
         },
         "sci_legacy": {
             "configured": sci_ready,
@@ -616,7 +736,7 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
             "tier": "polite_pool" if mailto_set else "free_quota",
             "rate_limit": "Polite Pool (up to 50 req/s)" if mailto_set else "Public Pool (free, lower priority)",
             "env_var": "CROSSREF_MAILTO",
-            "note": "无需申请 Key，在 ~/.bear-research/.env 设置 CROSSREF_MAILTO=你的邮箱 即可进入 Polite Pool",
+            "note": "联系邮箱可在检索资源与密钥中设置，也可在个人配置中填写 CROSSREF_MAILTO。",
         },
         "s2": {
             "configured": s2_set,
@@ -649,15 +769,17 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
             "configured": bool(exa_keys),
             "pool_size": len(exa_keys),
             "source": exa_src if exa_keys else None,
-            "tier": "paid_keyed" if exa_keys else "free_mcp_fallback",
-            "rate_limit": "Paid Exa REST /search & /contents" if exa_keys else "Hosted MCP fallback (rate-limited)",
+            "tier": "paid_keyed" if exa_keys else "not_configured",
+            "enabled_by_default": False,
+            "apply_url": "https://dashboard.exa.ai/api-keys",
         },
         "parallel": {
             "configured": bool(par_keys),
             "pool_size": len(par_keys),
             "source": par_src if par_keys else None,
-            "tier": "paid_keyed" if par_keys else "free_mcp_fallback",
-            "rate_limit": "Paid Parallel REST /v1/search & /v1beta/extract" if par_keys else "Hosted MCP fallback (rate-limited)",
+            "tier": "paid_keyed" if par_keys else "not_configured",
+            "enabled_by_default": False,
+            "apply_url": "https://platform.parallel.ai/",
         },
         "firecrawl": {
             "configured": bool(fc_keys),
@@ -667,11 +789,12 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
         },
     }
 
+    state_dir = _bear_state_dir()
     missing_tips = []
-    if not bohr_probe.get("ready") and bohr_probe.get("status") != "skipped":
+    if bohr_probe.get("status") in ("not_installed", "auth_error"):
         missing_tips.append({
             "provider": "bohr-cli",
-            "env_or_cmd": "npm install -g @dptech-corp/bohr-cli && bohr auth login --ak \"<AccessKey>\"",
+            "env_or_cmd": "npm install -g @dptech-corp/bohr-cli && bohr auth login",
             "apply_url": "https://www.bohrium.com/settings/account",
         })
     if not openalex_set:
@@ -701,14 +824,10 @@ def probe_credentials(loaded_files: list[str], bohr_probe: dict[str, Any], sci_p
 
     return {
         "env_files_loaded": loaded_files,
-        "recommended_env_file": _display_path(_bear_state_dir() / ".env"),
+        "recommended_env_file": _display_path(state_dir / ".env") if state_dir else None,
         "providers": providers,
         "missing_optional_keys": missing_tips,
     }
-
-
-def _onboarding_state_path() -> Path:
-    return _bear_state_dir() / "onboarding.json"
 
 
 def evaluate_first_run_onboarding(
@@ -721,121 +840,76 @@ def evaluate_first_run_onboarding(
     read_only: bool = False,
 ) -> dict[str, Any]:
     """Detect first-time environment setup across any skill and build clear guidance."""
-    state_path = _onboarding_state_path()
-    if reset and not read_only and state_path.is_file():
-        try:
+    state_dir = _bear_state_dir()
+    state_path = state_dir / "onboarding.json" if state_dir else None
+    if reset and not read_only and state_path:
+        with contextlib.suppress(OSError):
             state_path.unlink()
-        except OSError:
-            pass
-
-    state_doc: dict[str, Any] = {}
-    if state_path.is_file():
-        try:
-            loaded = json.loads(state_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                state_doc = loaded
-        except Exception:  # noqa: BLE001
-            state_doc = {}
-
-    already_seen = bool(state_doc.get("onboarding_v1_seen"))
-    is_first_run = not already_seen
+    is_first_run = not _read_optional_json(state_path).get("onboarding_v1_seen")
     should_emit = is_first_run or force_show
-
-    env_path_display = _display_path(_bear_state_dir() / ".env")
-    env_initialized = None
-    if should_emit and not read_only:
-        try:
-            env_initialized = init_env_file(_bear_state_dir() / ".env")
-        except OSError:
-            env_initialized = None
-
-    providers = cred_probe.get("providers") or {}
     bohr_ready = bool(bohr_probe.get("ready"))
     bohr_installed = bool(bohr_probe.get("installed"))
-    sci_ready = bool(sci_probe.get("ready"))
-
-    open_key_vars = [
-        ("OPENALEX_API_KEY", "OpenAlex（提升至 30 req/s、每日 $1 免费额度）"),
-        ("NCBI_API_KEY", "PubMed（提升至 10 req/s）"),
-        ("S2_API_KEY", "Semantic Scholar（启用专属 1 req/s 通道，避免共享 429）"),
-        ("CROSSREF_MAILTO", "Crossref（填入邮箱进入 50 req/s Polite Pool）"),
-    ]
-    configured_keys: list[str] = []
-    unconfigured_keys: list[str] = []
     if bohr_ready:
-        configured_keys.append("bohr-cli")
-    elif os.environ.get("BOHR_ACCESS_KEY", "").strip():
-        configured_keys.append("BOHR_ACCESS_KEY")
-    for k, desc in open_key_vars:
-        prov_key = {"OPENALEX_API_KEY": "openalex", "NCBI_API_KEY": "pubmed", "S2_API_KEY": "s2", "CROSSREF_MAILTO": "crossref"}[k]
-        if (providers.get(prov_key) or {}).get("configured"):
-            configured_keys.append(k)
-        else:
-            unconfigured_keys.append(f"{k}（{desc}）")
+        message = "玻尔文献检索已就绪，无需另填 API Key。"
+    elif sci_probe.get("ready"):
+        message = "已检测到兼容检索通道，可直接使用，无需另填 API Key。"
+    else:
+        reason = {
+            "not_installed": "当前环境未检测到玻尔 CLI。",
+            "auth_error": "玻尔登录验证未通过。",
+            "quota_insufficient": "当前玻尔检索额度不足。",
+            "timeout": "玻尔额度查询超时。",
+            "network_error": "暂时无法连接玻尔。",
+            "skipped": "",
+        }.get(bohr_probe.get("status"), "暂时无法确认玻尔检索状态。")
+        message = reason + "可先用公开文献库检索，无需 API Key，部分来源可能限流。"
 
-    lines: list[str] = []
-    if should_emit:
-        lines.append("【首次运行环境与 API Key 检测】")
-        lines.append(
-            f"- 当前环境检测：bohr-cli = {'已安装且已就绪' if bohr_ready else ('已安装但未完成登录/额度校验' if bohr_installed else '未检测到安装')}"
-            + (f"；已配置 Key：{', '.join(configured_keys)}" if configured_keys else "；未检测到个人 API Key")
-            + f"；配置文件模板路径：{env_path_display}"
-        )
-        if not bohr_ready:
-            if not bohr_installed:
-                lines.append(
-                    "- 强烈建议安装并配置玻尔 CLI（bohr-cli）作为首选检索引擎："
-                    "介绍页 https://www.bohrium.com/bohr-cli/intro ｜ "
-                    "安装 `npm install -g @dptech-corp/bohr-cli` ｜ "
-                    "获取 AccessKey：https://www.bohrium.com/settings/account"
-                )
+    config = cred_probe.get("config_file") or {}
+    path = config.get("path") or cred_probe.get("recommended_env_file")
+    providers = cred_probe.get("providers") or {}
+    configured = [key for name, key in (
+        ("openalex", "OPENALEX_API_KEY"), ("pubmed", "NCBI_API_KEY"),
+        ("s2", "S2_API_KEY"), ("crossref", "CROSSREF_MAILTO"),
+        ("exa", "EXA_API_KEY"), ("parallel", "PARALLEL_API_KEY"),
+    ) if (providers.get(name) or {}).get("configured")]
+    if (providers.get("bohr") or {}).get("ak_in_env"):
+        configured.insert(0, "BOHR_ACCESS_KEY")
+    if force_show:
+        if config.get("retrieval_status") == "unavailable":
+            message += "无法读取插件的共享设置，请核对本机目录和权限。"
+        elif config.get("retrieval_status") == "readable":
+            message += "可读取 Bear 检索资源设置。"
+        if any(k in configured for k in ("EXA_API_KEY", "PARALLEL_API_KEY")):
+            message += "已检测到论文追踪密钥，付费增强默认关闭。"
+        if config.get("status") == "unavailable":
+            message += "当前环境无法读取配置文件，不能据此判断是否已填写。无需提权或把密钥移到项目中。"
+        elif config.get("status") == "missing" and not configured:
+            if path:
+                message += f"未找到 {path}，本次检查没有创建文件。"
             else:
-                lines.append(
-                    "- 已检测到 bohr-cli，建议补充玻尔 AccessKey 完成认证（获取地址：https://www.bohrium.com/settings/account）"
-                )
-            lines.append(
-                f"- 密钥设置路径：执行 `bohr auth login --ak \"<AccessKey>\"`（凭证保存在 ~/.bohr-cli/config.yaml），"
-                f"或在 `{env_path_display}` 中填写 `BOHR_ACCESS_KEY=<你的AccessKey>`（已自动生成空模板，不会覆盖已有配置）。"
-            )
-            if sci_ready:
-                lines.append("- 已检测到老版本 sci CLI 可用，当前将优先走兼容通道；仍建议尽早升级至 bohr-cli。")
-            else:
-                lines.append(
-                    "- 免配置自动降级提示：若暂不安装玻尔 CLI 或暂不配置任何 API Key，"
-                    "本次与后续检索仍将通过公开免费的英文学术引擎（PubMed、Europe PMC、OpenAlex、Crossref、arXiv、bioRxiv、medRxiv 等）自动完成，不会阻塞使用；"
-                    "但相比玻尔 CLI，检索深度、语义重排精度与并发配额会有一定折扣。"
-                )
-        if unconfigured_keys:
-            lines.append(
-                f"- 可选公开引擎提速 Key（可在 `{env_path_display}` 或 `~/.env` 中按需补充）："
-                + "；".join(unconfigured_keys)
-            )
-
-    if is_first_run and not read_only:
-        try:
-            _atomic_write_json(
-                state_path,
-                {
-                    "onboarding_v1_seen": True,
-                    "first_seen_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "bohr_ready": bohr_ready,
-                    "bohr_installed": bohr_installed,
-                },
-            )
-        except OSError:
-            pass
-
+                message += "未找到配置文件，本次检查没有创建文件。"
+        elif path and config.get("status") == "readable":
+            message += f"可读取配置文件 {path}。"
+        message += "切勿把密钥发到对话中。检测到字段不代表密钥已通过服务验证。"
+    if is_first_run and not read_only and state_path:
+        with contextlib.suppress(OSError):
+            _atomic_write_json(state_path, {
+                "onboarding_v1_seen": True,
+                "first_seen_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "bohr_ready": bohr_ready,
+                "bohr_installed": bohr_installed,
+            })
     return {
         "first_run": is_first_run,
         "show_onboarding": should_emit,
-        "env_file_path": env_path_display,
+        "env_file_path": path,
         "bohr_config_path": "~/.bohr-cli/config.yaml",
         "bohr_installed": bohr_installed,
         "bohr_ready": bohr_ready,
-        "configured_keys": configured_keys,
-        "recommended_keys": ["BOHR_ACCESS_KEY", "OPENALEX_API_KEY", "NCBI_API_KEY", "S2_API_KEY", "CROSSREF_MAILTO"],
-        "env_initialized": env_initialized,
-        "notice": "\n".join(lines) if lines else None,
+        "configured_keys": configured,
+        "recommended_keys": [],
+        "env_initialized": None,
+        "notice": message if should_emit else None,
     }
 
 
@@ -928,7 +1002,7 @@ def _curl_via_stdin(
     max_time_arg = str(max(1, int(math.ceil(eff_t))))
     cmd = [curl_bin, "-sSLf", "--max-time", max_time_arg, "-w", "\n%{http_code}", "--config", "-"]
     try:
-        proc = subprocess.run(cmd, input=cfg_text.encode("utf-8"), capture_output=True, timeout=eff_t + 0.5, check=False)
+        proc = subprocess.run(cmd, env=_child_env(), input=cfg_text.encode("utf-8"), capture_output=True, timeout=eff_t + 0.5, check=False)
     except subprocess.TimeoutExpired as exc:
         raise BudgetExceededError(f"curl fallback timed out for {base_url}") from exc
     if proc.returncode == 0:
@@ -1171,7 +1245,7 @@ def _run_bohr_cmd(
     strip_proxy: bool = False,
     deadline: float | None = None,
 ) -> dict[str, Any]:
-    env = os.environ.copy()
+    env = _child_env("BOHR_ACCESS_KEY")
     if strip_proxy:
         for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"):
             env.pop(k, None)
@@ -1229,27 +1303,9 @@ def _extract_bohr_json(stdout: str) -> dict[str, Any] | None:
     return None
 
 
-def _probe_cache_path() -> Path:
-    return _bear_state_dir() / "cache" / "bohr_probe.json"
-
-
-def _try_bohr_ak_login(bohr_bin: str, ak: str, deadline: float | None = None) -> bool:
-    """Attempt non-interactive bohr auth login using configured BOHR_ACCESS_KEY."""
-    for strip_proxy in (False, True):
-        res = _run_bohr_cmd(bohr_bin, ["auth", "login", "--ak", ak, "--no-interactive"], timeout=15, strip_proxy=strip_proxy, deadline=deadline)
-        if res["returncode"] == 0:
-            return True
-        if res["timeout"]:
-            break
-        if "tls" not in res["stderr"].lower() and "x509" not in res["stderr"].lower() and "certificate" not in res["stderr"].lower():
-            break
-    return False
-
-
 def probe_bohr(
     mode: str = "low",
     use_cache: bool = True,
-    allow_auto_login: bool = True,
     deadline: float | None = None,
 ) -> dict[str, Any]:
     bohr_bin = shutil.which("bohr")
@@ -1261,16 +1317,16 @@ def probe_bohr(
             "message": "bohr-cli not found in PATH (install via: npm install -g @dptech-corp/bohr-cli)",
         }
 
-    cache_file = _probe_cache_path()
-    if use_cache and cache_file.is_file():
-        try:
-            cached = json.loads(cache_file.read_text(encoding="utf-8"))
-            if time.time() - float(cached.get("cached_at", 0)) < CACHE_TTL_SECONDS and cached.get("bohr_bin") == bohr_bin:
-                result = dict(cached["probe"])
-                result["from_cache"] = True
-                return result
-        except Exception:  # noqa: BLE001
-            pass
+    state_dir = _bear_state_dir()
+    cache_file = state_dir / "cache" / "bohr_probe.json" if state_dir and use_cache else None
+    # Personal keys and login changes must not reuse a prior authentication failure.
+    if cache_file and not os.environ.get("BOHR_ACCESS_KEY"):
+        cached = _read_optional_json(cache_file)
+        if (isinstance(cached.get("cached_at"), (int, float))
+                and 0 <= time.time() - cached["cached_at"] < CACHE_TTL_SECONDS
+                and cached.get("bohr_bin") == bohr_bin
+                and isinstance(cached.get("probe"), dict) and cached["probe"].get("ready")):
+            return dict(cached["probe"], from_cache=True)
 
     used_strip_proxy = False
     res = _run_bohr_cmd(bohr_bin, ["agents", "scimaster", "search-paper", "quota", "-o", "json"], timeout=15, strip_proxy=False, deadline=deadline)
@@ -1285,17 +1341,8 @@ def probe_bohr(
             payload = payload2
             used_strip_proxy = True
 
-    # Auto-login only when explicitly permitted (disabled in read-only --check)
-    ak_env = os.environ.get("BOHR_ACCESS_KEY", "").strip()
-    err_low_pre = f"{((payload or {}).get('error') or {}).get('code', '')} {err_msg}".lower()
-    if allow_auto_login and ak_env and (res["returncode"] != 0 or not (payload or {}).get("ok")) and any(k in err_low_pre for k in ("auth", "login", "unauthorized", "401", "vouch", "token")):
-        if _try_bohr_ak_login(bohr_bin, ak_env, deadline=deadline):
-            res_re = _run_bohr_cmd(bohr_bin, ["agents", "scimaster", "search-paper", "quota", "-o", "json"], timeout=15, strip_proxy=used_strip_proxy, deadline=deadline)
-            payload_re = _extract_bohr_json(res_re["stdout"])
-            if res_re["returncode"] == 0 and (payload_re or {}).get("ok"):
-                res = res_re
-                payload = payload_re
-
+    # bohr consumes BOHR_ACCESS_KEY from the environment. Never put a secret in
+    # argv or replace the user's persisted browser session during a search.
     if res["timeout"]:
         probe = {"installed": True, "ready": False, "status": "timeout", "bohr_bin": bohr_bin, "message": res["stderr"]}
     elif res["os_error"]:
@@ -1341,7 +1388,6 @@ def probe_bohr(
         else:
             status = f"error:{code}"
 
-        ak_src = _CREDENTIAL_SOURCES.get("BOHR_ACCESS_KEY", "")
         ak_in_env = bool(os.environ.get("BOHR_ACCESS_KEY", "").strip())
         probe = {
             "installed": True,
@@ -1352,16 +1398,10 @@ def probe_bohr(
             "ak_in_env": ak_in_env,
         }
         if status == "auth_error":
-            if ak_in_env and ak_src == "process_env":
-                probe["login_hint"] = 'bohr auth login --ak "$BOHR_ACCESS_KEY"'
-            elif ak_in_env:
-                probe["login_hint"] = (
-                    f"BOHR_ACCESS_KEY found in {ak_src}; run: read -rs BOHR_AK && bohr auth login --ak \"$BOHR_AK\"; unset BOHR_AK"
-                )
-            else:
-                probe["login_hint"] = "Get AccessKey at https://www.bohrium.com/settings/account then run: bohr auth login --ak \"<AccessKey>\""
+            probe["login_hint"] = ("检查本机 BOHR_ACCESS_KEY 是否有效。" if ak_in_env
+                                   else "在本机终端运行 bohr auth login，通过浏览器登录。")
 
-    if use_cache and probe.get("status") in ("ok", "auth_error", "quota_insufficient"):
+    if cache_file and probe.get("ready") and not os.environ.get("BOHR_ACCESS_KEY"):
         try:
             _atomic_write_json(cache_file, {"cached_at": time.time(), "bohr_bin": bohr_bin, "probe": probe})
         except OSError:
@@ -1448,13 +1488,8 @@ def probe_sci_legacy() -> dict[str, Any]:
     sci_bin = shutil.which("sci")
     if not sci_bin:
         return {"installed": False, "ready": False, "status": "not_installed"}
-    cfg_path = Path.home() / ".scimaster" / "config.json"
-    if not cfg_path.is_file():
-        return {"installed": True, "ready": False, "status": "not_configured", "sci_bin": sci_bin}
-    try:
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
-    except Exception:  # noqa: BLE001
-        cfg = {}
+    home = _optional_home()
+    cfg = _read_optional_json(home / ".scimaster" / "config.json" if home else None)
     has_creds = isinstance(cfg, dict) and any(
         bool(str(cfg.get(k) or "").strip())
         for k in ("token", "access_key", "accessKey", "api_key", "apiKey", "cookie", "session")
@@ -1496,6 +1531,7 @@ def search_sci_legacy(
         try:
             proc = subprocess.run(
                 cmd,
+                env=_child_env(),
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -2748,16 +2784,40 @@ def _load_run_ledger_unlocked(ledger_path: Path) -> dict[str, Any]:
     }
 
 
+def _pid_is_alive(pid: int) -> bool:
+    if not isinstance(pid, int) or pid <= 0 or os.name == "nt":
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def _reconcile_ledger_usage_unlocked(ledger: dict[str, Any], now_epoch: float) -> tuple[int, float]:
     total_queries = 0
     total_elapsed = 0.0
+    my_pid = os.getpid()
     for b in ledger.get("batches") or []:
         if not isinstance(b, dict):
             continue
         if b.get("status") == "in_flight":
             started = float(b.get("started_epoch") or now_epoch)
             tb = float(b.get("time_budget") or 0.0)
-            est = min(tb, max(0.0, now_epoch - started)) if tb > 0 else max(0.0, now_epoch - started)
+            elapsed_so_far = max(0.0, now_epoch - started)
+            est = min(tb, elapsed_so_far) if tb > 0 else elapsed_so_far
+            owner_pid = b.get("owner_pid")
+            if (
+                isinstance(owner_pid, int)
+                and owner_pid != my_pid
+                and _pid_is_alive(owner_pid)
+                and (tb <= 0 or elapsed_so_far <= tb + 30.0)
+            ):
+                total_queries += int(b.get("reserved_queries") or 0)
+                total_elapsed += est
+                continue
             b["status"] = "recovered_killed"
             b["elapsed_s"] = round(est, 3)
             b["queries_charged"] = int(b.get("reserved_queries") or 0)
@@ -2811,6 +2871,7 @@ def _reserve_run_batch(
         batch_id = f"b-{dt.datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}"
         ledger["batches"].append({
             "batch_id": batch_id,
+            "owner_pid": os.getpid(),
             "started_epoch": now_epoch,
             "time_budget": effective_budget,
             "reserved_queries": len(assigned),
@@ -3347,7 +3408,7 @@ def main() -> int:
     parser.add_argument("--include-no-abstract", action="store_true", help="Include Crossref records that lack abstracts (useful for bear-scoop).")
     parser.add_argument("--out", default="", help="Output directory for raw .json and .bib files (defaults to BEAR_OUTPUT_DIR / BEAR_RUN_DIR / isolated temp dir).")
     parser.add_argument("--prefix", default="search", help="Output filename prefix (default: search).")
-    parser.add_argument("--digest", action="store_true", help="Include compact item digest in stdout summary.")
+    parser.add_argument("--digest", action="store_true", help="Include compact item digest, or return a short readiness summary with --check.")
     parser.add_argument("--show", nargs="+", default=None, help="Print full item records (e.g. --show q1:1 q2:3) from --out dir.")
     parser.add_argument("--env-file", default=None, help="Optional extra .env file path to load API keys from.")
     parser.add_argument("--init-env", action="store_true", help="Safely initialize ~/.bear-research/.env without overwriting existing keys.")
@@ -3392,7 +3453,13 @@ def main() -> int:
         return _invalid_arg("--check is strictly read-only and cannot be combined with --init-env or --reset-onboarding")
 
     if args.init_env:
-        res = init_env_file(Path(args.env_file).expanduser() if args.env_file else None)
+        try:
+            res = init_env_file(Path(args.env_file).expanduser() if args.env_file else None)
+        except (OSError, RuntimeError, UnicodeError):
+            print(json.dumps({"ok": False, "error": "config_unavailable",
+                              "hint": "无法安全更新配置。无需提权，可直接检索。需要个人模板时请在你自己的终端中运行 --init-env。"},
+                             ensure_ascii=False))
+            return 2
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
 
@@ -3402,10 +3469,12 @@ def main() -> int:
         return 0
 
     if args.check:
-        loaded_files = load_credentials(args.env_file)
-        bohr_probe = probe_bohr(mode=args.mode, use_cache=False, allow_auto_login=False)
+        config: dict[str, str] = {}
+        loaded_files = load_credentials(args.env_file, config=config)
+        bohr_probe = probe_bohr(mode=args.mode, use_cache=False)
         sci_probe = probe_sci_legacy()
         cred_probe = probe_credentials(loaded_files, bohr_probe, sci_probe)
+        cred_probe["config_file"] = config
         onboarding_info = evaluate_first_run_onboarding(
             bohr_probe,
             sci_probe,
@@ -3429,8 +3498,18 @@ def main() -> int:
             "recommended_open_sources": recommended_open,
             "all_supported_open_sources": ALL_OPEN_SOURCES,
             "credentials": cred_probe,
-            "install_bohr_hint": 'npm install -g @dptech-corp/bohr-cli && bohr auth login --ak "<AccessKey>" (intro: https://www.bohrium.com/bohr-cli/intro | key: https://www.bohrium.com/settings/account)',
+            "install_bohr_hint": 'npm install -g @dptech-corp/bohr-cli && bohr auth login (intro: https://www.bohrium.com/bohr-cli/intro | key: https://www.bohrium.com/settings/account)',
         }
+        if args.digest:
+            status["bohr"] = {k: bohr_probe[k] for k in ("ready", "status", "mode_calls") if k in bohr_probe}
+            status["credentials"] = {
+                "config_file": config,
+                "detected_sources": {k: v for k, v in _CREDENTIAL_SOURCES.items()
+                                     if os.environ.get(k, "").strip()},
+            }
+            for field in ("onboarding", "sci_legacy", "recommended_open_sources",
+                          "all_supported_open_sources", "install_bohr_hint"):
+                status.pop(field)
         print(json.dumps(status, ensure_ascii=False, indent=2))
         return 0
 
@@ -3440,12 +3519,14 @@ def main() -> int:
         out_dir = Path(job_doc["out_dir"])
         rem_budget = float(job_doc["deadline_epoch"]) - time.time()
         deadline = time.monotonic() + rem_budget
-        loaded_files = load_credentials(args.env_file)
+        config: dict[str, str] = {}
+        loaded_files = load_credentials(args.env_file, config=config)
         need_bohr = args.backend in ("auto", "bohr")
         need_sci = args.backend in ("auto", "sci")
-        bohr_probe = probe_bohr(mode=args.mode, use_cache=True, allow_auto_login=True, deadline=deadline) if need_bohr else {"installed": bool(shutil.which("bohr")), "ready": False, "status": "skipped"}
+        bohr_probe = probe_bohr(mode=args.mode, use_cache=True, deadline=deadline) if need_bohr else {"installed": bool(shutil.which("bohr")), "ready": False, "status": "skipped"}
         sci_probe = probe_sci_legacy() if need_sci else {"installed": bool(shutil.which("sci")), "ready": False, "status": "skipped"}
         cred_probe = probe_credentials(loaded_files, bohr_probe, sci_probe)
+        cred_probe["config_file"] = config
         onboarding_info = evaluate_first_run_onboarding(
             bohr_probe, sci_probe, cred_probe, force_show=args.onboarding, reset=args.reset_onboarding, read_only=False
         )

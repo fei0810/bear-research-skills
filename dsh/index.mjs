@@ -1,5 +1,6 @@
-// This contribution is mounted only inside the report discussion preset.
-// No filesystem, process launcher, generic fetch or inherited research tools.
+// Host settings are separate from the lookup tool in the discussion preset.
+// Conversation tools cannot invoke the settings service.
+import { registerCredentials } from './credentials.mjs'
 export const inject = ['tools']
 const validQuery = query => typeof query === 'string' && /^[a-z0-9][a-z0-9 .,:;/()_'"+*-]{1,199}$/i.test(query)
 export async function search(query, signal, request = fetch) {
@@ -19,6 +20,7 @@ export async function search(query, signal, request = fetch) {
 }
 
 export function apply(ctx, config) {
+  if (config?.settings) ctx.inject(['typert'], registerCredentials)
   if (!config?.lookup) return
   // Host tools installed directly on an agent may still be advertised. Guard dispatch too.
   ctx.tools.restrict({ deny: ['skill', 'bash', 'pwsh', 'edit', 'read', 'write', 'cua_run_code'] })

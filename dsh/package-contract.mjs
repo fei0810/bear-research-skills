@@ -23,7 +23,7 @@ export const resources = [
 ]
 export const files = [
   'package.json', 'LICENSE', 'README.md', 'dsh/cordis.patch.yml',
-  'dsh/index.mjs', 'dsh/client.js', 'dsh/icon.svg', 'dsh/locale/en.json', 'dsh/locale/zh.json',
+  'dsh/index.mjs', 'dsh/credentials.mjs', 'dsh/client.js', 'dsh/icon.svg', 'dsh/locale/en.json', 'dsh/locale/zh.json',
   ...names.map(name => 'skills/' + name + '/SKILL.md'),
   ...executors.flatMap(name => resources.map(file => 'skills/' + name + '/' + file))
 ].sort()

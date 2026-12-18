@@ -11,7 +11,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli, EXA_API_KEY, PARALLEL_API_KEY for latest conference pages & public peer-review extraction."
 metadata:
   author: 熊言熊语
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # bear-paper-evolve — 论文双向溯源、版本演化与审稿解剖
@@ -27,18 +27,21 @@ metadata:
 
 > 铁律：严禁把通过 Diff 推演的审稿意图写成“公开审稿原话”——只有 `review_evidence_tier == "verified_review_record"` 时才可填写 `verified_review_points`；无早期对照稿（`diff_tier == "single_snapshot"` 或 `"metadata_only"`）严禁编造版本演化与 `modified_axes`；`modified_axes` 键值均受严格枚举校验。默认单次批处理上限 `--max-targets 20 --time-budget 300 --workers 3`，中断后可加 `--resume` 断点续跑并防止付费 API 重复计费；不覆盖 CMT/HotCRP 等闭源双盲在审状态。
 
+如用户询问密钥配置，优先引导至新版 DSH「设置 → 检索资源与密钥」。独立技能会读取同账户、同目录的插件设置。没有该入口时参照 `references/search-backends.md` 的本机配置方法，不索要密钥。仅追踪版本遇到证据缺口时，才说明 Exa 或 Parallel 可补查的内容、服务商计费和本次检索与提取上限。保存 Key、同意联网或上次同意都不授权本次付费。只允许一家服务时必须用 `--paid-provider exa` 或 `--paid-provider parallel`，并为本次任务显式设置两项上限，不用的设为 0。
+
+三种模式开始前均只运行一次 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest`。预印本核查无需自备 Key，直接开始。个人配置不可读时继续使用公开源，不要求提权、安装或填写密钥。用户指定私有配置文件时，体检与每次检索都传相同的 `--env-file`。`bear_evolve.py` 默认关闭付费增强（即使环境中有密钥也不触发）；仅在用户明确授权付费增强后才显式传入 `--allow-paid`。该参数仅请求弹窗。每次 HTTP 调用必须由用户在本机系统窗口确认，助手绝不能代点、模拟输入、绕过脚本或直接调用付费接口。取消、超时或无可用窗口时本轮停止付费，按 `paid_usage.confirmations` 如实说明，继续使用公开库。
+
 ## 三大工作流模式
 
 ### 模式 A：单篇 / 多篇双向溯源与审稿解剖
-1. 运行 `python3 "$SKILL_DIR/scripts/bear_search.py" --check` 检测通道与密钥状态（若有 `first_run` 提示一次性透出且不阻塞）。
-2. 调用 [scripts/bear_evolve.py](scripts/bear_evolve.py) 解析目标（支持 arXiv ID、DOI、OpenReview URL、会议/期刊论文标题或 `--papers-file`）：
+1. 调用 [scripts/bear_evolve.py](scripts/bear_evolve.py) 解析目标（支持 arXiv ID、DOI、OpenReview URL、会议/期刊论文标题或 `--papers-file`）：
    ```bash
-   python3 "$SKILL_DIR/scripts/bear_evolve.py" <targets...> --out "./<slug>/.raw" --prefix evolve
+   python3 "$SKILL_DIR/scripts/bear_evolve.py" <targets...> --no-paid --out "./<slug>/.raw" --prefix evolve
    ```
    - 正向（预印本 → 会议/期刊）：批量联查 `arXiv (v1..vN + comment)`、`OpenAlex`、`S2`（自动校准会议年份）、`Crossref`、`OpenReview` 与 `bioRxiv/medRxiv`；未决条目按需动用 `Parallel / Exa` 查最新会议日程与 GitHub 录用页。
    - 反向（会议/期刊 → 预印本）：支持从 NeurIPS 2026 等最新会议反查早期 `arXiv v1..vN` 或 `bioRxiv` 初版。
    - 开放全文结构化 Diff：`arXiv HTML / e-print TeX` 与 `bioRxiv JATS ↔ PMC XML / OA Extract` 提取标题收敛、摘要逐词变动、新增章节/图表与新增对比引用。
-3. 必要时用 `--show ev:1 ...` 核对完整 Diff 与公开审稿摘录，撰写 `./<slug>/.raw/report_spec.json`（`"skill": "bear-paper-evolve"`），执行 `--lint` 与渲染：
+2. 必要时用 `--show ev:1 ...` 核对完整 Diff 与公开审稿摘录，撰写 `./<slug>/.raw/report_spec.json`（`"skill": "bear-paper-evolve"`），执行 `--lint` 与渲染：
    ```bash
    python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
    python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
@@ -49,18 +52,19 @@ metadata:
 1. 先用 `bear_search.py` 按多轮英文学术关键词检索该话题近期代表作与含预印本配对的论文，保存到 `./<slug>/.raw/`。
 2. 运行 `--from-raw` 自动抽取高配对价值代表作并执行双版本全文 Diff 与公开审稿提取：
    ```bash
-   python3 "$SKILL_DIR/scripts/bear_evolve.py" --from-raw "./<slug>/.raw" --limit 6 --out "./<slug>/.raw" --prefix topic_evolve
+   python3 "$SKILL_DIR/scripts/bear_evolve.py" --from-raw "./<slug>/.raw" --limit 6 --no-paid --out "./<slug>/.raw" --prefix topic_evolve
    ```
 3. 综合共性演进规律写入 `report_spec.json` 渲染输出领域「过审演进研报」。
 
 ### 模式 C：手稿 `.bib` 保 Key 升级与 `watchlist.json` 增量巡检
 - **`.bib` 转正升级**：仅对确证 `published_confirmed`（或显式加 `--include-accepted`）条目升级为 `@inproceedings`/`@article`，**100% 保留原始 Citation Key**：
   ```bash
-  python3 "$SKILL_DIR/scripts/bear_evolve.py" --bib "./references.bib" --out "./<slug>/.raw"
+  python3 "$SKILL_DIR/scripts/bear_evolve.py" --bib "./references.bib" --no-paid --out "./<slug>/.raw"
   ```
+- **同时要求逐篇对比或核查报告时**，保留脚本生成的升级库和核查账本，按模式 A 第 2 步使用本次 `.raw/` 中的真实条目生成 `report_spec.json`，完成校验和渲染。用 `python3 "$SKILL_DIR/scripts/bear_render.py" --verify-output "./<slug>"` 验收。以原稿逐项核对 `references_upgraded.bib` 的引文键和年份，核对会议链接是否属于同一论文。交付升级库、`report.md`、`report.html` 和 `references.bib`，明确投稿替换用升级库。若只有元数据或部分接口限流，照实说明可核对的范围。
 - **持续追踪增量刷新**：维护本地快照账本，跳过已归档终态条目，仅刷新活跃预印本并输出状态变更 Diff：
   ```bash
-  python3 "$SKILL_DIR/scripts/bear_evolve.py" <targets...> --watchlist "./<slug>/watchlist.json" --refresh --out "./<slug>/.raw"
+  python3 "$SKILL_DIR/scripts/bear_evolve.py" <targets...> --watchlist "./<slug>/watchlist.json" --refresh --no-paid --out "./<slug>/.raw"
   ```
 
 ## 边界与产出

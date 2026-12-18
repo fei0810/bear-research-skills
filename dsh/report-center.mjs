@@ -179,9 +179,9 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
   }
 
   // A valid local manifest is not an authenticity guarantee. Keep the document
-  // in an opaque-origin sandbox and pin the renderer and the selection bridge by code hash.
+  // in an opaque-origin sandbox. Pin the 0.4.1 and multi-label renderers plus the selection bridge.
   function preview(source) {
-    const policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-Q+DDPNPqxxT2Z68FLQTG8EUM5J8H+Vg0HStbOq0bRi8=' 'sha256-" + readingHash + "'; base-uri 'none'; form-action 'none'"
+    const policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-Q+DDPNPqxxT2Z68FLQTG8EUM5J8H+Vg0HStbOq0bRi8=' 'sha256-2scAEapGzQk9+Fs542K8fGQMMQpRu+rljElT6w0+PXI=' 'sha256-" + readingHash + "'; base-uri 'none'; form-action 'none'"
     const template = document.createElement('template')
     template.innerHTML = source
     const root = template.content

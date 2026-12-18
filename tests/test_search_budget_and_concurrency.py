@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 
@@ -101,7 +102,7 @@ class TestSearchSafetyAndBudgets(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             payload = json.loads(res.stdout)
             self.assertTrue(payload["ok"])
-            self.assertEqual(payload["version"], "1.3.0")
+            self.assertEqual(payload["version"], "1.4.0")
             self.assertTrue(payload["read_only"])
             self.assertFalse((home / ".bear-research").exists(), "--check must not create ~/.bear-research")
 
@@ -272,6 +273,49 @@ class TestSearchSafetyAndBudgets(unittest.TestCase):
             doc = json.loads(res.stdout)
             self.assertEqual(doc["status"], "budget_exceeded")
             self.assertIsNone(doc["count"])
+
+    def test_reconcile_preserves_live_other_pid_inflight_and_recovers_dead_pid(self) -> None:
+        import bear_search as bs
+
+        now_epoch = 1_700_000_000.0
+        dead_pid = 999_999_999
+        live_pid = os.getpid() + 12345
+        ledger = {
+            "batches": [
+                {
+                    "batch_id": "b-live",
+                    "owner_pid": live_pid,
+                    "started_epoch": now_epoch - 5.0,
+                    "time_budget": 180.0,
+                    "reserved_queries": 3,
+                    "queries_charged": 3,
+                    "elapsed_s": 0.0,
+                    "status": "in_flight",
+                },
+                {
+                    "batch_id": "b-dead",
+                    "owner_pid": dead_pid,
+                    "started_epoch": now_epoch - 12.0,
+                    "time_budget": 180.0,
+                    "reserved_queries": 2,
+                    "queries_charged": 2,
+                    "elapsed_s": 0.0,
+                    "status": "in_flight",
+                },
+            ]
+        }
+
+        def _fake_alive(pid: int) -> bool:
+            return pid == live_pid
+
+        with patch.object(bs, "_pid_is_alive", side_effect=_fake_alive):
+            used_q, used_t = bs._reconcile_ledger_usage_unlocked(ledger, now_epoch)
+
+        self.assertEqual(used_q, 5)
+        self.assertAlmostEqual(used_t, 17.0, places=2)
+        self.assertEqual(ledger["batches"][0]["status"], "in_flight")
+        self.assertEqual(ledger["batches"][1]["status"], "recovered_killed")
+        self.assertAlmostEqual(ledger["batches"][1]["elapsed_s"], 12.0, places=2)
 
 
 if __name__ == "__main__":

@@ -102,8 +102,12 @@ test('aborting a workspace scan is distinct from permissions and no results', as
   assert.deepEqual((await mock({}).reader.scan(signal)).rows, [])
 })
 
-test('the only preview script allowed by the sandbox matches the bundled renderer', () => {
+test('preview pins both the previous and the bundled renderer, with no wildcard scripts', () => {
   const code = readFileSync(new URL('../../shared/scripts/bear_render.py', import.meta.url), 'utf8')
   const script = code.match(/INTERACTIVE_JS = r"""([\s\S]*?)"""/)[1]
-  assert(registerReportCenter.toString().includes("'sha256-" + sha(script).digest('base64') + "'"))
+  const policy = registerReportCenter.toString().split("script-src ")[1].split("; base-uri")[0]
+  assert.deepEqual(policy.match(/'sha256-[A-Za-z0-9+/=]{44}'/g), [
+    "'sha256-Q+DDPNPqxxT2Z68FLQTG8EUM5J8H+Vg0HStbOq0bRi8='", "'sha256-" + sha(script).digest('base64') + "'"
+  ])
+  assert(!/unsafe-inline|unsafe-eval|https?:|\*/.test(policy))
 })

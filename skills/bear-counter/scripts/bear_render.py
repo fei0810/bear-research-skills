@@ -447,11 +447,19 @@ def _raw_paper_signature(item: dict[str, Any]) -> str:
 def _build_bib_entry(raw_item: dict[str, Any], key: str) -> str:
     existing = _clean(raw_item.get("bib") or raw_item.get("bibtex"))
     if existing and existing.startswith("@"):
-        return re.sub(r"^(@\w+\{)[^,]+,", rf"\1{key},", existing, count=1)
+        return re.sub(r"^(@\w+\{)[^,]+,", rf"\g<1>{key},", existing, count=1)
     return bs._synthesize_bib(raw_item, key)
 
 
 def _unique_bib_key(raw_item: dict[str, Any], used_keys: set[str], idx: int) -> str:
+    # A manuscript upgrade carries its original key through the evidence
+    # cards, Markdown and downloadable BibTeX, including digit-leading keys.
+    evolution = raw_item.get("evolve")
+    if isinstance(evolution, dict):
+        original = _clean(evolution.get("bib_key"))
+        if original and re.fullmatch(r"[\w:./+-]+", original) and original not in used_keys:
+            used_keys.add(original)
+            return original
     parts = _split_authors(_clean(raw_item.get("authors")))
     raw_surname = _extract_surname(parts[0]) if parts else "ref"
     surname = re.sub(r"[^a-z0-9]", "", raw_surname.lower()) or f"ref{idx}"
@@ -1020,8 +1028,31 @@ def validate_and_hydrate(
 
     ev_by_id = {e["id"]: e for e in hydrated_evidence}
 
+    raw_verdict = spec.get("verdict")
+    if raw_verdict is not None and not isinstance(raw_verdict, dict):
+        errors.append({
+            "field": "verdict",
+            "error": "Expected an object for verdict",
+            "fix": "Use an object with title/note or tri fields",
+        })
+        verdict_safe: dict[str, Any] = {}
+    else:
+        verdict_safe = raw_verdict or {}
+
     # Hydrate synthesis
-    raw_syn = spec.get("synthesis") or {}
+    raw_syn = spec.get("synthesis", {})
+    if isinstance(raw_syn, list) and all(isinstance(p, str) for p in raw_syn):
+        raw_syn = {"overview": raw_syn}
+    if not isinstance(raw_syn, dict):
+        errors.append({"field": "synthesis", "error": "Expected an object with overview and themes",
+                       "fix": "Use synthesis.overview for paragraphs and synthesis.themes for thematic blocks"})
+        raw_syn = {}
+    for field, item_type in (("overview", str), ("themes", dict)):
+        value = raw_syn.get(field, [])
+        if not isinstance(value, list) or not all(isinstance(x, item_type) for x in value):
+            errors.append({"field": f"synthesis.{field}", "error": f"Expected a list of {item_type.__name__}",
+                           "fix": "Use a paragraph list for overview and an object list for themes"})
+            raw_syn = {**raw_syn, field: []}
     syn_overview = [_clean(p) for p in (raw_syn.get("overview") or []) if _clean(p)]
     syn_themes = []
     for th in (raw_syn.get("themes") or []):
@@ -1237,7 +1268,7 @@ def validate_and_hydrate(
             _check_trace_contract(spec.get("trace"), allow_empty=bool(zero_reason and not hydrated_evidence))
 
         elif skill == "bear-review":
-            verdict = spec.get("verdict") or {}
+            verdict = verdict_safe
             tri = verdict.get("tri")
             if not isinstance(tri, list) or len(tri) != 3 or any(not isinstance(c, dict) or not _clean(c.get("eyebrow")) or not _clean(c.get("title")) for c in tri):
                 errors.append({"field": "verdict.tri", "error": "bear-review requires 3-column verdict.tri (each with eyebrow and title)", "fix": "Provide exactly 3 verdict.tri cards"})
@@ -1302,7 +1333,7 @@ def validate_and_hydrate(
             _check_trace_contract(spec.get("trace"), allow_empty=bool((zero_reason and not hydrated_evidence) or phase_reasons.get("trace")))
 
         elif skill == "bear-propose":
-            verdict = spec.get("verdict") or {}
+            verdict = verdict_safe
             tri = verdict.get("tri")
             if not isinstance(tri, list) or len(tri) != 3 or any(not isinstance(c, dict) or not _clean(c.get("eyebrow")) or not _clean(c.get("title")) for c in tri):
                 errors.append({"field": "verdict.tri", "error": "bear-propose requires 3-column verdict.tri (each with eyebrow and title)", "fix": "Provide exactly 3 verdict.tri cards"})
@@ -1360,7 +1391,7 @@ def validate_and_hydrate(
             _check_citation_refs(a_it.get("basis") or "", seen_eids, f"actions[{ai}].basis", errors)
             for si, st in enumerate(a_it.get("steps") or [], start=1):
                 _check_citation_refs(st, seen_eids, f"actions[{ai}].steps[{si}]", errors)
-        verdict_obj = spec.get("verdict") or {}
+        verdict_obj = verdict_safe
         _check_citation_refs(verdict_obj.get("title") or "", seen_eids, "verdict.title", errors)
         _check_citation_refs(verdict_obj.get("note") or "", seen_eids, "verdict.note", errors)
         if isinstance(verdict_obj.get("tri"), list):
@@ -1482,6 +1513,7 @@ def validate_and_hydrate(
         bib_rows = list(ops["bib_upgrade_rows"])
 
     hydrated = dict(spec)
+    hydrated["verdict"] = verdict_safe
     hydrated["skill"] = skill
     hydrated["topic"] = topic
     hydrated["mode"] = mode
@@ -1524,7 +1556,9 @@ _PROSE_BANNED_JARGON: dict[str, str] = {
     "组合拳": "直接列出具体步骤",
     "护城河": "写明具体技术壁垒或门槛",
     "飞轮": "写明具体正反馈过程",
-    "势能": "删去空词，写具体趋势数据",
+    # Bare 势能 is also a physical quantity and spans word boundaries in 优势能否.
+    "品牌势能": "删去空词，写具体趋势数据",
+    "增长势能": "删去空词，写具体趋势数据",
     "心智": "删去营销词",
     "一站式": "写明包含哪些具体环节",
     "拉通": "写明关联了哪些数据或流程",
@@ -1578,9 +1612,12 @@ def _collect_prose_fields(
 ) -> list[tuple[str, str, int]]:
     """Return (field_path, text, min_cjk_required) for authored narrative fields."""
     out: list[tuple[str, str, int]] = []
-    verdict = spec.get("verdict") or {}
+    raw_verdict = spec.get("verdict")
+    verdict = raw_verdict if isinstance(raw_verdict, dict) else {}
     if isinstance(verdict.get("tri"), list) and len(verdict["tri"]) == 3:
         for i, tc in enumerate(verdict["tri"]):
+            if not isinstance(tc, dict):
+                continue
             if _clean(tc.get("title")):
                 out.append((f"verdict.tri[{i}].title", _clean(tc["title"]), 2))
             if _clean(tc.get("note")):
@@ -1949,7 +1986,7 @@ def render_svg_constellation(
                 f'<text class="cx-lbl" x="{nd["nx"]:.1f}" y="{nd["ny"] - 12:.1f}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">{_esc(nd["lines"][0])}</text>'
                 f'<text class="cx-lbl" x="{nd["nx"]:.1f}" y="{nd["ny"] + 4:.1f}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">{_esc(nd["lines"][1])}</text>'
             )
-        sub = f"N{nd['idx']} · " + (", ".join(nd["eids"][:2]) if nd["eids"] else "未锚定文献")
+        sub = f"N{nd['idx']} " + (", ".join(nd["eids"][:2]) if nd["eids"] else "未锚定文献")
         sub_col = "var(--obs)" if nd["eids"] else "var(--conj)"
         node_svg.append(
             f'<a href="#N{nd["idx"]}" class="cx-node">'
@@ -2287,10 +2324,10 @@ def _build_evolve_models(evidence: list[dict[str, Any]], generated_date: str) ->
 
         if anchor == "publication" and raw_l_days is not None:
             span_days = int(raw_l_days)
-            span_label = f"{span_days}d · v1→出版"
+            span_label = f"{span_days}d，v1→出版"
         elif anchor == "latest_preprint" and raw_p_days is not None:
             span_days = int(raw_p_days)
-            span_label = f"{span_days}d · v1→{latest_v or '最新'}"
+            span_label = f"{span_days}d，v1→{latest_v or '最新'}"
         elif isinstance(evo.get("iteration_days"), int):
             span_days = int(evo["iteration_days"])
             span_label = f"{span_days}d"
@@ -2410,7 +2447,7 @@ def _render_evolve_passage(models: list[dict[str, Any]], today: dt.date) -> str:
         if m["v1_date"] is None:
             track_inner = (
                 '<div class="psg-seg psg-undated hatch"></div>'
-                '<span class="psg-tag" style="left:50%">日期未记录 · 仅元数据 Π</span>'
+                '<span class="psg-tag" style="left:50%">日期未记录，仅元数据 Π</span>'
             )
             dur_txt = m["span_label"]
         else:
@@ -2502,7 +2539,7 @@ def _render_evolve_dumbbell(models: list[dict[str, Any]]) -> str:
         tier_eff = m["tier_eff"]
         cells: list[str] = []
         if tier_eff in ("single", "metadata_only"):
-            msg = "单版本快照（无早期对照 · Π）" if tier_eff == "single" else "双端仅元数据（无开放全文可比对 · Π）"
+            msg = "单版本快照（无早期对照，Π）" if tier_eff == "single" else "双端仅元数据（无开放全文可比对，Π）"
             cells.append(f'<div class="db-void hatch">{msg}</div>')
         else:
             for mk, mlbl, k0, k1, unit, b_key in metrics:
@@ -2528,7 +2565,7 @@ def _render_evolve_dumbbell(models: list[dict[str, Any]]) -> str:
                 d_str = f"+{delta}" if delta > 0 else ("0" if delta == 0 else f"−{abs(delta)}")
                 bound_note = ""
                 if (b.get("add_lb") or 0) > 0 and (b.get("unlisted") or 0) > 0:
-                    bound_note = f" · ≥+{b['add_lb']}变"
+                    bound_note = f"，≥+{b['add_lb']}变"
                 bar_style = f"left:{lo:.1f}%;width:{max(1.0, hi - lo):.1f}%"
                 cells.append(
                     f'<div class="db-cell"><span class="db-m">{mlbl}</span>'
@@ -2596,9 +2633,9 @@ def _render_masthead(spec: dict[str, Any]) -> str:
         '<div class="mast-top">'
         '<div class="brand-lockup">'
         f'<svg class="sigil" aria-hidden="true"><use href="#sg-{_esc(skill)}"/></svg>'
-        f'<span class="kicker">BEAR RESEARCH · {_esc(skill.upper())} · {_esc(spec["date"])}</span>'
+        f'<span class="kicker">BEAR RESEARCH / {_esc(skill.upper())} / {_esc(spec["date"])}</span>'
         '</div>'
-        f'<div class="meta">{n_ev} 篇证据 · {n_q} 轮检索 · {_esc(backends)}</div>'
+        f'<div class="meta">{n_ev} 篇证据，{n_q} 条查询，{_esc(backends)}</div>'
         '</div>'
         f'<h1 class="h1">{_esc(spec["topic"])}</h1>'
         f'<p class="subkicker">{_esc(meta["name"])}</p>'
@@ -2673,10 +2710,10 @@ def _render_folio(
     eid = ev["id"]
     open_attr = " open" if open_default else ""
     lvl_txt = ev["level_label"] if ev.get("level_explicit") else "未分级"
-    cites_txt = f' · 被引 {ev["citations"]}' if ev.get("citations") is not None else ""
-    ppr_txt = " · 预印本" if ev.get("is_preprint") else ""
+    cites_txt = f'，被引 {ev["citations"]}' if ev.get("citations") is not None else ""
+    ppr_txt = "，预印本" if ev.get("is_preprint") else ""
     venue_txt = ev["venue"] or ev["source"] or "出处未详"
-    q_txt = f' · {ev["query_id"]}' if ev.get("query_id") else ""
+    q_txt = f'，{ev["query_id"]}' if ev.get("query_id") else ""
 
     # Tone badge on EID
     if ev.get("stance") == "counter":
@@ -2725,7 +2762,7 @@ def _render_folio(
         f'<span class="{eid_cls}">{_esc(eid)}</span>'
         f'<span class="f-main">'
         f'<span class="f-title">{_esc(ev["title"])}{evo_tags}</span>'
-        f'<span class="f-meta">{_esc(ev["authors_year"])} · {_esc(venue_txt)}{ppr_txt}{cites_txt} · {_esc(lvl_txt)}{_esc(q_txt)}</span>'
+        f'<span class="f-meta">{_esc(ev["authors_year"])}，{_esc(venue_txt)}{ppr_txt}{cites_txt}，{_esc(lvl_txt)}{_esc(q_txt)}</span>'
         f'</span>'
         f'<span class="chev" aria-hidden="true">▾</span>'
         f'</summary>'
@@ -2809,7 +2846,7 @@ def _render_folio(
             diff_items.append(f'<div class="ed-row"><span class="ed-k">对比边界</span><span class="muted">{_esc(EVOLVE_DIFF_LABELS.get(dtier, dtier))}</span></div>')
 
         blocks.append(
-            f'<div class="fb obs"><h5>版本演变与实测差异 · {_esc(EVOLVE_DIFF_LABELS.get(dtier, dtier))}</h5>'
+            f'<div class="fb obs"><h5>版本演变与实测差异：{_esc(EVOLVE_DIFF_LABELS.get(dtier, dtier))}</h5>'
             f'<div class="ed-trace">{" ".join(trace_parts)}</div>'
             f'<div class="ed-list">{"".join(diff_items)}</div></div>'
         )
@@ -2831,8 +2868,8 @@ def _render_folio(
                     meta_s.append(f"依据：{_esc(gr)}")
                 if rv:
                     meta_s.append(f"替代解释：{_esc(rv)}")
-                c_lis.append(f'<li><div>{hyp}</div>' + (f'<small class="muted">{" · ".join(meta_s)}</small>' if meta_s else "") + '</li>')
-            blocks.append(f'<div class="fb conj"><h5>审稿反馈推演（基于实测差异 · 非审稿原文）</h5><ul>{"".join(c_lis)}</ul></div>')
+                c_lis.append(f'<li><div>{hyp}</div>' + (f'<small class="muted">{"，".join(meta_s)}</small>' if meta_s else "") + '</li>')
+            blocks.append(f'<div class="fb conj"><h5>审稿反馈推演（基于实测差异，非审稿原文）</h5><ul>{"".join(c_lis)}</ul></div>')
 
     if show_response or ev.get("response"):
         if ev.get("response"):
@@ -3057,8 +3094,8 @@ def _render_review_bilateral(spec: dict[str, Any], valid_eids: set[str]) -> str:
         c_lis = "".join(f"<li>{x}</li>" for x in con_only) or '<li class="muted">暂无</li>'
         cross_html = (
             '<div class="cross">'
-            f'<div class="cross-col obs"><h5>有支持 · 未见反对</h5><ul>{s_lis}</ul></div>'
-            f'<div class="cross-col con"><h5>有反对 · 缺乏支持（最脆弱处）</h5><ul>{c_lis}</ul></div>'
+            f'<div class="cross-col obs"><h5>有支持，未见反对</h5><ul>{s_lis}</ul></div>'
+            f'<div class="cross-col con"><h5>有反对，缺乏支持（最脆弱处）</h5><ul>{c_lis}</ul></div>'
             '</div>'
         )
 
@@ -3093,7 +3130,7 @@ def _render_evolve_lens_and_note(models: list[dict[str, Any]]) -> str:
     anchor_note = ""
     if pub_cnt and pre_cnt:
         anchor_note = (
-            f' · <strong>时间锚点隔离</strong>：{pub_cnt} 篇测至正式发表，{pre_cnt} 篇测至最新预印本（拒绝合并求平均）。'
+            f'；<strong>时间锚点隔离</strong>：{pub_cnt} 篇测至正式发表，{pre_cnt} 篇测至最新预印本（拒绝合并求平均）。'
         )
 
     lens_html = f'<div class="lensbar"><div class="seg" role="group" aria-label="演化证据层级筛选">{"".join(chips)}</div><span class="muted sm" id="ev-lens-cnt">当前显示 {n_all} / {n_all} 篇</span></div>'
@@ -3123,7 +3160,7 @@ def _render_evolve_ops(spec: dict[str, Any]) -> str:
             ts_txt = f"上次核验 {prev_ts[:10]}" if prev_ts else "无历史快照日期"
             ch_list = row.get("changes") or []
             if ch_list:
-                ch_html = " · ".join(f"<code>{_esc(c)}</code>" for c in ch_list)
+                ch_html = " ".join(f"<code>{_esc(c)}</code>" for c in ch_list)
             else:
                 ch_html = _esc(row.get("delta_summary") or row.get("current_stage") or "暂无新变化")
             w_rows.append(
@@ -3170,7 +3207,7 @@ def _render_evolve_ops(spec: dict[str, Any]) -> str:
     if paid.get("searches_used") or paid.get("extracts_used") or paid.get("calls"):
         parts.append(
             '<div class="paid-ledger muted sm">'
-            f'付费 API 消耗计量：检索 {paid.get("searches_used", 0)} 次 · 正文抽取 {paid.get("extracts_used", 0)} 次'
+            f'付费 API 消耗计量：检索 {paid.get("searches_used", 0)} 次，正文抽取 {paid.get("extracts_used", 0)} 次'
             '</div>'
         )
     return "".join(parts)
@@ -3215,7 +3252,7 @@ def _render_actions_section(spec: dict[str, Any], valid_eids: set[str]) -> str:
         steps = "".join(f'<li>{_inline_md_to_html(_strip_step_prefix(s), valid_eids)}</li>' for s in (a.get("steps") or []))
         cards.append(
             f'<article class="act-card">'
-            f'<div class="act-h">{prio}<span class="muted sm">A{idx} · {_esc(a.get("scene"))}</span></div>'
+            f'<div class="act-h">{prio}<span class="muted sm">A{idx} {_esc(a.get("scene"))}</span></div>'
             f'<h3>{_esc(a.get("action"))}</h3>'
             + (f'<p>{_inline_md_to_html(a.get("detail") or "", valid_eids)}</p>' if a.get("detail") else "")
             + (f'<ol class="act-ol">{steps}</ol>' if steps else "")
@@ -3261,7 +3298,7 @@ def _render_transparency_ledger(spec: dict[str, Any]) -> str:
         )
     return (
         '<section class="section"><details class="ledger-fold">'
-        f'<summary class="sec-h">检索透明度账本 ({len(queries)} 轮查询 · 原样可审计)</summary>'
+        f'<summary class="sec-h">检索透明度账本 ({len(queries)} 条查询，原样可审计)</summary>'
         '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>方向</th><th>检索式</th><th>通道</th><th class="num">返回</th><th class="num">采用</th><th>状态</th></tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div>'
         '</details></section>'
@@ -3430,14 +3467,13 @@ def _render_signature_and_body(
         hub_eids = {eid for hb in hubs for eid in (hb.get("eids") or [])}
 
         def _onboard_grp(ev_it: dict[str, Any]) -> str:
+            # One paper can be both a hub and a node in either or both views.
             eid = ev_it["id"]
-            if eid in hub_eids:
-                return ' data-obgrp="hub"'
-            if eid in map_eids and eid not in trace_eids:
-                return ' data-obgrp="map"'
-            if eid in trace_eids:
-                return ' data-obgrp="trace"'
-            return ' data-obgrp="map"'
+            groups = [name for name, ids in (("hub", hub_eids), ("map", map_eids), ("trace", trace_eids))
+                      if eid in ids]
+            if not groups:
+                groups.append("trace" if ev_it.get("phase") == "trace" else "map")
+            return f' data-obgrp="{" ".join(groups)}"'
 
         cards = _render_folio_section(
             spec,
@@ -3469,18 +3505,18 @@ def _render_signature_and_body(
         crowd = _esc(scoop.get("crowded_zone") or "未见明显拥挤区")
         quiet = _esc(scoop.get("quiet_zone") or "未见明确安静区")
         s1_sec = (
-            '<section id="stage-1" class="section"><h2 class="sec-h">Stage 1 · 撞车查重与安静区切入点</h2>'
+            '<section id="stage-1" class="section"><h2 class="sec-h">Stage 1：撞车查重与安静区切入点</h2>'
             f'<div class="plate radar-grid">{radar}<div class="radar-side">'
             f'<div class="zone-box"><div><strong>拥挤区：</strong>{crowd}</div><div><strong>建议切入安静区：</strong>{quiet}</div></div>'
             '</div></div></section>'
         )
         s2_sec = (
-            '<section id="stage-2" class="section"><h2 class="sec-h">Stage 2 · 前提支撑阶梯</h2>'
+            '<section id="stage-2" class="section"><h2 class="sec-h">Stage 2：前提支撑阶梯</h2>'
             + _render_support_ladder(sup_evs, spec.get("unsupported_claims") or [], valid_eids)
             + "</section>"
         )
         s3_sec = (
-            '<section id="stage-3" class="section"><h2 class="sec-h">Stage 3 · 反证五维压测矩阵</h2>'
+            '<section id="stage-3" class="section"><h2 class="sec-h">Stage 3：反证五维压测矩阵</h2>'
             + _render_counter_matrix(con_evs)
             + "</section>"
         )
@@ -3499,7 +3535,7 @@ def _render_signature_and_body(
             spec,
             folio_title,
             "data-pstage",
-            [("s1", "Stage 1 · 查重"), ("s2", "Stage 2 · 支撑"), ("s3", "Stage 3 · 反证")],
+            [("s1", "Stage 1：查重"), ("s2", "Stage 2：支撑"), ("s3", "Stage 3：反证")],
             valid_eids,
             show_response=True,
             group_prefix="cards-propose",
@@ -3813,7 +3849,9 @@ INTERACTIVE_JS = r"""
       const okFilter =
         activeFilter.targetId !== listId ||
         activeFilter.val === "all" ||
-        (el.getAttribute(activeFilter.attr) || "") === activeFilter.val;
+        (activeFilter.attr === "data-obgrp"
+          ? (el.dataset.obgrp || "").split(" ").includes(activeFilter.val)
+          : (el.getAttribute(activeFilter.attr) || "") === activeFilter.val);
       const okLens =
         listId !== "cards-evolve" ||
         activeLens === "all" ||
@@ -3987,13 +4025,13 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: l
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{_esc(spec["topic"])} · {_esc(meta["name"])}</title>
+<title>{_esc(spec["topic"])} - {_esc(meta["name"])}</title>
 <style>{_build_css()}</style>
 </head>
 <body>
 {_render_svg_sprite()}
 <nav class="topbar" aria-label="报告工具栏">
-  <div class="crumb">BEAR · {_esc(skill.upper())} · {_esc(meta["name"])}</div>
+  <div class="crumb">BEAR / {_esc(skill.upper())} / {_esc(meta["name"])}</div>
   <div class="bar-acts">
     {dl_bib_btn}
     <button type="button" class="btn pri" data-dl-md>导出 Markdown</button>
@@ -4151,10 +4189,10 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         md.append("")
     if spec["skill"] == "bear-review" and spec.get("cross_analysis"):
         ca = spec["cross_analysis"]
-        md.append("### 有支持 · 未见反对\n")
+        md.append("### 有支持，未见反对\n")
         for x in (ca.get("support_only") or []):
             md.append(f"- {x}")
-        md.append("\n### 有反对 · 缺乏支持（最脆弱处）\n")
+        md.append("\n### 有反对，缺乏支持（最脆弱处）\n")
         for x in (ca.get("counter_only") or []):
             md.append(f"- {x}")
         md.append("")
@@ -4226,11 +4264,11 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
 
     for e in evidence:
         title_md = f'[{e["title"]}]({e["url"]})' if e.get("url") else e["title"]
-        cites_s = f' · 被引 {e["citations"]}' if e.get("citations") is not None else ""
-        ppr_s = " · [预印本]" if e.get("is_preprint") else ""
+        cites_s = f'，被引 {e["citations"]}' if e.get("citations") is not None else ""
+        ppr_s = "，[预印本]" if e.get("is_preprint") else ""
         md.append(f'### {e["id"]}. {e["authors_year"]}\n')
         md.append(f'**标题**：{title_md}')
-        md.append(f'**出处与分级**：{e["venue"] or e["source"]}{ppr_s}{cites_s} · {e["level_label"]} · BibTeX Key `{e["bib_key"]}` · Query `{e["query_id"] or "未记录"}`')
+        md.append(f'**出处与分级**：{e["venue"] or e["source"]}{ppr_s}{cites_s}，{e["level_label"]}，BibTeX Key `{e["bib_key"]}`，Query `{e["query_id"] or "未记录"}`')
         md.append(f'**核心定位**：{e["relation"]}')
         if e.get("study_design"):
             md.append(f'**研究设计与对象**：{e["study_design"]}')
@@ -4311,16 +4349,16 @@ def render_tui_summary(spec: dict[str, Any], out_dir: Path) -> str:
         v_title = verdict["tri"][1].get("title") or ""
     mode_tag = f' [{spec["mode"]}]' if spec.get("mode") in ("partial", "draft") else ""
     lines = [
-        f'━━━ {spec["skill"]}{mode_tag} · {spec["topic"]} ━━━',
+        f'━━━ {spec["skill"]}{mode_tag}：{spec["topic"]} ━━━',
         f'核心判断：{v_title}',
-        f'有效文献：{len(spec["evidence"])} 篇 · 检索方向：{len(spec["queries"])} 个 · 通道：{" / ".join(spec["search_backends"])}',
+        f'有效文献：{len(spec["evidence"])} 篇，检索方向：{len(spec["queries"])} 个，通道：{" / ".join(spec["search_backends"])}',
         "─────────────────────────────────────",
     ]
     bars = {3: "████████░░", 2: "█████░░░░░", 1: "███░░░░░░░", 0: "░░░░░░░░░░"}
     for e in spec["evidence"][:5]:
         bar = bars.get(e["level"], "░░░░░░░░░░")
-        lines.append(f'▸ [{e["id"]}] {e["authors_year"]} · "{e["title"][:68]}"')
-        lines.append(f'  等级 {bar} {e["level_label"]} · → {e["relation"]}')
+        lines.append(f'▸ [{e["id"]}] {e["authors_year"]}，"{e["title"][:68]}"')
+        lines.append(f'  等级 {bar} {e["level_label"]}  → {e["relation"]}')
     if len(spec["evidence"]) > 5:
         lines.append(f'… 其余 {len(spec["evidence"]) - 5} 篇详见 {out_dir}/report.html')
     lines.extend([

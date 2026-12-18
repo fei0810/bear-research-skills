@@ -9,7 +9,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # bear-scoop — 研究撞车排查与四轴重叠判别
@@ -19,16 +19,16 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check --digest` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid` 与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性渲染 `report.html` 极坐标防碰撞雷达图）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
-> 首次引导与预算约定：`bear_search.py --check` 为只读检测；若返回 `"first_run": true` 或非空 `onboarding_notice`，向用户展示一次环境与密钥设置指引，随后**不阻塞**直接开始检索。常规任务建议 ≤ 2 轮、单次 ≤ 8 条 / 180 秒、累计 ≤ 10 条 / 360 秒；若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库并剔除无日期不确定条目。
+> 首次引导与预算约定：`bear_search.py --check --digest` 只读。首次最多用一句 `onboarding_notice` 说明通道，直接开始检索。个人配置不可读时不提权、不要求填 Key。仅用户询问时按共享规范解释设置位置。常规任务建议 ≤ 2 轮、单次 ≤ 8 条 / 180 秒、累计 ≤ 10 条 / 360 秒；若用户传入 `-r` 或强调“近期抢发 / 近两年预印本”，开启 `--recent-years 2 --sort date --include-no-abstract`；脚本会自动联合 **`biorxiv`、`medrxiv` 与 `arxiv`** 扫库并剔除无日期不确定条目。
 
 ## 工作流（广度六维 × 重点升档复跑）
 
 ### 1. Round 1：六角度正交宽扫（`queries_r1.json`）
-运行 `--check` 后，拆解 6 个英文视角（对应雷达 `angle_index: 0..5`）写入 `queries_r1.json` 并发探路（`bohr-cli` 下宽泛角度先用 `--mode ultra_low`）：
+运行 `--check --digest` 后，拆解 6 个英文视角（对应雷达 `angle_index: 0..5`）写入 `queries_r1.json` 并发探路（`bohr-cli` 下宽泛角度先用 `--mode ultra_low`）：
 - `0` 字面表述、`1` 方法中心、`2` 问题中心、`3` 结论中心、`4` 相邻领域（同义术语）
 - `5` 抢发标题与预印本专线（生医加 `biorxiv,medrxiv`，计算/工程加 `arxiv`，开 `-r` 时加 `recent_years: 2`）
 
