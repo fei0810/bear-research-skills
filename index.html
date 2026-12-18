@@ -399,6 +399,11 @@ body{line-height:1.7}
 .setup h3{margin:0 0 8px;font-size:17px}
 .setup p{font-size:14px;color:var(--ink-2);margin:0 0 14px}
 .setup p:last-child{margin:0}
+.setup details{color:var(--ink-2);font-size:14px}
+.setup details summary{cursor:pointer;color:var(--accent);line-height:1.65}
+.setup details[open] summary{margin-bottom:8px}
+.setup .sha{margin:-8px 0 8px}
+#dsh-npm{margin:12px 0 14px}
 .setup .steps{margin:0;padding-left:1.75em;font-size:14px;color:var(--ink-2)}
 .setup li::marker{font:600 13px var(--mono);color:var(--accent)}
 .setup li+li{margin-top:11px}
@@ -530,8 +535,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
         <h2 id="dsh-h" class="sec-title">把文献调研和报告追问带进 DSH</h2>
       </div>
       <div class="hero-acts">
-        <a class="btn pri" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/dsh-bear-research-0.6.0.tgz">下载安装包 .tgz</a>
-        <a class="btn" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/SHA256SUMS">下载 SHA256SUMS</a>
+        <a class="btn" href="https://www.npmjs.com/package/@insightpaper/dsh-bear-research">在 npm 查看插件 ↗</a>
       </div>
     </div>
     <div class="setup">
@@ -544,13 +548,24 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
         </ol>
       </div>
       <div>
-        <h3>安装到 macOS 桌面版</h3>
-        <p>首次安装先启动一次 DSH。安装或升级前，保存工作并完全退出 DSH。将上面两个文件放在同一新目录，保留原名。在该目录打开终端，确认 <code>dsh</code> 命令可用后，一起运行下方两行。</p>
-        <div class="cmd-box"><code>shasum -a 256 -c SHA256SUMS &amp;&amp;
-dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.6.0.tgz&quot;</code><button type="button" class="btn sm" data-copy="shasum -a 256 -c SHA256SUMS &amp;&amp;&#10;dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.6.0.tgz&quot;">复制校验和安装命令</button></div>
-        <p>重开 DSH，确认插件已启用。在「设置 → 模型」配置模型服务。使用 Web 版时把命令中的 <code>desktop</code> 换成 <code>web</code>。<a href="https://github.com/fei0810/bear-research-skills/blob/dsh-v0.6.0/dsh/README.md">使用与卸载说明 ↗</a></p>
+        <h3>从 npm 安装到 DSH</h3>
+        <p>首次安装先启动一次 DSH，保存工作并完全退出。在 macOS 终端中运行下方命令。Web 版将 <code>desktop</code> 换成 <code>web</code>。</p>
+        <details id="dsh-migrate">
+          <summary>之前装过 GitHub 离线包？请先移除旧包</summary>
+          <p>两个包名不同，同时安装可能导致插件重复加载。先运行此命令，再安装 npm 版。工作区报告和检索密钥会保留。</p>
+          <div class="cmd-box"><code>dsh plugin --profile desktop remove dsh-bear-research</code><button type="button" class="btn sm" data-copy="dsh plugin --profile desktop remove dsh-bear-research">复制移除命令</button></div>
+        </details>
+        <div class="cmd-box" id="dsh-npm"><code>dsh plugin --profile desktop add @insightpaper/dsh-bear-research</code><button type="button" class="btn sm pri" data-copy="dsh plugin --profile desktop add @insightpaper/dsh-bear-research">复制安装命令</button></div>
+        <p>重开 DSH，在「插件」中确认已启用，在「设置 → 模型」配置模型服务。<a href="https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md">使用与卸载说明 ↗</a></p>
         <p>公开库可直接使用。检索 Key 在「设置 → 检索资源与密钥」填写。追踪论文版本时，首次付费补查会请求授权。macOS 请填数字 1，再点「同意并记住」。以后自动使用已配置的 Exa 和 Parallel，按服务商套餐计费。可随时在「检索资源与密钥」撤销。<a href="https://github.com/fei0810/bear-research-skills/blob/main/README.md#检索通道与-api-key-配置指南">密钥与环境体检 ↗</a></p>
-        <details><summary>核对安装包 SHA256</summary><code class="sha">d4efde559bda4bb78c2e617f5ebb728862c84352f427e55fc8754f69cce669ae</code><a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0">GitHub 发布页 ↗</a></details>
+        <details id="dsh-offline">
+          <summary>无法访问 npm 时，离线安装 0.6.0</summary>
+          <p>若已安装 npm 版，请先按上方卸载说明移除。将 <a href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/dsh-bear-research-0.6.0.tgz">GitHub 离线包</a> 和 <a href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/SHA256SUMS">SHA256SUMS</a> 放进同一新目录，保留原名，在该目录执行下面两行命令。</p>
+          <div class="cmd-box"><code>shasum -a 256 -c SHA256SUMS &amp;&amp;
+dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.6.0.tgz&quot;</code><button type="button" class="btn sm" data-copy="shasum -a 256 -c SHA256SUMS &amp;&amp;&#10;dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.6.0.tgz&quot;">复制校验和安装命令</button></div>
+          <p>离线包 SHA256</p><code class="sha">d4efde559bda4bb78c2e617f5ebb728862c84352f427e55fc8754f69cce669ae</code>
+          <a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0">GitHub 发布页 ↗</a>
+        </details>
       </div>
     </div>
     <p class="dsh-notes">本地阅读无需调用模型。发送后，草稿内容会交给你在 DSH 中选择的模型，按该模型的方式计费。报告追问每轮最多向 Europe PMC 提交一次公开检索，最多取回五条结果，主要覆盖生物医学。请勿发送保密材料。普通文献调研会话仍可调用技能、联网和写入工作区。</p>
