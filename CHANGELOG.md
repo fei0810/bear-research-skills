@@ -1,5 +1,18 @@
 # Changelog
 
+Bear Research for DSH and Bear Research Skills are versioned separately. The DSH packages below bundle Skills 1.3.0.
+
+## [DSH 0.4.1](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.1) (2026-12-18)
+
+- Fixed lost references when selected HTML included a citation immediately after letters, numbers or another reference. Complete labels are bracketed in the editable draft. Up to three uniquely matched titles and available DOIs are attached from the current report.
+- Updated the discussion instructions to favor short answers and require evidence for numbers, denominators, units and adjustment claims. The model may still make mistakes.
+- Added [plugin sources](dsh/), [setup instructions](dsh/README.md) and separate guidance for model and literature search credentials to the main branch. Existing DSH users can install the new archive with the same offline command.
+
+## [DSH 0.4.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.0) (2026-12-18)
+
+- First public plugin for DeepSeek Harness Desktop and Web. Added the research toolbar, report center, selection-based questions, editable drafts and a return to the reading position.
+- Report discussions can issue at most one Europe PMC query per turn. They cannot invoke report skills or write workspace files. New research starts in a separate session when the user sends a question.
+
 ## v1.3.0 (2026-12-15)
 
 - **Hard Execution Budgets, Process Supervision & Read-Only `--check` (`shared/scripts/bear_search.py`, `shared/scripts/bear_evolve.py`)**:

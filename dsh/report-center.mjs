@@ -256,7 +256,7 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
         ctrl.signal.throwIfAborted()
         const excerpt = quote ? quote.slice(0, 1200) : shortContext(text)
         const from = !quote ? 'opening' : tab === 'raw' ? 'rawLabel' : 'quoteLabel'
-        const refs = quote && ['raw', 'references.bib'].includes(tab) ? [] : citations(text, excerpt)
+        const refs = quote && ['raw', 'references.bib'].includes(tab) ? [] : citations(text, excerpt, Boolean(quote) && tab === 'report.html')
         await resume(row, excerpt, from, ctrl.signal, refs)
       } catch (err) {
         if (!ctrl.signal.aborted) warn(t(err.message === 'occupied' ? 'occupied' : 'resumeError'))

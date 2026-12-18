@@ -59,4 +59,9 @@ test('citations match exact IDs, exclude duplicates and tolerate old reports', (
   assert.deepEqual(citations(md, '[E1] 与 E2，E30'), ['E1  First  10.1234/E1'])
   assert.deepEqual(citations(md, 'E3支持'), ['E3  Third  10.1234/E3'])
   assert.deepEqual(citations('text', 'E1'), [])
+  assert.deepEqual(citations(md, 'RFSE1，HR10.62E2，1E3', true), [])
+  assert.deepEqual(citations(md, 'RFS[E1]，HR10.62[E2][E3]', true),
+    ['E3  Third  10.1234/E3', 'E1  First  10.1234/E1'])
+  assert.deepEqual(citations(md, 'E1 和截断的 [E3', true), [])
+  assert.deepEqual(citations(md, 'E1 和 E3'), ['E3  Third  10.1234/E3', 'E1  First  10.1234/E1'])
 })

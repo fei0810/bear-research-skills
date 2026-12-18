@@ -14,10 +14,45 @@ export function frameReader() {
   }
   addEventListener('scroll', remember, { passive: true })
   document.addEventListener('toggle', remember, true)
-  document.addEventListener('selectionchange', () => {
-    const text = String(window.getSelection() || '').trim()
-    publish({ quote: text.slice(0, 1201) })
-  })
+  // Selection.toString() joins inline links to adjacent numbers and words.
+  // Restore brackets only for complete evidence labels in the selected range.
+  function selectedQuote() {
+    const selected = window.getSelection()
+    if (!selected || selected.isCollapsed || !selected.rangeCount) return ''
+    const text = selected.toString().trim().slice(0, 1201)
+    if (!text.includes('E')) return text
+    const range = selected.getRangeAt(0)
+    const root = range.commonAncestorContainer
+    const scope = root.nodeType === Node.TEXT_NODE ? root.parentElement : root
+    const selector = 'a.eref, a.tok, .eid-chip'
+    const parentRef = scope.closest?.(selector)
+    const refs = parentRef ? [parentRef] : scope.querySelectorAll(selector)
+    // Rendered selections may insert line breaks and collapse whitespace.
+    // Match the DOM prefix before adding brackets. Skip any ambiguous offset.
+    const offsets = Array.from(text.matchAll(/\S/g), m => m.index)
+    const compact = text.replace(/\s/g, '')
+    const prefix = range.cloneRange()
+    let quote = '', cursor = 0
+    for (const ref of refs) {
+      if (!range.intersectsNode(ref)) continue
+      const label = ref.querySelector('b') || ref
+      const node = label.firstChild
+      if (node?.nodeType !== Node.TEXT_NODE || label.childNodes.length !== 1) continue
+      const id = node.data
+      if (!/^E[1-9]\d{0,3}$/.test(id) || !ref.getClientRects().length) continue
+      if (ref.matches('a') && ref.getAttribute('href') !== '#' + id) continue
+      if (range.comparePoint(node, 0) || range.comparePoint(node, id.length)) continue
+      prefix.setEnd(node, 0)
+      const before = prefix.toString().replace(/\s/g, '')
+      if (before.length >= compact.length) break
+      const at = offsets[before.length]
+      if (!compact.startsWith(before) || !text.startsWith(id, at)) continue
+      quote += text.slice(cursor, at) + '[' + id + ']'
+      cursor = at + id.length
+    }
+    return (quote + text.slice(cursor)).slice(0, 1201)
+  }
+  document.addEventListener('selectionchange', () => publish({ quote: selectedQuote() }))
   addEventListener('message', event => {
     if (event.source !== parent || event.data?.channel !== channel) return
     const { y, opened } = event.data
@@ -45,8 +80,10 @@ export function shortContext(text) {
 
 // Match only explicit report identifiers in the embedded, verified index.
 // Never infer them from the ordering of searches, BibTeX, or unrelated raw hits.
-export function citations(markdown, excerpt) {
-  const ids = new Set(excerpt.match(/\bE[1-9]\d{0,3}\b/g))
+export function citations(markdown, excerpt, htmlSelection = false) {
+  const ids = new Set(htmlSelection
+    ? Array.from(excerpt.matchAll(/\[(E[1-9]\d{0,3})\]/g), m => m[1])
+    : excerpt.match(/\bE[1-9]\d{0,3}\b/g))
   if (!ids.size) return []
   const marker = '\n```json\n'
   const start = markdown.lastIndexOf(marker)

@@ -9,6 +9,12 @@ import uuid
 
 from playwright.sync_api import expect
 
+# Formatting test only. Preserve adjacent references and ignore scientific notation.
+SELECTION = (
+    "选段回归样本 2年RFS[E1]，HR10.62[E2][E1]。普通数字 1E3 不是引文。"
+    "这里仅测试选段的引用位置和去重逻辑，数字与题录并不对应，不用于说明研究结果或解释临床意义。"
+)
+
 
 def seed_library(root, folder, env):
     home = Path(env["DSH_HOME"])
@@ -20,6 +26,8 @@ def seed_library(root, folder, env):
     specs = json.loads((fixtures / "all_skill_specs.json").read_text())
     installed = home / "profiles/web/node_modules/dsh-bear-research/skills"
     for name, spec in specs.items():
+        if name == "bear-support":
+            spec["synthesis"]["themes"][0]["analysis"] = SELECTION
         output = workspace / "报告" / name
         raw = output / ".raw"
         raw.mkdir(parents=True)
@@ -135,14 +143,24 @@ def check_library(page, workspace):
     expect(target).to_be_visible()
     page.wait_for_timeout(450)
     assert abs(target.evaluate("el => window.scrollY") - offset) < 15
-    excerpt = target.inner_text().strip()
-    target.evaluate("el => window.getSelection().selectAllChildren(el)")
-    expect(center.locator(".br-selection")).to_contain_text(excerpt)
+    paragraph = frame.locator("p").filter(has_text="选段回归样本")
+    preview = center.locator(".br-selection q")
+    # The end lies just outside the second link. Do not infer it from the paragraph.
+    paragraph.evaluate("""p => {
+        const a = p.querySelectorAll('a.eref')
+        window.getSelection().setBaseAndExtent(p.firstChild, 0, a[1].firstChild, 0)
+    }""")
+    expect(preview).to_have_text("选段回归样本 2年RFS[E1]，HR10.62")
+    paragraph.evaluate("el => window.getSelection().selectAllChildren(el)")
+    expect(preview).to_have_text(SELECTION)
     button("追问选段").click()
     editor = page.locator("[contenteditable=true]").first
     expect(editor).to_contain_text("选段")
-    expect(editor).to_contain_text(excerpt)
+    expect(editor).to_contain_text(SELECTION)
     expect(editor).to_contain_text("【追问报告】")
+    draft = editor.inner_text().lower()
+    assert draft.count("10.1056/nejmoa2200075") == draft.count("10.1001/jamaoncol.2019.0528") == 1, draft
+    assert "10.1016/j.annonc.2024.01.005" not in draft, draft
 
     # A question about a report must not offer the research task controls.
     bar = page.locator(".br-bar")

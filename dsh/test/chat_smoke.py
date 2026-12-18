@@ -205,6 +205,7 @@ def main():
                 flat = json.dumps(prompt, ensure_ascii=False).replace('\\"', '"').replace('\\\\', '\\')
                 persona = flat[flat.index("你是 Bear Research"):flat.index("绝不声称已创建任务")]
                 assert "追问以快为先" in persona and "bear_lookup" in persona
+                assert "先前助手的说法不算证据" in persona and "不凭记忆补数" in persona
                 tools = {t.get('name') or t.get('function', {}).get('name') for t in prompt.get('tools', [])}
                 print("Discussion tools", tools)
                 assert 'bear_lookup' in tools and tools <= {'bear_lookup', 'cua_run_code'}, tools
