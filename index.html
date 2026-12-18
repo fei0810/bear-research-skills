@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Bear Research Skills · 英文文献调研与论文追踪技能集</title>
-<meta name="description" content="为 AI 助手提供英文文献检索、证据分级、反证压测、撞车排查与预印本版本追踪能力：1 个路由入口 + 6 个基础/专题技能 + 3 个组合工作流，附 9 份跨学科真实检索报告。">
+<title>Bear Research 文献调研与报告追问 | DSH 插件和 Skills</title>
+<meta name="description" content="在 DeepSeek Harness 里用 Bear Research 查文献、读报告、选中原文追问，或在其他 AI 助手中使用同一套调研技能。提供安装包、演示和九份可阅读的报告。">
+<link rel="icon" type="image/svg+xml" href="assets/bear.svg">
 <style>
 :root{
   --canvas:#f6f5f0;
@@ -164,7 +165,7 @@ html[data-theme="dark"] .btn.pri{color:#0f1422;font-weight:600;}
 .sec-title{margin:0;font-family:var(--serif);font-size:23px;font-weight:700;line-height:1.28;letter-spacing:-.01em;}
 .sec-sub{margin:0;font-size:13.5px;color:var(--ink-2);}
 
-/* 01 · Hero & Video Theater */
+/* 01　Hero & Video Theater */
 .hero{
   background:var(--paper);border:1px solid var(--rule);border-top:3px solid var(--accent);
   border-radius:12px;box-shadow:var(--shadow);padding:32px;
@@ -205,6 +206,7 @@ html[data-theme="dark"] .btn.pri{color:#0f1422;font-weight:600;}
   display:flex;align-items:flex-end;justify-content:space-between;width:100%;height:100%;
   text-align:left;
 }
+.play-cover[hidden]{display:none;}
 .play-cover::after{
   content:"";position:absolute;inset:0;
   background:linear-gradient(180deg,transparent 55%,rgba(15,20,34,.52) 100%);
@@ -247,7 +249,7 @@ html[data-theme="dark"] .btn.pri{color:#0f1422;font-weight:600;}
 .film-transcript summary::-webkit-details-marker{display:none;}
 .film-transcript p{margin:8px 0 0;color:var(--ink-2);line-height:1.55;}
 
-/* 02 · Interactive 4-Scenario Router */
+/* 02　Interactive 4-Scenario Router */
 .scen-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px;}
 .scen-tab{
   appearance:none;border:1px solid var(--rule);background:var(--surface);color:var(--ink);
@@ -281,7 +283,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
 .router-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .router-note{font-size:12.5px;color:var(--ink-2);margin:0;}
 
-/* 03 · Reports Showcase (2-Column Native Directory + Detail) */
+/* 03　Reports Showcase (2-Column Native Directory + Detail) */
 .rep-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
 .rep-shell{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start;}
 .rep-list{display:flex;flex-direction:column;gap:6px;min-width:0;}
@@ -319,7 +321,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
 .rd-sub p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.55;}
 .rd-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px dashed var(--rule-2);}
 
-/* 04 · Install & Mechanisms */
+/* 04　Install & Mechanisms */
 .inst-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px;}
 .inst-card{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:18px 20px;min-width:0;}
 .inst-card h3{margin:6px 0 8px;font-size:16px;}
@@ -359,6 +361,53 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
   .scen-tabs{grid-template-columns:repeat(2,minmax(0,1fr));}
   .rd-grid,.inst-grid,.fig-grid,.noscript-box ul{grid-template-columns:minmax(0,1fr);}
 }
+
+/* DSH release */
+:root {--canvas:#f4f7fc;--surface:#f2f5fb;--surface-2:#e8edf6;--rule:#dfe6f1;--rule-2:#c5d1e3;--accent:#204ec1;--ink-3:#58687e;}
+html[data-theme=dark] .btn.pri{background:#2955bf;border-color:#2955bf;color:#fff}
+body{line-height:1.7}
+.wrap,.topbar-in{max-width:1240px}
+.brand{font:720 18px/1.2 var(--sans);letter-spacing:-.4px;white-space:nowrap}
+.brand:hover{text-decoration:none}
+.hero{grid-template-columns:minmax(0,.83fr) minmax(0,1.2fr);gap:clamp(32px,4vw,68px);padding:24px 0 4px;background:none;border:0;box-shadow:none}
+.hero-copy{gap:22px;align-items:flex-start}
+.hero-eyebrow,.sec-kicker{font:650 12px/1.55 var(--mono);letter-spacing:.06em;color:var(--accent)}
+.hero-h1{font:760 clamp(41px,4.2vw,58px)/1.2 var(--sans);letter-spacing:-.045em}
+.hero-h1 span{color:var(--accent)}
+.hero-lead{max-width:25em;font-size:17px;line-height:1.85}
+.hero-acts>.btn{padding:11px 17px;border-radius:10px;font-size:15px}
+.hero-copy .fine{margin:0;color:var(--ink-3);font-size:13px}
+.theater{gap:12px}
+.stage{border-radius:14px;border:1px solid var(--rule);box-shadow:0 8px 25px #13285213}
+.play-pill{background:#183e9b}
+.film-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.film-tab{background:var(--paper);gap:0;padding:7px 12px}
+.film-tab[aria-pressed=true]{background:var(--accent-t);box-shadow:none}
+.film-tab-t{font-size:13px;white-space:normal}
+.film-tab-k{font-size:11.5px}
+.film-meta-bar{display:none}
+.film-transcript{border:0;padding:0;background:none}
+.panel{border-top:1px solid var(--rule);border-radius:16px;box-shadow:0 3px 15px #11365a03}
+.sec-title{font:680 clamp(22px,2.2vw,29px)/1.35 var(--sans);letter-spacing:-.025em}
+.sec-kicker{margin-bottom:6px}
+#dsh .sec-head{align-items:center}
+.setup{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.15fr);gap:32px}
+.setup h3{margin:0 0 8px;font-size:17px}
+.setup p{font-size:14px;color:var(--ink-2);margin:0 0 14px}
+.setup p:last-child{margin:0}
+.setup .steps{margin:0;padding-left:1.3em;font-size:14px;color:var(--ink-2)}
+.setup li::marker{font:600 13px var(--mono);color:var(--accent)}
+.setup li+li{margin-top:11px}
+.setup .cmd-box{display:flex;align-items:flex-start;margin:9px 0 14px;padding:11px;gap:7px;flex-direction:column;background:var(--surface);border:1px solid var(--rule)}
+.setup .cmd-box code{flex:auto;white-space:pre-wrap;overflow-wrap:anywhere;width:100%;font-size:12.5px;line-height:1.75;user-select:all}
+.setup .cmd-box .btn{align-self:flex-end}
+.sha{display:block;overflow-wrap:anywhere;color:var(--ink-2);font:12px/1.6 var(--mono)}
+.dsh-notes{margin:22px 0 0;padding-top:15px;border-top:1px solid var(--rule);font-size:13px;color:var(--ink-2)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:960px){.hero{grid-template-columns:1fr;gap:28px;padding-top:12px}.hero-lead{max-width:34em}.hero-h1{font-size:46px}.setup{grid-template-columns:1fr;gap:18px}.hero-copy{gap:15px}.nav-links{display:none}}
+@media(max-width:620px){.brand{font-size:15px;gap:6px}.bar-acts>a{display:none}.hero-h1{font-size:clamp(32px,8.6vw,42px)}.hero-copy{gap:14px}.hero-lead{font-size:15px}.hero-acts>.btn{font-size:14px;padding:10px 13px}.hero-copy .fine{font-size:12px}.film-tab{padding:7px 8px}.film-tab-k{font-size:11px;line-height:1.5}.film-tab-t{font-size:12px;line-height:1.6}.film-tab-k span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.brand img{width:26px;height:26px}.topbar-in{gap:5px}.sec-head{align-items:flex-start}.foot{line-height:1.8}.wrap{gap:24px}}
+@media(max-width:365px){.brand{font-size:14px}.seg button{padding:4px 6px}.film-tabs{grid-template-columns:1fr}.hero-h1{font-size:30px}}
+@media(prefers-color-scheme:dark){html[data-theme=auto] .btn.pri{background:#2955bf;border-color:#2955bf;color:#fff}}
 </style>
 </head>
 <body>
@@ -379,14 +428,14 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
 <header class="topbar">
   <div class="topbar-in">
     <a class="brand" href="#films">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.5v15M6.5 19.5h11M5 7.5h14"/><path d="M5 7.5l-2.2 5.2h4.4zM19 7.5l-2.2 5.2h4.4z"/></svg></span>
-      <span>BEAR RESEARCH SKILLS · V1.2.0</span>
+      <img src="assets/bear.svg" width="32" height="32" alt="">
+      <span>Bear Research</span>
     </a>
     <nav class="nav-links" aria-label="页面导航">
-      <a href="#films">短片介绍</a>
-      <a href="#router">怎么选技能</a>
+      <a href="#dsh">DSH 插件</a>
+      <a href="#router">选调研方法</a>
       <a href="#reports">实测报告</a>
-      <a href="#install">安装使用</a>
+      <a href="#install">安装 Skills</a>
     </nav>
     <div class="bar-acts">
       <a class="btn sm" href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub</a>
@@ -400,68 +449,63 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
 </header>
 
 <main class="wrap">
-  <!-- 01 · Hero & Video Theater -->
+  <!-- 01　Hero & Video Theater -->
   <section class="hero" id="films" aria-labelledby="hero-h1">
     <div class="hero-copy">
-      <div class="hero-eyebrow">
-        <span class="pill accent">1 路由 + 6 专题 + 3 工作流</span>
-        <span class="pill">零编造实证绑定</span>
-      </div>
-      <h1 class="hero-h1" id="hero-h1">从一个研究问题，到一份可核查的文献报告。</h1>
-      <p class="hero-lead">为 Claude Code、Codex、Cursor 等 AI 助手提供英文文献检索、正反证据分析与预印本版本追踪能力。所有引文来自真实检索结果与确定性脚本校验，绝不编造参考。</p>
-      <div class="hero-proof">
-        <strong>9 份跨学科实测报告 · 94 条真实参考文献</strong><span class="muted"> · 展示资源独立托管于展示分支，不计入技能安装内容</span>
-      </div>
-      <div class="cmd-box">
-        <code>npx skills add fei0810/bear-research-skills</code>
-        <button type="button" class="btn pri sm" data-copy="npx skills add fei0810/bear-research-skills">复制安装命令</button>
-      </div>
+      <div class="hero-eyebrow">BEAR RESEARCH FOR DSH　0.4.0</div>
+      <h1 class="hero-h1" id="hero-h1">读到有疑问的地方，<br><span>选中，接着问。</span></h1>
+      <p class="hero-lead">让 Bear 帮你查文献。在 DeepSeek Harness 里读报告时，选中一句话，带着原文和出处追问。需要时可以补查论文，聊完回到刚才那一段。</p>
       <div class="hero-acts">
-        <a class="btn" href="#reports">查看 9 份实测报告 ↓</a>
-        <a class="btn" href="#router">5 秒选对技能</a>
+        <a class="btn pri" href="#dsh">安装 DSH 插件 ↓</a>
+        <a class="btn" href="cases/bear-support/report.html" target="_blank" rel="noopener">读一份 ctDNA 报告 ↗</a>
       </div>
+      <p class="fine">在其他 AI 助手里用 Bear？<a href="#install">单独安装 Skills</a></p>
     </div>
 
     <div class="theater" aria-label="短片剧场">
       <div class="stage" id="video-stage">
         <picture id="poster-picture">
-          <source id="poster-srcset" type="image/webp" srcset="assets/films/01-poster-720.webp 720w, assets/films/01-poster-1440.webp 1440w" sizes="(max-width: 960px) 100vw, 620px">
-          <img id="poster-img" src="assets/films/01-poster-720.webp" alt="01 · Bear Research Skills 总览短片封面" width="1440" height="810" fetchpriority="high">
+          <source id="poster-srcset" type="image/webp" srcset="assets/films/dsh-poster-720.webp 720w, assets/films/dsh-poster-1440.webp 1440w" sizes="(max-width: 960px) 100vw, 620px">
+          <img id="poster-img" src="assets/films/dsh-poster-720.webp" alt="在 DSH 报告里选中一段话，带着出处继续问" width="1440" height="810" fetchpriority="high">
         </picture>
-        <video id="film-video" controls playsinline hidden aria-label="Bear Research Skills 介绍短片"></video>
-        <button type="button" class="play-cover" id="play-trigger" aria-label="播放短片：01 · Bear Research Skills 文献调研工具集">
+        <video id="film-video" controls playsinline hidden aria-label="Bear Research 演示"></video>
+        <button type="button" class="play-cover" id="play-trigger" aria-label="播放短片：选中原文追问">
           <span class="play-pill">
             <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
-            <span id="play-label">播放短片（0:38）</span>
+            <span id="play-label">播放实录  0:21</span>
           </span>
         </button>
         <div class="film-fallback" id="film-fallback" role="status">
           <p class="sm" style="margin:0;">当前网络加载视频较慢或被浏览器拦截，可直接打开 MP4 文件或阅读下方文字摘要。</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
-            <a class="btn pri sm" id="film-direct-link" href="assets/films/01-overview.mp4" target="_blank" rel="noopener">独立打开 MP4 ↗</a>
+            <a class="btn pri sm" id="film-direct-link" href="assets/films/dsh.mp4" target="_blank" rel="noopener">独立打开 MP4 ↗</a>
             <button type="button" class="btn sm" id="film-retry-btn">重试播放</button>
           </div>
         </div>
       </div>
 
       <div class="film-tabs" role="group" aria-label="选择短片">
-        <button type="button" class="film-tab" data-film="01" aria-pressed="true">
-          <span class="film-tab-k"><span>01 · 工具集总览</span><span>0:38</span></span>
+        <button type="button" class="film-tab" data-film="dsh" aria-pressed="true">
+          <span class="film-tab-k"><span>DSH 插件</span><span>0:21</span></span>
+          <span class="film-tab-t">在报告里选中一句话追问</span>
+        </button>
+        <button type="button" class="film-tab" data-film="01" aria-pressed="false">
+          <span class="film-tab-k"><span>Skills 总览</span><span>0:38</span></span>
           <span class="film-tab-t">怎么按问题选对调研技能</span>
         </button>
         <button type="button" class="film-tab" data-film="02" aria-pressed="false">
-          <span class="film-tab-k"><span>02 · bear-onboard</span><span>0:24</span></span>
+          <span class="film-tab-k"><span>bear-onboard</span><span>0:24</span></span>
           <span class="film-tab-t">新领域，先读哪几篇？</span>
         </button>
         <button type="button" class="film-tab" data-film="03" aria-pressed="false">
-          <span class="film-tab-k"><span>03 · bear-paper-evolve</span><span>0:24</span></span>
-          <span class="film-tab-t">这篇预印本，后来发在哪儿？</span>
+          <span class="film-tab-k"><span>bear-paper-evolve</span><span>0:24</span></span>
+          <span class="film-tab-t">预印本后来发在哪儿？</span>
         </button>
       </div>
 
       <div class="film-meta-bar">
-        <span id="film-caption">01 总览：对比 6 个基础/专题动作、3 个组合工作流与 <code>bear-research</code> 路由入口。</span>
-        <a class="btn sm" id="film-cta" href="#router">去选对应技能 ↓</a>
+        <span id="film-caption">选中树荫研究里的 E1，带着原文和出处提问。</span>
+        <a class="btn sm" id="film-cta" href="#dsh">安装插件</a>
       </div>
 
       <details class="film-transcript" id="film-transcript">
@@ -469,37 +513,70 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
           <span>短片内容文字版</span>
           <span class="sm muted">展开 / 收起 ▾</span>
         </summary>
-        <p id="film-transcript-body">本片介绍 Bear Research Skills 如何根据研究任务（找支撑、找反证、查撞车、画版图、溯源演进、追预印本）匹配独立技能或组合工作流，并统一输出 TUI 摘要、report.md、report.html 与 references.bib。不确定选哪个时，直接调用 bear-research 即可。</p>
+        <p><a id="watch-full" href="assets/films/dsh.mp4" target="_blank" rel="noopener">打开完整 MP4 ↗</a></p>
+        <p id="film-transcript-body">在 DSH 报告中心打开城市树木与热舒适的报告，选中带 E1 的段落，点「追问选段」。草稿里已有原文、论文题名和 DOI。写下「气温变化很小，为什么行人会觉得更凉快？」再点「回到报告」，从同一段继续读。演示保留了草稿，没有发送给模型。</p>
       </details>
     </div>
   </section>
 
-  <!-- 02 · Interactive 4-Scenario Router -->
+  <section class="panel" id="dsh" aria-labelledby="dsh-h">
+    <div class="sec-head">
+      <div>
+        <span class="sec-kicker">01　DSH 插件 0.4.0</span>
+        <h2 id="dsh-h" class="sec-title">把文献调研和报告追问带进 DSH</h2>
+      </div>
+      <div class="hero-acts">
+        <a class="btn pri" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.4.0/dsh-bear-research-0.4.0.tgz">下载安装包 .tgz</a>
+        <a class="btn" href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.4.0/SHA256SUMS">下载 SHA256SUMS</a>
+      </div>
+    </div>
+    <div class="setup">
+      <div>
+        <h3>从一个想弄懂的问题开始</h3>
+        <ol class="steps">
+          <li><strong>先查文献。</strong>新建「Bear Research 文献调研」会话，选择工作区，问「结肠癌术后 ctDNA 阴性意味着什么？」插件内含 Skills 1.3.0，可以生成带文献出处的报告。</li>
+          <li><strong>读到疑点再问。</strong>打开「报告中心」，选中一段话，点「追问选段」。能对应上 E 编号时，草稿也会带上论文题名和可用的 DOI。检查后再发送。</li>
+          <li><strong>决定要不要另查。</strong>追问会话按需补查文献，不写文件或生成新报告。点「回到报告」继续读，或用「另开调研」在空白会话里研究新问题。</li>
+        </ol>
+      </div>
+      <div>
+        <h3>安装到 macOS 桌面版</h3>
+        <p>先启动一次 DSH，保存工作并完全退出。将上面两个文件下载到同一固定目录，保留原文件名。在该目录打开终端，确认 <code>dsh</code> 命令可用后，复制下方两行一起运行。</p>
+        <div class="cmd-box"><code>shasum -a 256 -c SHA256SUMS &amp;&amp;
+dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.4.0.tgz&quot;</code><button type="button" class="btn sm" data-copy="shasum -a 256 -c SHA256SUMS &amp;&amp;&#10;dsh plugin --profile desktop add --offline &quot;$PWD/dsh-bear-research-0.4.0.tgz&quot;">复制校验和安装命令</button></div>
+        <p>重启 DSH，确认插件已启用并选好模型。已测试 macOS 的 DSH 0.3.0-rc.4。使用 Web 版时把 <code>desktop</code> 换成 <code>web</code>。<a href="https://github.com/fei0810/bear-research-skills/blob/dsh-v0.4.0/dsh/README.md">使用与卸载说明 ↗</a></p>
+        <details><summary>核对安装包 SHA256</summary><code class="sha">098d47cc94979e8bb2708a44aefd613bb17d92ee031a6aa6b7b855404232e95f</code><a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.0">GitHub 发布页 ↗</a></details>
+      </div>
+    </div>
+    <p class="dsh-notes">本地阅读无需调用模型。发送后，草稿内容会交给你在 DSH 中选择的模型，按该模型的方式计费。报告追问每轮最多向 Europe PMC 提交一次公开检索，最多取回五条结果，主要覆盖生物医学。请勿发送保密材料。普通文献调研会话仍可调用技能、联网和写入工作区。</p>
+  </section>
+
+  <!-- 02　Interactive 4-Scenario Router -->
   <section class="panel" id="router" aria-labelledby="router-h">
     <div class="sec-head">
       <div>
-        <span class="sec-kicker">02 · 场景分诊</span>
+        <span class="sec-kicker">02　调研方法</span>
         <h2 class="sec-title" id="router-h">我想解决什么问题？</h2>
       </div>
-      <p class="sec-sub">对应 <code>bear-research</code> 二维路由规则：先选手里有什么对象，再选具体目标</p>
+      <p class="sec-sub">插件和 Skills 使用同一套调研方法。可以直接提问，也可以先选一种任务。</p>
     </div>
 
     <div class="scen-tabs" role="group" aria-label="选择研究对象">
       <button type="button" class="scen-tab" data-scen="field" aria-pressed="true">
         <strong>一个新领域 / 概念</strong>
-        <span>画版图 · 溯历史 · 快速入门</span>
+        <span>画版图　溯历史　快速入门</span>
       </button>
       <button type="button" class="scen-tab" data-scen="claim" aria-pressed="false">
         <strong>一条科学主张 / 假设</strong>
-        <span>找支撑 · 找反证 · 双侧评估</span>
+        <span>找支撑　找反证　双侧评估</span>
       </button>
       <button type="button" class="scen-tab" data-scen="idea" aria-pressed="false">
         <strong>一个新想法 / 开题方向</strong>
-        <span>查撞车 · 三阶可行性评估</span>
+        <span>查撞车　三阶可行性评估</span>
       </button>
       <button type="button" class="scen-tab" data-scen="paper" aria-pressed="false">
         <strong>一篇预印本或 .bib</strong>
-        <span>版本溯源 · Diff · 引文升级</span>
+        <span>版本溯源　Diff　引文升级</span>
       </button>
     </div>
 
@@ -529,14 +606,14 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
     </div>
   </section>
 
-  <!-- 03 · Real Case Reports Showcase -->
+  <!-- 03　Real Case Reports Showcase -->
   <section class="panel" id="reports" aria-labelledby="reports-h">
     <div class="sec-head">
       <div>
-        <span class="sec-kicker">03 · 实测报告</span>
+        <span class="sec-kicker">03　实测报告</span>
         <h2 class="sec-title" id="reports-h">9 份跨学科真实检索报告</h2>
       </div>
-      <p class="sec-sub">每份均由多轮真实英文检索与确定性脚本生成，点击完整报告可直接交互审阅图表与原文摘要</p>
+      <p class="sec-sub">点击报告看原文和图表。网页样例供阅读，选段追问需在 DSH 中打开工作区报告。</p>
     </div>
 
     <div class="rep-bar">
@@ -545,7 +622,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
         <button type="button" data-flt="base" aria-pressed="false">基础与专题 (6)</button>
         <button type="button" data-flt="workflow" aria-pressed="false">组合工作流 (3)</button>
       </div>
-      <span class="sm muted" id="rep-count">共 9 份实测报告 · 94 条参考文献</span>
+      <span class="sm muted" id="rep-count">共 9 份实测报告　94 条参考文献</span>
     </div>
 
     <div class="rep-shell">
@@ -557,44 +634,44 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       <div class="noscript-box">
         <strong>JavaScript 未启用，可直接访问全部 9 份实测报告：</strong>
         <ul>
-          <li><a href="cases/bear-support/report.html">bear-support · ctDNA MRD 临床证据分级</a>（<a href="cases/bear-support/report.md">MD</a> / <a href="cases/bear-support/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-counter/report.html">bear-counter · 抗 Aβ 单抗认知衰退反证压测</a>（<a href="cases/bear-counter/report.md">MD</a> / <a href="cases/bear-counter/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-scoop/report.html">bear-scoop · 硫化物全固态电池氟代凝胶查重</a>（<a href="cases/bear-scoop/report.md">MD</a> / <a href="cases/bear-scoop/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-map/report.html">bear-map · 空间转录组学技术与微环境版图</a>（<a href="cases/bear-map/report.md">MD</a> / <a href="cases/bear-map/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-trace/report.html">bear-trace · 从共进化到扩散蛋白设计演进</a>（<a href="cases/bear-trace/report.md">MD</a> / <a href="cases/bear-trace/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-paper-evolve/report.html">bear-paper-evolve · Exact Flow / StreamingLLM / scGPT 演化</a>（<a href="cases/bear-paper-evolve/report.md">MD</a> / <a href="cases/bear-paper-evolve/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-review/report.html">bear-review · GLP-1 减重与瘦体重流失双侧评估</a>（<a href="cases/bear-review/report.md">MD</a> / <a href="cases/bear-review/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-onboard/report.html">bear-onboard · 铜基 CO2RR 电催化冷启动</a>（<a href="cases/bear-onboard/report.md">MD</a> / <a href="cases/bear-onboard/references.bib">.bib</a>）</li>
-          <li><a href="cases/bear-propose/report.html">bear-propose · 多波长 PPG 夜间低血糖预警开题</a>（<a href="cases/bear-propose/report.md">MD</a> / <a href="cases/bear-propose/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-support/report.html">bear-support　ctDNA MRD 临床证据分级</a>（<a href="cases/bear-support/report.md">MD</a> / <a href="cases/bear-support/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-counter/report.html">bear-counter　抗 Aβ 单抗认知衰退反证压测</a>（<a href="cases/bear-counter/report.md">MD</a> / <a href="cases/bear-counter/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-scoop/report.html">bear-scoop　硫化物全固态电池氟代凝胶查重</a>（<a href="cases/bear-scoop/report.md">MD</a> / <a href="cases/bear-scoop/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-map/report.html">bear-map　空间转录组学技术与微环境版图</a>（<a href="cases/bear-map/report.md">MD</a> / <a href="cases/bear-map/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-trace/report.html">bear-trace　从共进化到扩散蛋白设计演进</a>（<a href="cases/bear-trace/report.md">MD</a> / <a href="cases/bear-trace/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-paper-evolve/report.html">bear-paper-evolve　Exact Flow / StreamingLLM / scGPT 演化</a>（<a href="cases/bear-paper-evolve/report.md">MD</a> / <a href="cases/bear-paper-evolve/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-review/report.html">bear-review　GLP-1 减重与瘦体重流失双侧评估</a>（<a href="cases/bear-review/report.md">MD</a> / <a href="cases/bear-review/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-onboard/report.html">bear-onboard　铜基 CO2RR 电催化冷启动</a>（<a href="cases/bear-onboard/report.md">MD</a> / <a href="cases/bear-onboard/references.bib">.bib</a>）</li>
+          <li><a href="cases/bear-propose/report.html">bear-propose　多波长 PPG 夜间低血糖预警开题</a>（<a href="cases/bear-propose/report.md">MD</a> / <a href="cases/bear-propose/references.bib">.bib</a>）</li>
         </ul>
       </div>
     </noscript>
   </section>
 
-  <!-- 04 · Install & Architecture -->
+  <!-- 04　Install & Architecture -->
   <section class="panel" id="install" aria-labelledby="install-h">
     <div class="sec-head">
       <div>
-        <span class="sec-kicker">04 · 安装与机制</span>
-        <h2 class="sec-title" id="install-h">安装技能集与工作原理</h2>
+        <span class="sec-kicker">04　安装与机制</span>
+        <h2 class="sec-title" id="install-h">在其他 AI 助手里使用 Skills 1.3.0</h2>
       </div>
-      <p class="sec-sub">安装时仅拉取 <code>main</code> 分支核心文本与纯标准库 Python 脚本，不包含本展示页的视频与报告文件</p>
+      <p class="sec-sub">已经安装 DSH 插件的用户可以跳过这一步。</p>
     </div>
 
     <div class="inst-grid">
       <article class="inst-card">
-        <span class="pill accent">个人推荐 · 跨宿主通用</span>
-        <h3>方式 A：Agent Skills CLI（Claude Code / Codex / Cursor / Antigravity）</h3>
+        <span class="pill accent">跨宿主通用</span>
+        <h3>使用 Agent Skills CLI</h3>
         <div class="cmd-box">
           <code>npx skills add fei0810/bear-research-skills</code>
           <button type="button" class="btn sm" data-copy="npx skills add fei0810/bear-research-skills">复制</button>
         </div>
-        <p class="inst-note">自动安装全部 <strong>1 个路由入口 + 6 个基础/专题技能 + 3 个组合工作流</strong>。零 pip 依赖，安装后即可用 <code>/bear-research</code> 唤醒分诊向导，或直呼任意专项技能。</p>
+        <p class="inst-note">按需选择调研技能。安装后可用 <code>/bear-research</code> 推荐方法，或直接指定技能。</p>
       </article>
 
       <article class="inst-card">
         <span class="pill">Claude Code 插件市场</span>
-        <h3>方式 B：Plugin Marketplace 安装</h3>
+        <h3>从 Claude Code 市场安装</h3>
         <div class="cmd-box">
           <code>/plugin marketplace add fei0810/bear-research-skills</code>
           <button type="button" class="btn sm" data-copy="/plugin marketplace add fei0810/bear-research-skills">复制</button>
@@ -603,13 +680,13 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
           <code>/plugin install bear-research@bear-research</code>
           <button type="button" class="btn sm" data-copy="/plugin install bear-research@bear-research">复制</button>
         </div>
-        <p class="inst-note" style="margin-top:8px;">首次运行自动检测 <code>bohr-cli</code>、兼容版 <code>sci</code> 与八大免费开源学术引擎（PubMed / Europe PMC / OpenAlex / Crossref / arXiv / bioRxiv / medRxiv / S2）。配置细节见 <a href="https://github.com/fei0810/bear-research-skills#检索通道与-api-key-配置指南" target="_blank" rel="noopener">GitHub 配置文档 ↗</a>。</p>
+        <p class="inst-note" style="margin-top:8px;">完整调研可使用公开学术文献库和本机已配置的检索渠道。使用付费来源前请确认权限和费用。<a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 配置文档 ↗</a>。</p>
       </article>
     </div>
 
     <details class="mech-fold">
       <summary>
-        <span>机制图解：基础动作 · 组合工作流 · 四件套输出（点击展开 3 张手绘示意图）</span>
+        <span>机制图解：基础动作　组合工作流　四件套输出（点击展开 3 张手绘示意图）</span>
         <span class="sm muted">展开 / 收起 ▾</span>
       </summary>
       <div class="fig-grid">
@@ -618,8 +695,8 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
             <img src="assets/core-skills-640.webp" alt="五大核心基础动作图解：支撑、挑战、版图、撞车与溯源" width="640" height="361" loading="lazy">
           </a>
           <figcaption class="fig-cap">
-            <strong>图 1 · 五大核心基础动作（点击看原图）</strong>
-            <span>覆盖支撑（<code>bear-support</code>）、挑战（<code>bear-counter</code>）、版图（<code>bear-map</code>）、撞车（<code>bear-scoop</code>）、溯源（<code>bear-trace</code>）；v1.2.0 另增 <code>bear-paper-evolve</code>。</span>
+            <strong>图 1　五大核心基础动作（点击看原图）</strong>
+            <span>覆盖支撑（<code>bear-support</code>）、挑战（<code>bear-counter</code>）、版图（<code>bear-map</code>）、撞车（<code>bear-scoop</code>）、溯源（<code>bear-trace</code>）；另有 <code>bear-paper-evolve</code>。</span>
           </figcaption>
         </figure>
         <figure class="fig-card">
@@ -627,7 +704,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
             <img src="assets/workflows-640.webp" alt="三大组合工作流图解：论点攻防、领域入门与立项评估" width="640" height="361" loading="lazy">
           </a>
           <figcaption class="fig-cap">
-            <strong>图 2 · 三大组合工作流（点击看原图）</strong>
+            <strong>图 2　三大组合工作流（点击看原图）</strong>
             <span>同一问题多视角因果串联：论点攻防（<code>bear-review</code>）、领域入门（<code>bear-onboard</code>）、立项评估（<code>bear-propose</code>）。</span>
           </figcaption>
         </figure>
@@ -636,7 +713,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
             <img src="assets/four-piece-output-640.webp" alt="统一四件套输出图解：TUI 摘要、report.md、report.html 与 references.bib" width="640" height="361" loading="lazy">
           </a>
           <figcaption class="fig-cap">
-            <strong>图 3 · 统一四件套可复查输出（点击看原图）</strong>
+            <strong>图 3　统一四件套可复查输出（点击看原图）</strong>
             <span>每次运行按 <code>./&lt;topic-slug&gt;/</code> 打包 TUI 摘要、<code>report.md</code>、<code>report.html</code> 与 <code>references.bib</code>，全链路可溯源。</span>
           </figcaption>
         </figure>
@@ -645,8 +722,8 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
   </section>
 
   <footer class="foot">
-    <span>代码协议：MIT License · 技能文档与模板：CC BY-NC-SA 4.0</span>
-    <span><a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 主仓库</a> · <a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">展示页分支 (gh-pages)</a></span>
+    <span>Bear Research　代码采用 MIT 许可，技能文档与模板采用 CC BY-NC-SA 4.0 许可</span>
+    <span><a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 主仓库</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.0">DSH 0.4.0</a>　<a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">展示页分支 (gh-pages)</a></span>
   </footer>
 </main>
 
@@ -701,7 +778,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "化学与电催化",
       shortTag: "冷启动入门",
       title: "跨界冷启动：铜基催化剂电催化二氧化碳还原（CO2RR）高选择性制备多碳（C2+）产物入门",
-      meta: "2 轮 9 条检索 · 采纳 12 篇文献 · 3 个跨域共享枢纽 · 2011–2025",
+      meta: "2 轮 9 条检索　采纳 12 篇文献　3 个跨域共享枢纽　2011–2025",
       sig: "3 大共享枢纽卡片 → 6 邻域星图 → 2011–2025 演进脊线 ＋ 三周精读课表",
       judgment: "跨界入门须同时扣紧三条主线：表面 *CO 中间体二聚 C–C 耦合动力学、Cu(100) 晶面与 Cu0/Cu+ 共存氧化态，以及气体扩散电极与膜电极（GDE/MEA）局域碱性微环境与碳酸盐沉降长程稳定性瓶颈。",
       papers: "贯通 Schouten 2011（Chem. Sci.）、Montoya 2015（J. Phys. Chem. Lett.）、PNAS 2023、Nature Energy 2024 与 Angew 2025。",
@@ -716,7 +793,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "AI 系统＋生信交叉",
       shortTag: "版本与审稿追踪",
       title: "双向演化实测：Exact Flow（NeurIPS 2026）、StreamingLLM（ICLR 2024）与 scGPT（bioRxiv → Nature Methods）",
-      meta: "1 反向 ＋ 2 正向双源实测 · 3 篇跨域对照 · 3 条完整引用",
+      meta: "1 反向 ＋ 2 正向双源实测　3 篇跨域对照　3 条完整引用",
       sig: "相对天/日历双视角泳道图 ＋ 章节/题注/引文偏移哑铃矩阵 ＋ 三层证据边界滤镜",
       judgment: "Exact Flow（arXiv v1→v5，288 天）从标题删除「Error-Free / Free Lunch」绝对宣称并将正文精简重组（35→24 节，题注 3→7 条）；StreamingLLM（ICLR 2024，245 天）不改标题与摘要而扩充 12 节正文与附录及 37 条图表题注（含子图题注，总题注 12→49 条）回应长程问答；scGPT 经 bioRxiv 配对 Nature Methods（301 天），在缺乏开放正刊全文 XML 时诚实停留在元数据比对层。",
       papers: "强制隔离已正式出版（245 / 301 天）与未出版时间锚点，自动剔除正式引文中的 10.48550/arXiv.* 与 10.1101/* 预印本 DOI。",
@@ -731,7 +808,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "临床肿瘤学",
       shortTag: "正面支撑分级",
       title: "ctDNA 微小残留病灶（MRD）指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级",
-      meta: "3 轮 10 条检索 · 采纳 11 篇真实文献（4 直接 / 5 部分 / 2 间接）",
+      meta: "3 轮 10 条检索　采纳 11 篇真实文献（4 直接 / 5 部分 / 2 间接）",
       sig: "三档证据强度阶梯图 ＋ 未获支持主张警示区（C3）",
       judgment: "II 期结直肠癌术后 ctDNA 阴性免除化疗获 DYNAMIC 试验（NEJM 2022 / Nature Medicine 2025，n=455）5 年随机非劣效确认（88% vs. 87%），而 III 期升降级在 DYNAMIC-III（n=968）与 ALTAIR III 期试验均未达到预设优效终点，肺或腹膜转移亦存在脱落低假阴性风险。",
       papers: "涵盖 DYNAMIC（Tie et al., NEJM 2022）、GALAXY（n=2,240, Nature Medicine 2024）及组织免活检表观 MRD 器官敏感性对照。",
@@ -744,7 +821,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "临床神经病学",
       shortTag: "五维反证压测",
       title: "抗淀粉样蛋白（Aβ）单抗清除脑内斑块即可阻止或逆转早期阿尔茨海默病长期认知衰退压测",
-      meta: "3 轮 12 条检索 · 采纳 11 篇核心反证 · 5/5 维度全覆盖",
+      meta: "3 轮 12 条检索　采纳 11 篇核心反证　5/5 维度全覆盖",
       sig: "5×3 朱红反证威胁矩阵（每格斜线标记未检出项＋对应回应预案）",
       judgment: "GRADUATE I/II（n=985/980）等 17 项 RCT 汇总显示 18 个月认知 SMD 仅 -0.11，不足以阻断进展；22 项试验（最多 23,120 例）证实 ARIA-E 上升至 OR 7.93 且真实记忆门诊约 86%–89% 患者因共病或 MRI 禁忌不符合入组标准。",
       papers: "系统拆解直接矛盾（NEJM 2023）、ARIA 边界（Neurology 2023）、突触 Tau 替代机制（JAMA Neurology 2023）、MCID 争议及 MemClin（Eur J Neurol 2026）。",
@@ -757,7 +834,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "固态电池材料",
       shortTag: "查重与抢发排查",
       title: "原位聚合氟代凝胶界面层抑制硫化物全固态锂金属电池枝晶穿透与界面阻抗近两年查重",
-      meta: "2 轮 11 条检索（-r 近 2 年预印本融汇）· 采纳 11 篇高相关竞品",
+      meta: "2 轮 11 条检索（-r 近 2 年预印本融汇）　采纳 11 篇高相关竞品",
       sig: "六角度极坐标防重叠雷达（内环直接撞车 / 中环孪生 / 斜纹零命中安静扇区）",
       judgment: "发现 1 篇在 LGPS 硫化物表面采用 PDOL/PVDF-HFP 原位聚合保护层的高逼近撞车工作（Zhang et al., 2024），以及 8 篇氟代凝胶方法孪生与 Li6PS5Cl 无机 LiF 界面层问题孪生；而极片界面「低外压共固化凝胶」扇区呈零命中斜纹安静区。",
       papers: "覆盖 JACS 2025 Poly-FR、EES 2025 氟代凝胶、Angew 2026（3 MPa 下超 8000 小时稳定循环）及 arXiv 2026 机器学习力场预印本。",
@@ -770,7 +847,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "生命与空间组学",
       shortTag: "周边概念版图",
       title: "空间转录组学（Spatial Transcriptomics）测序捕获与原位成像流派、单细胞解卷积及微环境版图",
-      meta: "2 轮 12 条检索 · 采纳 11 篇文献 · 6 个全实证邻域分支",
+      meta: "2 轮 12 条检索　采纳 11 篇文献　6 个全实证邻域分支",
       sig: "防碰撞 SVG 椭圆胶囊知识星图 ＋ 6 组邻域流派精讲卡片",
       judgment: "领域已形成「空间条形码测序」「原位杂交与测序」「单细胞参考解卷积」「配体-受体微环境互作」「空间多组学融合」「三维连续切片重构」六大相互耦合方向，技术正从二维切片表达图谱迈向亚细胞分辨率与三维多组学整合。",
       papers: "纳入 Stereo-seq（Cell 2022）、STARmap（Science 2018）、SPATCH 四平台横评（Nat Commun 2025）、Cell2location/COMMOT 基准及 3D 肿瘤图谱（Nature 2024）。",
@@ -783,7 +860,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "结构与计算生物",
       shortTag: "历史演进脉络",
       title: "从共进化接触图预测到 AlphaFold2/3 与扩散生成模型从头蛋白质设计的学术演进脉络",
-      meta: "2 轮 10 条检索 · 采纳 11 篇文献 · 2011–2024 八节点＋1 处缺口",
+      meta: "2 轮 10 条检索　采纳 11 篇文献　2011–2024 八节点＋1 处缺口",
       sig: "贯穿核心问题 / 开放边缘 / 主要缺口三栏 ＋ 贯通时间脊线与斜线断口",
       judgment: "2011–2024 年间计算结构生物学跨越了共进化统计耦合、端到端等变结构预测与扩散骨架生成三次范式跃迁，但显式标注构象系综、内在无序蛋白与变构动态机制仍脱离静态晶体基准，构成当前最主要的开放边缘。",
       papers: "串联 EVfold（2011）、RaptorX-Contact（2017）、AlphaFold1/2（2020/2021）、ProteinMPNN（Science 2022）、ESMFold（Science 2023）、RFdiffusion（Nature 2023）与 AlphaFold 3（Nature 2024 前沿）。",
@@ -796,7 +873,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "内分泌与代谢医学",
       shortTag: "双侧正反裁决",
       title: "GLP-1 受体激动剂（司美格鲁肽 / 替尔泊肽）减重伴随瘦体重流失：生理适应还是肌少症隐患？",
-      meta: "2 轮 11 条检索 · 正反各 6 篇共 12 篇文献",
+      meta: "2 轮 11 条检索　正反各 6 篇共 12 篇文献",
       sig: "三栏分层裁决 ＋ 中轴双侧证据张力图 ＋ 有反无支交叉脆弱区",
       judgment: "对常规非老年成人，SURPASS-3 MRI、STEP UP 与 SEMALEAN 显示瘦体重降幅呈比例调节且肌肉脂肪浸润改善；但在高龄伴衰弱者、高剂量长期用药及停药后体重脂肪优先反弹阶段，真实世界耐力下滑表型达 6.7%–10.3%，构成最脆弱缺口。",
       papers: "对撞呈现 Lancet Diabetes Endocrinol 2025、Annals of Internal Medicine 2026（35 项 RCT 综述）及 2026 EHR 真实世界队列。",
@@ -809,7 +886,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       field: "生物医学工程",
       shortTag: "三阶开题评估",
       title: "开题评估：融合智能手表多波长 PPG 心率变异性与稀疏指尖校准的夜间低血糖提前预警模型",
-      meta: "2 轮 12 条检索 · 12 篇三阶文献 · 3 个推荐安静区",
+      meta: "2 轮 12 条检索　12 篇三阶文献　3 个推荐安静区",
       sig: "三阶段导航 → 查重雷达（虚线标出安静切入角）→ 支撑阶梯 → 五维反证矩阵",
       judgment: "纯无创 PPG 连续血糖数值回归赛道已极拥挤且长程误差明显恶化（32 项研究 N=1,693 荟萃 MARD 由 8.7% 升至 15.2%，且仅 15% 验证低血糖区）。建议收缩主张：改做睡前稀疏指尖锚定校准 ＋ 夜间自主神经 HRV 偏移的二阶段阈值预警，同时前置解决 β 受体阻滞剂、自主神经病变、深肤色光吸收及高假阳性报警（PPV 0.13）四类混杂。",
       papers: "整合 2026 arXiv 基准数据集与 medRxiv 荟萃、JDST 2025 手表多晚实测（AUROC 0.83）及光学与药理混杂文献。",
@@ -820,11 +897,24 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
 
   // Video Theater
   const FILMS = {
+    "dsh": {
+      "src": "assets/films/dsh.mp4",
+      "p720": "assets/films/dsh-poster-720.webp",
+      "p1440": "assets/films/dsh-poster-1440.webp",
+      "alt": "在 DSH 报告里选中一段话，带着出处继续问",
+      "dur": "0:21",
+      "playLabel": "播放实录  0:21",
+      "caption": "选中树荫研究里的 E1，带着原文和出处提问。",
+      "ctaLabel": "安装插件",
+      "ctaHref": "#dsh",
+      "ctaNew": false,
+      "transcript": "在 DSH 报告中心打开城市树木与热舒适的报告，选中带 E1 的段落，点「追问选段」。草稿里已有原文、论文题名和 DOI。写下「气温变化很小，为什么行人会觉得更凉快？」再点「回到报告」，从同一段继续读。演示保留了草稿，没有发送给模型。"
+    },
     "01": {
       src: "assets/films/01-overview.mp4",
       p720: "assets/films/01-poster-720.webp",
       p1440: "assets/films/01-poster-1440.webp",
-      alt: "01 · Bear Research Skills 总览短片封面",
+      alt: "01　Bear Research Skills 总览短片封面",
       dur: "0:38",
       playLabel: "播放短片（0:38）",
       caption: "01 总览：对比 6 个基础/专题动作、3 个组合工作流与 bear-research 路由入口。",
@@ -837,31 +927,31 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       src: "assets/films/02-onboard.mp4",
       p720: "assets/films/02-poster-720.webp",
       p1440: "assets/films/02-poster-1440.webp",
-      alt: "02 · bear-onboard 新领域先读哪几篇封面",
+      alt: "02　bear-onboard 新领域先读哪几篇封面",
       dur: "0:24",
       playLabel: "播放短片（0:24）",
       caption: "02 案例（bear-onboard）：以铜基电催化 CO2RR 制多碳产物为例，拆解枢纽概念与三周精读计划。",
       ctaLabel: "查看电催化三周阅读计划 ↗",
       ctaHref: "cases/bear-onboard/report.html#reading-plan",
       ctaNew: true,
-      transcript: "新领域冷启动案例（bear-onboard · 铜基 CO2RR 制 C2+）：Round 1 先扫空间邻域锁定 *CO 二聚动力学、Cu(100) 与 Cu0/Cu+ 共存态、GDE/MEA 微环境三大枢纽概念；Round 2 沿枢纽梳理 2011–2025 演进脉络，输出第 1 周建框架 → 第 2 周读方法 → 第 3 周追前沿的三周精读课表。"
+      transcript: "新领域冷启动案例（bear-onboard　铜基 CO2RR 制 C2+）：Round 1 先扫空间邻域锁定 *CO 二聚动力学、Cu(100) 与 Cu0/Cu+ 共存态、GDE/MEA 微环境三大枢纽概念；Round 2 沿枢纽梳理 2011–2025 演进脉络，输出第 1 周建框架 → 第 2 周读方法 → 第 3 周追前沿的三周精读课表。"
     },
     "03": {
       src: "assets/films/03-paper-evolve.mp4",
       p720: "assets/films/03-poster-720.webp",
       p1440: "assets/films/03-poster-1440.webp",
-      alt: "03 · bear-paper-evolve 追踪预印本封面",
+      alt: "03　bear-paper-evolve 追踪预印本封面",
       dur: "0:24",
       playLabel: "播放短片（0:24）",
       caption: "03 案例（bear-paper-evolve）：追踪 StreamingLLM（arXiv:2309.17453 → ICLR 2024），新增 37 条图表题注（含子图题注）。",
       ctaLabel: "直达 StreamingLLM 档案 E2 ↗",
       ctaHref: "cases/bear-paper-evolve/report.html#E2",
       ctaNew: true,
-      transcript: "预印本追踪案例（bear-paper-evolve · StreamingLLM）：正向追踪 arXiv:2309.17453 v1 至 v4 并最终发表于 ICLR 2024（累计 245 天）。标题与摘要零改动，但正文与附录净增 12 节、图表题注从 12 条增至 49 条（新增 37 条，含子图题注），并补充 Appendix C 表 7（StreamEval）与 Appendix D 表 8（LongBench 对照），同时自动升级 .bib 为会议录条目。"
+      transcript: "预印本追踪案例（bear-paper-evolve　StreamingLLM）：正向追踪 arXiv:2309.17453 v1 至 v4 并最终发表于 ICLR 2024（累计 245 天）。标题与摘要零改动，但正文与附录净增 12 节、图表题注从 12 条增至 49 条（新增 37 条，含子图题注），并补充 Appendix C 表 7（StreamEval）与 Appendix D 表 8（LongBench 对照），同时自动升级 .bib 为会议录条目。"
     }
   };
 
-  let activeFilm = "01";
+  let activeFilm = "dsh";
   let playReqToken = 0;
   const videoEl = document.getElementById("film-video");
   const playBtn = document.getElementById("play-trigger");
@@ -895,6 +985,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
     playLabel.textContent = f.playLabel;
     playBtn.setAttribute("aria-label", `播放短片：${f.alt}`);
     directLink.href = f.src;
+    document.getElementById("watch-full").href = f.src;
     filmCaption.textContent = f.caption;
     filmCta.textContent = f.ctaLabel;
     filmCta.href = f.ctaHref;
@@ -1018,7 +1109,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
           <span class="pill">${esc(c.field)}</span>
         </span>
         <span class="rep-it-title">${esc(c.title)}</span>
-        <span class="rep-it-meta">${esc(c.shortTag)} · ${esc(c.meta.split("·")[1] || c.meta)}</span>
+        <span class="rep-it-meta">${esc(c.shortTag)}　${esc(c.meta.split("　")[1] || c.meta)}</span>
       </button>`;
     }).join("");
     if (!activeIsVis && firstVis) activeCase = firstVis;
@@ -1026,7 +1117,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
       b.setAttribute("aria-selected", String(b.dataset.case === activeCase));
     });
     repCount.textContent = activeFilter === "all"
-      ? "共 9 份实测报告 · 94 条参考文献"
+      ? "共 9 份实测报告　94 条参考文献"
       : `显示 ${vis} / 9 份实测报告`;
   }
 
@@ -1136,7 +1227,7 @@ html[data-theme="dark"] .sub-pill[aria-pressed="true"]{color:#0f1422;font-weight
     if (ri) { selectCase(ri.dataset.case); return; }
   });
 
-  selectFilm("01");
+  selectFilm("dsh");
   renderRouter();
   selectCase("bear-onboard");
 })();
