@@ -1,0 +1,58 @@
+{
+  "name": "dsh-bear-research",
+  "version": "0.4.0",
+  "description": "Bear Research 文献调研。在 DSH 里检索文献、阅读报告、选中原文追问并回到阅读位置。",
+  "type": "module",
+  "author": "熊言熊语",
+  "license": "MIT AND CC-BY-NC-SA-4.0",
+  "repository": "github:fei0810/bear-research-skills",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "literature",
+    "research"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh/cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
+    }
+  },
+  "exports": {
+    ".": "./dsh/index.mjs",
+    "./client": "./dsh/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./dsh/locale/*.json",
+    "./icon": "./dsh/icon.svg"
+  },
+  "files": [
+    "dsh/index.mjs",
+    "dsh/client.js",
+    "dsh/cordis.patch.yml",
+    "dsh/locale/*.json",
+    "dsh/icon.svg",
+    "skills/bear-*/SKILL.md",
+    "skills/bear-*/scripts/*.py",
+    "skills/bear-*/references/*.md"
+  ],
+  "scripts": {
+    "test": "node dsh/pack.mjs && node --test dsh/test/*.test.mjs",
+    "pack:dsh": "node dsh/pack.mjs"
+  },
+  "private": true
+}

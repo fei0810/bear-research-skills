@@ -1,0 +1,62 @@
+import { apply, search } from '../index.mjs'
+import { readEvent, shortContext, citations } from '../reading.mjs'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+test('discussion is opt-in, per-agent, once per turn and blocks other host tools', async t => {
+  let step, guard, tool
+  const ctx = {
+    tools: { register: value => { tool = value }, restrict() {}, guard: value => { guard = value } },
+    on: (name, fn) => { assert.equal(name, 'agent/pre-step'); step = fn }
+  }
+  apply(ctx, {})
+  assert.equal(tool, undefined)
+  apply(ctx, { lookup: true })
+  assert.equal(tool.name, 'bear_lookup')
+  for (const name of ['write', 'bash', 'cua_run_code', 'skill', 'read', 'unknown']) assert(guard({ name }))
+  assert.equal(guard({ name: 'bear_lookup' }), undefined)
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.equal(url.origin, 'https://www.ebi.ac.uk')
+    assert.equal(opts.redirect, 'error')
+    calls++
+    return Response.json({ resultList: { result: [{ title: 'Article', doi: '10.1234/test' }] } })
+  })
+  const a = {}, b = {}
+  const run = (agent, query = 'colon cancer') => tool.execute({ query }, { agent, signal: AbortSignal.timeout(10000) })
+  const enter = (agent, turn) => assert.equal(step({ agent, turn }, () => 'continue'), 'continue')
+  enter(a, 1)
+  assert((await run(a, '中文')).error)
+  assert.equal(calls, 0)
+  const result = await Promise.all([run(a), run(a)])
+  assert.equal(result.filter(x => x.results).length, 1)
+  enter(a, 1)
+  assert((await run(a)).error)
+  enter(b, 1)
+  assert((await run(b)).results)
+  enter(a, 2)
+  assert((await run(a)).results)
+  assert.equal(calls, 3)
+  assert((await search('https://example.com?a=b', new AbortController().signal)).error)
+})
+
+test('reading messages require the exact sandbox and cannot request host actions', () => {
+  const frame = { contentWindow: {} }, pos = {}
+  const event = { source: frame.contentWindow, origin: 'null', data: { channel: 'bear:reading:1', quote: 'x'.repeat(8000) } }
+  assert.equal(readEvent({ ...event, source: {} }, frame, pos), undefined)
+  assert.equal(readEvent({ ...event, origin: 'https://a.example' }, frame, pos), undefined)
+  assert.equal(readEvent(event, frame, pos).length, 1201)
+  delete event.data.quote
+  Object.assign(event.data, { y: 230, opened: [1, 2, -1, 'x', 400], execute: 'delete' })
+  readEvent(event, frame, pos)
+  assert.deepEqual(pos, { y: 230, opened: [1, 2] })
+  assert.equal(shortContext('---\ntopic: title\n---\n\n' + 'a'.repeat(900)), 'a'.repeat(700))
+})
+
+test('citations match exact IDs, exclude duplicates and tolerate old reports', () => {
+  const ref = (id, title) => ({ id, title, doi: '10.1234/' + id })
+  const md = 'Title\n```json\n' + JSON.stringify({ evidence: [ref('E3', 'Third'), ref('E1','First'), ref('E2', 'Second'), ref('E2', 'Other')] }) + '\n```'
+  assert.deepEqual(citations(md, '[E1] 与 E2，E30'), ['E1  First  10.1234/E1'])
+  assert.deepEqual(citations(md, 'E3支持'), ['E3  Third  10.1234/E3'])
+  assert.deepEqual(citations('text', 'E1'), [])
+})
