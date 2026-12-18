@@ -1,11 +1,31 @@
-# Bear Research Skills
+# Bear Research
 
-一套给科研与学术写作 AI Agent（Claude Code、Codex、Cursor 等）使用的开源英文文献调研技能集（**1 个智能路由入口 + 6 个基础/专题技能 + 3 个组合工作流**）。  
-核心原则：**只引用真实检索返回的英文文献、作者、年份与 DOI，由确定性脚本统一生成结构化报告与可交互 SVG 可视化，绝不编造参考。**
+从一个问题出发，查英文文献，读原始证据，再沿着有疑问的地方追问。你可以先看[一份 ctDNA 调研报告](https://kaopubear.top/bear-research-skills/cases/bear-support/report.html)，或看 [21 秒插件演示](https://kaopubear.top/bear-research-skills/assets/films/dsh.mp4)。
 
-> **在线官网（3 支短片介绍 · 交互式场景选型 · 9 份跨学科实测报告）**：<https://kaopubear.top/bear-research-skills/>
+**在 DeepSeek Harness 桌面版或 Web 版里使用**，请[安装 DSH 插件](#安装-dsh-插件)。插件内置全部调研技能，提供报告中心、选段追问和返回原文的功能，无需重复安装 Skills。
 
----
+**在 Codex、Claude Code、Cursor 等助手里使用**，请[安装 Bear Research Skills](#快速安装)。在玻尔科学空间里使用，请看[首次使用说明](#第一次在玻尔科学空间使用)。一个路由入口可以帮你从九个执行技能里选择方法，也可以直接指定技能。
+
+两种用法共用这个仓库，插件与 Skills 分别发布版本。[官网与示例](https://kaopubear.top/bear-research-skills/)　[版本更新说明](#版本更新说明)　[全部版本](https://github.com/fei0810/bear-research-skills/releases)
+
+## 安装 DSH 插件
+
+以下命令适用于已安装 `dsh` 命令行的 macOS。先启动一次 DeepSeek Harness 桌面版，保存工作并完全退出。首次安装和从 0.4.0 升级都用以下命令。下载 [0.4.1 安装包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.4.1/dsh-bear-research-0.4.1.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.4.1/SHA256SUMS)，保留原名并放在同一个新目录，避免误用旧版校验文件。在该目录的终端中运行以下命令。
+
+```sh
+shasum -a 256 -c SHA256SUMS &&
+dsh plugin --profile desktop add --offline "$PWD/dsh-bear-research-0.4.1.tgz"
+```
+
+重新打开 DSH，在「插件」中确认 Bear Research 已启用。在「设置 → 模型」选好模型，选择工作区，在「Bear Research 文献调研」里提问。报告生成后，打开「报告中心」，选中一句话点「追问选段」，检查草稿并补充问题后再发送。追问会话每轮最多补查一次 Europe PMC，不能写文件或生成新报告。需要独立报告时，点「另开调研」，在新会话中写明问题并发送。模型费用按 DSH 中所选服务计算。
+
+Web 版请把命令中的 `desktop` 换成 `web`。[模型与检索密钥设置](#检索通道与-api-key-配置指南)　[安装与卸载说明](https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md)　[插件源码](https://github.com/fei0810/bear-research-skills/tree/main/dsh)　[发布记录](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.1)
+
+## 第一次在玻尔科学空间使用
+
+在桌面端选择「本地」并绑定工作空间。在「智能体广场」的「技能」中确认已启用所需的 Bear 技能。也可以把仓库 `skills/` 下需要的 `bear-*` 文件夹放在该空间的 `.bohrium/skills/` 下，每个文件夹内直接包含 `SKILL.md`。使用 `bear-research` 路由时请一并安装需要的执行技能，体检示例默认使用 `bear-support`。
+
+可以先问「帮我快速入门检索增强生成，给出关键论文和阅读顺序」。玻尔桌面端的模型配置与文献库密钥分开管理。
 
 ## 快速安装
 
@@ -39,79 +59,57 @@ done
 
 ## 检索通道与 API Key 配置指南
 
-每次执行技能时，前置脚本 `bear_search.py --check` 会自动扫描可用后端与已配置的个人密钥（只返回脱敏后的状态，绝不打印明文 Key），按以下 **三级渐进式通道** 无缝运行：
+**先用公开来源就可以开始。** 在 DSH 中发送问题需要一个可用模型。读本地报告无需调用模型。使用 PubMed、Europe PMC 等公开来源可以先不填文献检索密钥，具体可用性和额度取决于服务与网络。
 
-### 1. 首选通道：玻尔 CLI（`bohr-cli`）
+| 要做的事 | 在哪里设置 |
+| --- | --- |
+| 给 DSH 配置模型 | 按首次启动引导，或打开 DSH「设置 → 模型」，在所选服务里配置模型凭据。其他 AI 助手使用各自的模型设置。 |
+| 选择默认来源、调研范围和语言 | 打开「设置 → Bear Research」。这里只保存三项偏好，没有密钥输入框。要使用这些偏好，请点「填入草稿」或「追加要求」。 |
+| 为正式调研启用玻尔或提高公开库额度 | 插件和独立 Skills 都使用运行检索脚本的环境。可沿用已有玻尔 CLI 登录，或在个人电脑的 `~/.bear-research/.env` 按需配置检索凭据。该文件不用于填写 DSH 的模型密钥。 |
 
-**什么是玻尔 CLI？** 玻尔 CLI（`bohr-cli`）是面向科研工程与科学计算场景的官方命令行工具集，完整介绍与能力说明见：  
-<https://www.bohrium.com/bohr-cli/intro>
+### 先检查可用来源
 
-安装与登录步骤（推荐课程启动前完成配置）：
+在「Bear Research 文献调研」的空白输入框上方选「环境体检」，点「填入草稿」，检查后发送。使用独立 Skills 时也可以说「检查 Bear 文献检索配置，只告诉我哪些来源可用，先别查论文」。在 DSH 的「报告追问」会话里只能补查 Europe PMC，没有环境体检功能。
 
-```bash
-# 1. 安装 Node.js (>= 18) 后全局安装 bohr-cli
-npm install -g @dptech-corp/bohr-cli
+在仓库根目录可以直接运行以下命令。单独安装的用户请将路径换成已安装执行技能里的 `scripts/bear_search.py`。
 
-# 2. 前往个人账户设置页面生成 AccessKey：
-#    https://www.bohrium.com/settings/account -> 点击 AccessKey 创建或复制密钥
-bohr auth login --ak "<AccessKey>"
+```sh
+python3 skills/bear-support/scripts/bear_search.py --check --onboarding
 ```
 
-若本机尚未安装或未登录 `bohr-cli`，**无论你先运行 9 个执行技能中的哪一个，首次运行时都会自动检测到当前环境与密钥缺失状况**，在 `~/.bear-research/.env` 生成模板并清晰提示安装引导、`BOHR_ACCESS_KEY` / 各开源引擎 Key 配置路径，同时**自动切换公开免费英文学术引擎继续检索**（附带检索深度与重排质量折扣说明），不会阻塞任务。
+`--check` 是只读检查，不会创建配置或执行登录。Skills 1.3.0 的首次体检提示可能误称「已自动生成空模板」。如果文件不存在，请按下一节创建。首次实际检索也可能创建模板。体检显示已识别某个字段，只说明脚本读到了配置，服务是否接受仍要看实际请求。
 
-若你已在 `~/.bear-research/.env` 填入 `BOHR_ACCESS_KEY=<你的AccessKey>`，脚本也会在检测到未登录时自动桥接完成 `bohr auth login`。
+### 按需配置文献检索密钥
 
-### 2. 兼容通道：老版本 `sci` CLI（向后兼容）
+如果只使用公开来源，可以跳过这一步。要创建或补齐个人模板，请单独运行下列命令。已填的字段会保留。
 
-若你的环境尚未迁移到 `bohr-cli`，但仍保留旧版且可正常认证的 `sci` CLI 本地配置，新版本会自动识别其作为第二顺位兼容通道；一旦旧版命令不可达或返回错误，也会立刻平滑回落至下方的开源学术引擎。
-
-### 3. 自动降级与提速：八大开源与预印本英文学术引擎
-
-当首选 CLI 不可用（或显式使用 `--backend open`）时，技能自动并发调度八个公开英文学术与预印本数据库（其中携带 `-r` / `--recent-years` 执行近两年抢发检测时，即使主通道走 `bohr-cli`，脚本也会自动融汇 `biorxiv`、`medrxiv`、`arxiv` 预印本扫库结果）。**所有公开引擎均支持零 Key 默认免费额度；若你申请并配置了个人免费 API Key / 邮箱，脚本会自动检测并切换高配额加速通道（不配置也完全不限制使用）：**
-
-| 引擎 | 环境变量 / 配置项 | 无 Key 默认额度 | 配置 Key 后增益 | 个人申请 / 设置入口 |
-| :--- | :--- | :--- | :--- | :--- |
-| **PubMed (NCBI)** | `NCBI_API_KEY` | 3 req/s | **10 req/s** | <https://www.ncbi.nlm.nih.gov/account/settings/> |
-| **OpenAlex** | `OPENALEX_API_KEY` | 共享 IP 10 req/s / $0.10/day | **30 req/s / 每日 $1 免费额度** | <https://openalex.org/settings/api> |
-| **Crossref** | `CROSSREF_MAILTO` | Public Pool（较低配额） | **Polite Pool（50 req/s）** | 填入你的常用科研邮箱（如 `name@uni.edu`） |
-| **Semantic Scholar (S2)** | `S2_API_KEY` | 共享 IP 公共配额（易遇 429） | **稳定专属 1 req/s** | <https://www.semanticscholar.org/product/api#api-key-form> |
-| **Europe PMC** | 无需配置 | 免费高可用开放接口 | 即开即用 | <https://europepmc.org/RestfulWebService> |
-| **bioRxiv** | 无需配置 | 免费生命科学预印本检索（抢发核心源） | 支持近两年检索与 DOI 直查 | <https://api.biorxiv.org/> |
-| **medRxiv** | 无需配置 | 免费临床医学预印本检索（抢发核心源） | 支持近两年检索与 DOI 直查 | <https://api.biorxiv.org/> |
-| **arXiv** | 无需配置 | 礼貌节流（1 req / 3s） | 预印本实时直达 | <https://info.arxiv.org/help/api/index.html> |
-
-#### 一键生成个人配置模板（推荐写入 `~/.bear-research/.env`）
-
-安装任一技能后，可运行以下命令安全创建或追加 `~/.bear-research/.env`（已填写的 Key 不会被覆盖）：
-
-```bash
-python3 ~/.agents/skills/bear-support/scripts/bear_search.py --init-env
-# 或在 Claude Code 插件目录 / ~/.claude/skills/bear-support/scripts/bear_search.py 执行
+```sh
+python3 skills/bear-support/scripts/bear_search.py --init-env
 ```
 
-随后按需填入申请到的 Key 即可（空行留白代表使用默认免费额度）：
+用本机文本编辑器打开 `~/.bear-research/.env`，只填用到的字段并保存。macOS 可以在访达按 ⇧⌘G，输入 `~/.bear-research/`，再按 ⇧⌘. 显示隐藏文件。不要把密钥发到对话、报告或 Git 仓库。
 
-```dotenv
-BOHR_ACCESS_KEY=your_bohrium_access_key
-OPENALEX_API_KEY=your_openalex_key
-NCBI_API_KEY=your_ncbi_key
-S2_API_KEY=your_s2_key
-CROSSREF_MAILTO=you@university.edu
-```
+| 服务 | 个人配置字段 | 获取方式 |
+| --- | --- | --- |
+| 玻尔 CLI | `BOHR_ACCESS_KEY` | 已登录时可跳过。参阅[玻尔 CLI 说明](https://www.bohrium.com/bohr-cli/intro)和[账户与安全](https://www.bohrium.com/settings/account)。 |
+| OpenAlex | `OPENALEX_API_KEY` | [API 设置](https://openalex.org/settings/api) |
+| PubMed | `NCBI_API_KEY` | [NCBI 账户设置](https://www.ncbi.nlm.nih.gov/account/settings/) |
+| Semantic Scholar | `S2_API_KEY` | [申请 API Key](https://www.semanticscholar.org/product/api#api-key-form) |
+| Crossref | `CROSSREF_MAILTO` | 可选填联系邮箱。 |
 
-完成后可通过以下命令核验检测结果与可用通道：
+保存后在实际使用的助手里再次体检。桌面端、远程主机和终端的可读目录可能不同。如果当前环境读不到个人配置，请保留原有权限并先用公开来源。Skills 1.3.0 在实际检索时可能使用已配置的 `BOHR_ACCESS_KEY` 尝试登录玻尔 CLI。使用 Exa 或 Parallel 等付费服务前请确认费用。
 
-```bash
-python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
-```
+### 文献检索通道
 
-### 4. 检索深度与多轮迭代机制（默认 2–3 轮深挖）
+常规检索优先尝试玻尔 CLI，再尝试兼容的 `sci` 和公开学术库。公开来源包括 PubMed、Europe PMC、Crossref、OpenAlex、Semantic Scholar、arXiv、bioRxiv 与 medRxiv。可以指定 `--backend open` 使用公开库。论文版本追踪可用 `--no-paid` 跳过付费增强。在 DSH 中选「仅公开来源」并将要求填入草稿，发送前确认限制已经写入。
+
+### 检索深度与多轮迭代机制（默认 2–3 轮深挖）
 
 - **同轮批量并发，跨轮术语校准**：所有技能默认采用 **2–3 轮渐进式深挖**（同一轮多角度写入 `queries_r1.json`、`queries_r2.json` 并发调度，累计 6–15+ 条查询），而非单一查询一把过。Agent 会阅读首轮摘要中的精准学术专名与靶点线索后再发起第 2 轮校正检索与缺口追索。
 - **`bohr-cli` 阶梯升档（`ultra_low → low → mid`）**：第 1 轮广度探路优先使用免费快速的 `ultra_low`；聚焦高价值方向后第 2 轮升级 `low`（语义重排）；遇到疑难关键论点且余量充足时，第 3 轮可按需升级 `mid` 深度评估。
 - **工作流因果分轮**：例如 `bear-propose` 严格先跑第 1 轮撞车排查定位“安静区”，再携带安静区精准切入点启动第 2 轮支撑与反证检索；`bear-onboard` 先扫版图锁定“枢纽概念”，再沿着枢纽做历史溯源。
 
-### 5. 检索语种与适用范围说明
+### 检索语种与适用范围说明
 
 - 本技能集专注于**国际英文学术文献检索**（暂不支持中文论文库检索）。
 - 无论你用中文还是英文描述研究主题或科学假设，Agent 均会在执行检索前将其自动提炼为 3–6 个标准英文学术检索词 / MeSH 术语，并在报告的检索透明度账本中同时记录你的原始中文输入与实际英文检索式。
@@ -156,7 +154,7 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 无需安装任何技能包或配置检索密钥，即可直接查看全部 9 个执行技能在不同学科上的真实检索结果、图表排版与文献溯源。  
 所有样板报告均独立托管在 **`gh-pages` 孤立分支**（与 `main` 代码完全隔离）：使用 `npx skills add` 或 Claude Code 插件安装时 **不会下载任何样板报告、0 字节额外体积增量**。
 
-- **在线官网（3 支短片介绍 · 交互式场景选型 · 9 份实测报告）**：<https://kaopubear.top/bear-research-skills/>
+- **在线官网（4 支短片介绍、交互式场景选型、9 份实测报告）**：<https://kaopubear.top/bear-research-skills/>
 - **GitHub 直看 Markdown**：点击下表 `report.md` 即可在 GitHub 页面直接阅读全文；点击 `report.html` 可直接在官网预览交互图表，点击 `.bib` 可下载标准 BibTeX。
 
 | 技能 | 学科领域 | 实测研究课题 | 文献规模 | 免安装直看 | 交互报告 | 引文 |
@@ -196,7 +194,17 @@ python3 ~/.agents/skills/bear-support/scripts/bear_search.py --check
 
 ## 版本更新说明
 
-### v1.3.0 (2026-12-15)
+DSH 插件和 Skills 单独编号。下列两个插件版本均内含 Skills 1.3.0。完整记录见 [CHANGELOG](CHANGELOG.md)。
+
+### DSH 插件 0.4.1（2026 年 12 月 18 日）
+
+修复了选段追问时漏掉论文出处的问题。以前选中 `2年RFS` 后紧跟的 E1，编号会与英文粘在一起。现在完整选中的引用显示为 `2年RFS[E1]`，能够从当前报告唯一匹配时，草稿会带上论文题名和可用的 DOI。重复引用只带一次，最多三条。追问指令也改为默认简答，要求有原文或检索依据才能给出具体数字及统计限定条件。[查看 0.4.1](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.1)
+
+### DSH 插件 0.4.0（2026 年 12 月 18 日）
+
+首次公开发布 DeepSeek Harness 桌面版和 Web 版插件。新增文献调研工具栏、报告中心、选段追问和返回原文。追问可以补查 Europe PMC，不能直接启动报告任务。需要独立报告时，由用户另开调研并手动发送。[查看 0.4.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.4.0)
+
+### Skills 1.3.0（2026 年 12 月 15 日）
 - **强预算护栏与进程级超时守卫（`bear_search.py` / `bear_evolve.py`）**：新增进程组超时强杀（`--time-budget 180` / `300`）、单批上限（`--max-queries 8` / `--max-targets 20`）、并发上限 `--workers 3` 与跨轮账本 `.raw/run_ledger.json`（默认累计封顶 10 条查询 / 360 秒）；`--check` 改为严格只读且中文检索词前置拦截提前至任何探测/联网之前。
 - **可恢复与防重复计费（`bear_evolve.py`）**：新增线程与文件双锁付费预算账本 `paid_budget_ledger.json` 与断点续跑 `--resume`；1:1 槽位隔离网络失败/预算不足与真实未命中，彻底杜绝全源失败时伪造 `preprint_only` 与 BibTeX。
 - **9 技能门禁、分段装配与两阶段原子发布（`bear_render.py`）**：新增 `--init-spec` / `--merge-spec` / `--stdin` / `--draft` / `--partial`，强制校验原始 `record_type`、引用防歧义、Union-Find BibTeX 去重、9 技能专属结构与 `[eid]` 引用完整性，并通过 `.releases/<id>/` + `.current_release.json` + `--verify-output` / `--recover-output` 保障发布一致性。
