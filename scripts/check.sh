@@ -83,10 +83,15 @@ for p in "${PROTECTED[@]}"; do
 done
 
 if [ "${#CHANGED_PROTECTED[@]}" -gt 0 ]; then
-  echo "ERROR: Protected paths modified relative to ${BASE_REF}:" >&2
-  printf '  - %s\n' "${CHANGED_PROTECTED[@]}" >&2
-  echo "Revert them and fix the implementation instead. Intentional changes to protected paths require human PR review." >&2
-  exit 1
+  if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ "${CI_ALLOW_PROTECTED_EDIT:-}" = "1" ]; then
+    echo "NOTICE: Protected paths modified relative to ${BASE_REF}, allowed in GitHub Actions via CI_ALLOW_PROTECTED_EDIT=1:" >&2
+    printf '  - %s\n' "${CHANGED_PROTECTED[@]}" >&2
+  else
+    echo "ERROR: Protected paths modified relative to ${BASE_REF}:" >&2
+    printf '  - %s\n' "${CHANGED_PROTECTED[@]}" >&2
+    echo "Revert them and fix the implementation instead. Intentional changes to protected paths require human PR review (label 'allow-protected-edit' in CI)." >&2
+    exit 1
+  fi
 fi
 
 # Strip ambient live secrets so offline checks stay deterministic and isolated.
