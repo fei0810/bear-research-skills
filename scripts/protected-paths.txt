@@ -1,0 +1,20 @@
+# Governance, CI, and agent harness configs
+.github
+.agents
+.agent
+_agents
+_agent
+.githooks
+CODEOWNERS
+REVIEW.md
+
+# Verification entrypoints, release contracts, and test suites
+scripts/check.sh
+scripts/protected-paths.txt
+scripts/sync_shared.py
+scripts/pack_skills.py
+dsh/pack.mjs
+dsh/package-contract.mjs
+package.json
+tests
+dsh/test

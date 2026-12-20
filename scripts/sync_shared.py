@@ -9,7 +9,10 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
+
+sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parent.parent
 SHARED_DIR = ROOT / "shared"
@@ -43,7 +46,30 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _clean_bytecode_and_os_artifacts() -> None:
+    for watch_root in (SHARED_DIR, SKILLS_DIR):
+        if not watch_root.exists():
+            continue
+        candidates = sorted(
+            (
+                p
+                for p in watch_root.rglob("*")
+                if p.name == "__pycache__" or p.suffix in (".pyc", ".pyo") or p.name == ".DS_Store"
+            ),
+            key=lambda p: len(p.parts),
+            reverse=True,
+        )
+        for p in candidates:
+            if not p.exists() and not p.is_symlink():
+                continue
+            if p.is_dir() and not p.is_symlink():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink(missing_ok=True)
+
+
 def sync_all() -> None:
+    _clean_bytecode_and_os_artifacts()
     src_scripts = sorted(p for p in (SHARED_DIR / "scripts").glob("*.py") if p.is_file())
     src_refs = sorted(p for p in (SHARED_DIR / "references").glob("*.md") if p.is_file())
     valid_script_names = {p.name for p in src_scripts}
@@ -56,12 +82,18 @@ def sync_all() -> None:
         dst_scripts.mkdir(parents=True, exist_ok=True)
         dst_refs.mkdir(parents=True, exist_ok=True)
 
-        for old in dst_scripts.glob("*"):
-            if old.is_file() and old.name not in valid_script_names:
-                old.unlink()
-        for old in dst_refs.glob("*"):
-            if old.is_file() and old.name not in valid_ref_names:
-                old.unlink()
+        for old in dst_scripts.iterdir():
+            if old.name not in valid_script_names:
+                if old.is_dir() and not old.is_symlink():
+                    shutil.rmtree(old)
+                else:
+                    old.unlink()
+        for old in dst_refs.iterdir():
+            if old.name not in valid_ref_names:
+                if old.is_dir() and not old.is_symlink():
+                    shutil.rmtree(old)
+                else:
+                    old.unlink()
 
         for src in src_scripts:
             dst = dst_scripts / src.name
@@ -229,9 +261,25 @@ def check_all() -> int:
     if "scimaster" in render_py.read_text(encoding="utf-8").lower():
         errors.append(f"Forbidden 'scimaster' mention in {render_py}")
 
+    agents_md = ROOT / "AGENTS.md"
     claude_md = ROOT / "CLAUDE.md"
-    if claude_md.is_file() and "scimaster" in claude_md.read_text(encoding="utf-8").lower():
-        errors.append("Forbidden 'scimaster' mention in CLAUDE.md")
+    if not agents_md.is_file() or agents_md.is_symlink():
+        errors.append("Missing canonical AGENTS.md (must be a regular file, not a symlink)")
+    if claude_md.is_symlink():
+        target = os.readlink(claude_md)
+        if target != "AGENTS.md" or not agents_md.is_file() or claude_md.resolve() != agents_md.resolve():
+            errors.append(f"CLAUDE.md symlink must point directly to AGENTS.md (got '{target}')")
+    elif claude_md.is_file():
+        if os.name == "nt" and claude_md.read_text(encoding="utf-8").strip() == "AGENTS.md":
+            pass
+        else:
+            errors.append("CLAUDE.md must be a relative symlink to AGENTS.md")
+    else:
+        errors.append("Missing CLAUDE.md symlink pointing to AGENTS.md")
+
+    for doc_path in (agents_md, claude_md):
+        if doc_path.is_file() and "scimaster" in doc_path.read_text(encoding="utf-8").lower():
+            errors.append(f"Forbidden 'scimaster' mention in {doc_path.name}")
 
     readme = ROOT / "README.md"
     if readme.is_file():
@@ -271,6 +319,7 @@ def check_all() -> int:
     # Global forbidden strings check across docs & skills
     scan_targets = [
         ROOT / "README.md",
+        ROOT / "AGENTS.md",
         ROOT / "CLAUDE.md",
         SKILLS_DIR / ROUTER_SKILL / "SKILL.md",
         *[SKILLS_DIR / s / "SKILL.md" for s in SKILL_NAMES],

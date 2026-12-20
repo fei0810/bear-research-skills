@@ -1,6 +1,6 @@
 import { bundleClient } from '../client-build.mjs'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,6 +15,10 @@ const dist = join(root, 'out/dsh/dist', manifest.version, 'npm')
 const tgz = join(dist, archive)
 const python = process.env.PYTHON || 'python3'
 const separatorDots = /[\u00b7\u2022\u2027\u2219\u30fb]/
+const hasDshCli = !spawnSync('dsh', ['--version'], { stdio: 'ignore', timeout: 5000 }).error
+const skipDshCli = !hasDshCli && process.env.REQUIRE_DSH_CLI !== '1'
+  ? 'dsh CLI not installed on runner (set REQUIRE_DSH_CLI=1 to enforce)'
+  : false
 
 function sandbox(t) {
   const cwd = mkdtempSync(join(root, 'out/dsh/Bear 测试 '))
@@ -53,7 +57,8 @@ test('release contains only expected resources and preserves upstream instructio
   assert.throws(() => localize('bear-map', 'invalid metadata'))
 })
 
-test('offline DSH install, isolated session, nine strict reports and removal', { timeout: 120000 }, t => {
+test('offline DSH install, isolated session, nine strict reports and removal', { timeout: 120000, skip: skipDshCli }, t => {
+  assert(hasDshCli, 'REQUIRE_DSH_CLI=1 is set, but dsh CLI was not found on PATH')
   const cwd = sandbox(t)
   const env = {
     PATH: process.env.PATH, HOME: cwd, LANG: 'en_US.UTF-8',

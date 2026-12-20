@@ -57,6 +57,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+
 try:
     import fcntl
 except ImportError:  # pragma: no cover - Windows fallback
