@@ -67,7 +67,7 @@ except ImportError:  # pragma: no cover - Windows fallback
     fcntl = None  # type: ignore[assignment]
 
 
-BEAR_VERSION = "1.5.0"
+BEAR_VERSION = "1.5.1"
 ALL_OPEN_SOURCES = ["pubmed", "europepmc", "openalex", "crossref", "arxiv", "biorxiv", "medrxiv", "s2"]
 DEFAULT_OPEN_SOURCES = list(ALL_OPEN_SOURCES)
 VALID_MODES = ("ultra_low", "low", "mid", "high")

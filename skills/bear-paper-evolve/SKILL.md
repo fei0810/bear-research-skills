@@ -11,7 +11,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli, EXA_API_KEY, PARALLEL_API_KEY for latest conference pages & public peer-review extraction."
 metadata:
   author: 熊言熊语
-  version: "1.5.0"
+  version: "1.5.1"
 ---
 
 # bear-paper-evolve — 论文双向溯源、版本演化与审稿解剖

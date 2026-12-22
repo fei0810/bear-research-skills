@@ -102,7 +102,7 @@ class TestSearchSafetyAndBudgets(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             payload = json.loads(res.stdout)
             self.assertTrue(payload["ok"])
-            self.assertEqual(payload["version"], "1.5.0")
+            self.assertEqual(payload["version"], "1.5.1")
             self.assertTrue(payload["read_only"])
             self.assertFalse((home / ".bear-research").exists(), "--check must not create ~/.bear-research")
 

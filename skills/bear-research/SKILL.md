@@ -11,7 +11,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access when dispatching to execution skills. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.5.0"
+  version: "1.5.1"
 ---
 
 # bear-research — 文献调研分诊路由与路径规划入口

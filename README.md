@@ -18,23 +18,23 @@
 dsh plugin --profile desktop add @insightpaper/dsh-bear-research
 ```
 
-需要指定本次发布的版本时，将包名写成 `@insightpaper/dsh-bear-research@0.6.0`。
+需要指定本次发布的版本时，将包名写成 `@insightpaper/dsh-bear-research@0.6.1`。
 
 <details>
-<summary>无法访问 npm 时，从 GitHub 离线安装 0.6.0</summary>
+<summary>无法访问 npm 时，从 GitHub 离线安装 0.6.1</summary>
 
-如果已装 npm 版，请先用 `dsh plugin --profile desktop remove @insightpaper/dsh-bear-research` 卸载。将 [0.6.0 离线包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/dsh-bear-research-0.6.0.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.0/SHA256SUMS) 放入同一个新目录，保留原名，在该目录执行以下命令。
+`0.6.1` 离线包与 npm 同名（`@insightpaper/dsh-bear-research`）。若此前装过 `0.6.0` 及更早的 GitHub 旧离线包 `dsh-bear-research`，请先运行 `dsh plugin --profile desktop remove dsh-bear-research`。将 [0.6.1 离线包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.1/insightpaper-dsh-bear-research-0.6.1.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.1/SHA256SUMS) 放入同一个新目录，保留原名，在该目录执行以下命令。
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&
-dsh plugin --profile desktop add --offline "$PWD/dsh-bear-research-0.6.0.tgz"
+dsh plugin --profile desktop add --offline "$PWD/insightpaper-dsh-bear-research-0.6.1.tgz"
 ```
 
 </details>
 
 重新打开 DSH，在「插件」中确认 Bear Research 已启用。在「设置 → 模型」选好模型，选择工作区，在「Bear Research 文献调研」里提问。报告生成后，打开「报告中心」，选中一句话点「追问选段」，检查草稿并补充问题后再发送。追问会话每轮最多补查一次 Europe PMC，不能写文件或生成新报告。需要独立报告时，点「另开调研」，在新会话中写明问题并发送。模型费用按 DSH 中所选服务计算。
 
-[模型与检索密钥设置](#检索通道与-api-key-配置指南)　[安装与卸载说明](https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md)　[插件源码](https://github.com/fei0810/bear-research-skills/tree/main/dsh)　[发布记录](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0)
+[模型与检索密钥设置](#检索通道与-api-key-配置指南)　[安装与卸载说明](https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md)　[插件源码](https://github.com/fei0810/bear-research-skills/tree/main/dsh)　[发布记录](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.1)
 
 ## 第一次在玻尔科学空间使用
 
@@ -46,7 +46,7 @@ dsh plugin --profile desktop add --offline "$PWD/dsh-bear-research-0.6.0.tgz"
 
 ## 快速安装
 
-独立使用请安装 [Skills 1.5.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.0)。升级时请更新实际启用的技能副本并新建会话。仅更新 DSH 插件不会升级 Codex 或 Claude Code 中的旧版。也可下载 [Skills 压缩包](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.0/bear-research-skills-1.5.0.zip)与[校验文件](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.0/SHA256SUMS)，在专用目录执行 `shasum -a 256 -c SHA256SUMS` 后解压，将所需的 `skills/bear-*` 文件夹放入项目的 `.agents/skills/` 或 `.claude/skills/`。可只装需要的技能。建议同时更新路由入口与已使用的执行技能。
+独立使用请安装 [Skills 1.5.1](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.1)。升级时请更新实际启用的技能副本并新建会话。仅更新 DSH 插件不会升级 Codex 或 Claude Code 中的旧版。也可下载 [Skills 压缩包](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.1/bear-research-skills-1.5.1.zip)与[校验文件](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.1/SHA256SUMS)，在专用目录执行 `shasum -a 256 -c SHA256SUMS` 后解压，将所需的 `skills/bear-*` 文件夹放入项目的 `.agents/skills/` 或 `.claude/skills/`。可只装需要的技能。建议同时更新路由入口与已使用的执行技能。
 
 ### 方式 A：通用 Agent Skills CLI（Claude Code / Codex / Antigravity / Cursor 等）
 
@@ -207,6 +207,13 @@ python3 skills/bear-support/scripts/bear_search.py --init-env
 ## 版本更新说明
 
 DSH 插件和 Skills 单独编号。完整记录见 [CHANGELOG](CHANGELOG.md)。
+
+### DSH 插件 0.6.1 和 Skills 1.5.1（2026 年 12 月 22 日）
+
+- **检索链路与并发优化（`bear_search.py`）**：新增 `--q` 内联并发、`--queries-file` 严格 ID 校验、`--snowball` 引文扩展（OpenAlex / PubMed）、独立索引家族 RRF 共识排序、公网学术源安全 GET 磁盘缓存与流式 gzip 有界读取、Bohr 探测缓存与 `--interval 1s` 兼容，富化 `--digest` 摘要片段，修复 `_execute_single_query` 提前返回 4 元组与 `_show_items` 跨文件歧义检测，补充 `10.64898/` 预印本识别。
+- **版本追踪与 Diff 修正（`bear_evolve.py`）**：修复 Crossref 参数透传并补齐 DOI 一致性与 `is_formal` 过滤（防止 `posted-content` 预印本误判正式发表），新增 OpenReview ID 直查与未命中缓存、TeX 压缩包安全上限与归一化结构 Diff、`--bib` 跳过已正式发表条目及子进程崩溃 `stderr` 上报。
+- **渲染、文风修复与发布收敛（`bear_render.py`）**：新增 `--fix` 规范化叙事字段中的中文破折号、正文间隔点与常见错词，补齐全文 `[E*]` 引用闭合与四轴校验，防短别名覆盖精确 `item_id`，单次生成 Markdown 并压缩第 8 节 JSON；两阶段发布改为最后切换指针并自动清理已被取代的旧 `.releases/` 快照，校验和恢复补齐路径防穿越与 `.publish.lock`。
+- **DSH 追问与报告中心**：`bear_lookup` 摘要截断上限提高至 3,500 字，追问草稿自动附带第 6 节已核验报告卡片与英文原文摘要节选（单篇最多 2,200 字，总计最多 5,500 字）；`cordis.patch.yml` 轻量补查上限提至 2,500 字、`tool-result-pruner` 放宽至 64 KiB；`returnToReport` 改为按目录直接回跳最新有效报告，并发切指针时增加单次 25ms 重试。
 
 ### DSH 插件 0.6.0 和 Skills 1.5.0（2026 年 12 月 18 日）
 

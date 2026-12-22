@@ -1,8 +1,8 @@
 # Changelog
 
-Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.6.0 bundles Skills 1.5.0.
+Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.6.1 bundles Skills 1.5.1.
 
-## Unreleased
+## [DSH 0.6.1](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.1) and [Skills 1.5.1](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.1) (2026-12-22)
 
 - **`bear_search.py` retrieval, batching and digest**:
   - Added repeatable `--q` inline batching, flexible `--queries-file` parsing with strict `query_id` validation, `--snowball` 1-hop citation expansion (OpenAlex `referenced_works` and `cites:`, PubMed `elink` fallback), and independent index-family RRF consensus ranking.

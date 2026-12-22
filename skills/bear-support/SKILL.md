@@ -10,7 +10,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.5.0"
+  version: "1.5.1"
 ---
 
 # bear-support — 正面文献支撑检索与强度分级
