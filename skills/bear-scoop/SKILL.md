@@ -19,7 +19,7 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check --digest` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 执行环境说明与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：`--q` / `--queries-file` 并发检索、`--snowball` 引文雪球、富化 `--digest`、`bohr-cli` 阶梯升档 `ultra_low → low → mid` 与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性渲染 `report.html` 极坐标防碰撞雷达图）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
@@ -28,14 +28,14 @@ metadata:
 ## 工作流（广度六维 × 重点升档复跑）
 
 ### 1. Round 1：六角度正交宽扫（`queries_r1.json`）
-运行 `--check --digest` 后，拆解 6 个英文视角（对应雷达 `angle_index: 0..5`）写入 `queries_r1.json` 并发探路（`bohr-cli` 下宽泛角度先用 `--mode ultra_low`）：
+常规任务直接检索，无需先单独跑 `--check --digest`（批次输出自动返回 `credential_tiers`）。拆解 6 个英文视角（对应雷达 `angle_index: 0..5`）写入 `queries_r1.json` 并发探路（`bohr-cli` 下宽泛角度先用 `--mode ultra_low`，需更广多源覆盖可用 `--backend open`）：
 - `0` 字面表述、`1` 方法中心、`2` 问题中心、`3` 结论中心、`4` 相邻领域（同义术语）
 - `5` 抢发标题与预印本专线（生医加 `biorxiv,medrxiv`，计算/工程加 `arxiv`，开 `-r` 时加 `recent_years: 2`）
 
 ### 2. Round 2–3：锁定高危象限升档精查（`queries_r2.json`）
 审阅 Round 1 撞车信号，聚焦疑似撞车最密的 2–3 个高危象限与近两年预印本：
 - 提取竞品论文真实使用的领域黑话与核心方法名，升级 **`--mode low`**（最关键模糊边界可升 `mid`）深度复跑；生医/临床方向建议追加一轮 `biorxiv,medrxiv,arxiv` 预印本专线（`--recent-years 2`）防止漏掉刚挂出的预印本。
-- 对高危撞车候选调用 `--show <item_id>` 读完整摘要后完成四轴打分。
+- 仅对 `abstract_truncated: true` 的高危撞车候选调用 `--show <item_id>` 读完整摘要后完成四轴打分。
 
 ### 3. 四轴打分与分层判定
 按四轴打分（`0`=不同、`1`=部分重叠、`2`=相同），写入 `axes: { "problem": 0..2, "method": 0..2, "conclusion": 0..2, "setting": 0..2 }`：
@@ -56,7 +56,7 @@ metadata:
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-scoop --topic "<想法标题>" --out-spec "./<slug>/.raw/report_spec.json"
-python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```
 

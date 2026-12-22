@@ -19,7 +19,7 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check --digest` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid`、`./<slug>/.raw` 分轮保存与**英文检索式**硬约束）。
+- 执行环境说明与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：`--q` / `--queries-file` 并发检索、`--snowball` 引文雪球、富化 `--digest`、`bohr-cli` 阶梯升档 `ultra_low → low → mid`、`./<slug>/.raw` 分轮保存与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性生成 `report.md` / `report.html` / `references.bib`）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
@@ -27,8 +27,8 @@ metadata:
 
 ## 工作流（五维探路 × 多轮深挖）
 
-### 1. Round 1：五类攻击面并发探路（`queries_r1.json`）
-运行 `--check --digest` 后，构造覆盖以下五类攻击维的 5–6 条英文 `queries_r1.json` 探路：
+### 1. Round 1：五类攻击面并发探路（`--q` 或 `queries_r1.json`）
+常规任务直接检索，无需先单独跑 `--check --digest`（批次输出自动返回 `credential_tiers`）。构造覆盖以下五类攻击维的 5–6 条英文查询（`--q` 内联或 `queries_r1.json`）探路：
 
 | `category` 枚举 | 攻击面 | 英文检索线索示例 |
 | :--- | :--- | :--- |
@@ -44,14 +44,14 @@ metadata:
 - 对 Round 1 零命中的攻击维换方法学批评词或上位词至少补搜 1 轮；依然零命中才标为“未检出相关反证”。
 
 ### 3. 威胁评级、深度解析与渲染
-用 `--show <item_id>` 核对高威胁反证完整摘要，标定 `level`（`3` 高 / `2` 中 / `1` 低）与 `category`，将最危险反证标 `"primary": true`。写入 `./<slug>/.raw/report_spec.json` 时必须补全：
+依据富化 `--digest`（若 `abstract_truncated: true` 再用 `--show <item_id>` 核对完整摘要）标定 `level`（`3` 高 / `2` 中 / `1` 低）与 `category`，将最危险反证标 `"primary": true`。写入 `./<slug>/.raw/report_spec.json` 时必须补全：
 - **单篇精读**：每篇填写 `study_design`、`key_findings`、`implication` 及可执行 `response` 预案。
 - **深度综述（`synthesis`）**：深度剖析反证背后的混杂机制与边界坍塌根因，对比不同攻击维的威胁权重。
 - **行动方案（`actions`）与研究方向（`research_directions`）**：按优先级列出审稿人攻防话术与必做对照/消融步骤，并提炼“将当前研究限制转化为新课题”的衍生方向。
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-counter --topic "<主题>" --out-spec "./<slug>/.raw/report_spec.json"
-python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```
 

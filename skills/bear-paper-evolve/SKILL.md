@@ -29,7 +29,7 @@ metadata:
 
 如用户询问密钥配置，优先引导至新版 DSH「设置 → 检索资源与密钥」。独立技能会读取同账户、同目录的插件设置。没有该入口时参照 `references/search-backends.md` 的本机配置方法，不索要密钥。追踪论文版本时，已配置 Exa 或 Parallel 且确需补查才使用付费通道。首次付费由脚本弹出本机窗口，请用户本人确认一次长期授权。已授权时不再询问。用户要求免费或仅公开来源时必须传 --no-paid，限定服务时传 --paid-provider exa 或 --paid-provider parallel。保留调用次数上限。禁止代点、模拟确认、写入授权记录或绕过脚本。取消、超时或无法确认后本轮只用公开来源。
 
-三种模式开始前均只运行一次 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest`。预印本核查无需自备 Key，直接开始。个人配置不可读时继续使用公开源，不要求提权、安装或填写密钥。用户指定私有配置文件时，体检与每次检索都传相同的 `--env-file`。检查 `credentials.paid_consent` 并尊重用户限定。按 `paid_usage.confirmations` 如实说明实际调用情况。仅当用户明确要求撤销授权时才运行 `python3 "$SKILL_DIR/scripts/bear_evolve.py" --revoke-paid`。
+常规模式 A / B 直接调用对应脚本即可，无需先单独运行 `bear_search.py --check --digest`；纯模式 C `--bib` 保 Key 升级也跳过 `bear_search.py --check` 与 `bear_render.py`（仅当同时要求生成对比核查报告时才渲染）。仅用户明确问配置或排查连接时才运行 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest`。预印本核查无需自备 Key，直接开始。个人配置不可读时继续使用公开源，不要求提权、安装或填写密钥。用户指定私有配置文件时，体检与每次检索都传相同的 `--env-file`。按 `paid_usage.confirmations` 如实说明实际调用情况。仅当用户明确要求撤销授权时才运行 `python3 "$SKILL_DIR/scripts/bear_evolve.py" --revoke-paid`。
 
 ## 三大工作流模式
 
@@ -43,7 +43,7 @@ metadata:
    - 开放全文结构化 Diff：`arXiv HTML / e-print TeX` 与 `bioRxiv JATS ↔ PMC XML / OA Extract` 提取标题收敛、摘要逐词变动、新增章节/图表与新增对比引用。
 2. 必要时用 `--show ev:1 ...` 核对完整 Diff 与公开审稿摘录，撰写 `./<slug>/.raw/report_spec.json`（`"skill": "bear-paper-evolve"`），执行 `--lint` 与渲染：
    ```bash
-   python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+   python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
    python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
    ```
 

@@ -20,7 +20,7 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check --digest` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 执行环境说明与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：`--q` / `--queries-file` 并发检索、`--snowball` 引文雪球、富化 `--digest`、`bohr-cli` 阶梯升档 `ultra_low → low → mid` 与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约，同时填写 `map`、`trace`、`hubs`）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
@@ -30,14 +30,14 @@ metadata:
 
 ## 工作流（先版图锁枢纽，后脉络深挖）
 
-### 1. Round 1：空间邻域与综述探路（`queries_r1.json`）
-先运行 `--check --digest`，针对核心主题的“高被引综述（`--sort citations`）/ 上游方法 / 平行竞争路线 / 下游应用”铺开 4–5 条英文查询写入 `queries_r1.json` 并发检索，初步锁定 **2–4 个反复出现的核心枢纽概念（Hubs）**。
+### 1. Round 1：空间邻域与综述探路（`--q` 或 `queries_r1.json`）
+常规任务直接检索，无需先单独跑 `--check --digest`（批次输出自动返回 `credential_tiers`）。针对核心主题的“高被引综述（`--sort citations`）/ 上游方法 / 平行竞争路线 / 下游应用”铺开 4–5 条英文查询并发检索，初步锁定 **2–4 个反复出现的核心枢纽概念（Hubs）**。
 
 ### 2. Round 2：围绕枢纽的历史脉络与前沿深挖（`queries_r2.json`）
 带着 Round 1 识别出的枢纽概念精准英文术语，以 **`--mode low`**（关键转折可选 `mid`）写入 `queries_r2.json` 执行：
 - 定向追索这几个枢纽概念的早期奠基来源（`--sort citations`）、中间范式拐点，以及近 2–3 年前沿转折（`--recent-years 3 --sort date`）。
 - 第二轮将前沿、奠基和转折查询排在同一批的前三位，让预印本补检与历史溯源同时开始。
-- 对核心枢纽文献用 `--show <item_id> <item_id> ...` 读完整摘要后写入双维模型。
+- 对 `abstract_truncated: true` 的核心枢纽文献用 `--show <item_id> <item_id> ...` 读完整摘要后写入双维模型；如需扩展奠基引文可加 `--snowball`。
 
 ### 3. 双维建模、学习课表与渲染
 在 `report_spec.json` 同时填写 `map`（`phase: "map"`）、`trace`（`phase: "trace"`）与 `hubs`（共现枢纽在两侧标 `"is_hub": true`），并必须补全：
@@ -47,7 +47,7 @@ metadata:
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-onboard --topic "<领域主题>" --out-spec "./<slug>/.raw/report_spec.json"
-python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```
 

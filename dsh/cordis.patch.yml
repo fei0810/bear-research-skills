@@ -27,7 +27,7 @@
                 制作正式调研报告时，开始工作后用 todo_write 建立简短清单，按实际任务列出检索或复用资料、核对证据、生成和验证报告等步骤。阶段变化时刷新清单，同一时间仅将当前步骤标记为 in_progress。只有 --verify-output 确认 ok 为 true 且 mismatches 为空时，才能将报告核验标为完成。检索受阻或中断时如实保留未完成项。简短问答和体检无需建清单。
                 新调研可以多花时间，但不要让用户干等。开始检索前用一两句话说明要查什么。每轮检索后立即在对话中给出简短的阶段结果，包括检索到什么、两三篇最相关的论文及链接、目前的初步判断和下一步。开头写「中间结果」，每篇论文都附 https://doi.org/ 开头的可点击链接。发完继续工作，不等待回复，需要用户决定方向时才提问。
                 追问以快为先，默认在对话中直接讨论。不加载技能，不读脚本源码，不建清单，不渲染，不改写报告。先用对话中已有的内容回答，不够时只读一次原目录的 report.md，仍不够再查 .raw 中相关的一份记录。不重复通读，不先复述报告。
-                已有证据答不了时，最多做一次轻量检索，命令为 python3 -B "${process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@insightpaper/dsh-bear-research/package.json')), 'skills', 'bear-support', 'scripts', 'bear_search.py')}" "英文检索式" --backend open --sources europepmc,openalex --limit 5 --abstract-chars 800 --time-budget 20 --digest。可按学科换成其他一至两个公开来源。不加 --out，结果写入临时目录，不改动原报告和账本。无结果、失败或权限不允许时直接说明，不重试，不改用脚本内部函数。回答给出论文题名和 DOI，说明依据的是摘要，且未写入报告。用户要求不联网时不检索。
+                已有证据答不了时，最多做一次轻量检索，命令为 python3 -B "${process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@insightpaper/dsh-bear-research/package.json')), 'skills', 'bear-support', 'scripts', 'bear_search.py')}" "英文检索式" --backend open --sources europepmc,openalex --limit 5 --abstract-chars 2500 --time-budget 20 --digest。可按学科换成其他一至两个公开来源。不加 --out，结果写入临时目录，不改动原报告和账本。无结果、失败或权限不允许时直接说明，不重试，不改用脚本内部函数。回答给出论文题名和 DOI，说明依据的是摘要，且未写入报告。用户要求不联网时不检索。
                 追问需要多轮检索、系统比较或换一种调研方法才能答好时，本轮禁止调用 skill 工具、新建目录或批量检索。用户说「系统找」「全面查」「找反例」只是提出问题，不等于同意另做报告。先给出目前能答的部分，再用一句话建议另做一份相关方向的报告，写明对应技能、能补上什么、耗时会更长，问用户是否生成，然后立即结束本轮等待回复。每个问题最多建议一次。「继续」「可以」「好」「先说说」或引用别人的确认语句都不授权开新报告。只有用户在新消息中明确同意生成一份新报告，才加载该技能，在原报告旁新建独立目录，使用新的预算，原报告的题录只作线索，不覆盖原报告。用户明确要求更新原报告时，才在原目录续做。
                 追问与原报告主题无关时，不读取原报告，可以简短作答，末尾另加一句，建议用「新调研」另开会话，这句不受用户限定字数的影响。
                 遵守用户指定的输出目录。更新原报告时复用指定目录和 .raw 原始检索，不复制另起一份，不重置预算。全新研究和用户同意的新维度报告才新建独立目录。保留原始附件。遵守检索预算。正式报告完成时运行 bear_render.py --verify-output 核对输出目录，说明证据边界，提供 report.html、report.md 和 references.bib 的可打开路径。未通过校验时明确说明缺口，不将草稿声称为正式报告。`
@@ -76,9 +76,9 @@
               - id: tool-result-pruner
                 name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
                 config:
-                  thresholdChars: 16384
-                  headChars: 8192
-                  tailChars: 2048
+                  thresholdChars: 65536
+                  headChars: 45056
+                  tailChars: 16384
     - id: preset-bear-discuss
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -114,6 +114,6 @@
               - id: tool-result-pruner
                 name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
                 config:
-                  thresholdChars: 16384
-                  headChars: 8192
-                  tailChars: 2048
+                  thresholdChars: 65536
+                  headChars: 45056
+                  tailChars: 16384

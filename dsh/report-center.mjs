@@ -43,6 +43,7 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
     resumeBody: ['资料（只供讨论）', 'Source material only:'],
     resumeTail: ['。请在对话中简短回答，不重新生成报告。', '. Answer briefly in this chat without regenerating the report.'],
     resumeAsk: ['我的问题：', 'My question: '],
+    evidenceExcerptLabel: ['已核验报告卡片与原文摘要节选（非全文）：', 'Verified report card and abstract excerpt (not full text):'],
     resumeError: ['暂时无法准备续做草稿，请检查会话或刷新后重试。', 'Could not prepare a draft. Check the session or refresh.'],
     occupied: ['已有未发送的 Bear Research 草稿，请先处理该草稿。', 'There is an unsent Bear Research draft. Finish or clear it first.'],
     root: ['工作区根目录', 'Workspace root'], back: ['返回会话', 'Back to chat']
@@ -276,7 +277,8 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
         const excerpt = quote ? quote.slice(0, 1200) : shortContext(text)
         const from = !quote ? 'opening' : tab === 'raw' ? 'rawLabel' : 'quoteLabel'
         const refs = quote && ['raw', 'references.bib'].includes(tab) ? [] : citations(text, excerpt, Boolean(quote) && tab === 'report.html')
-        await resume(row, excerpt, from, ctrl.signal, refs)
+        const evCards = quote && ['raw', 'references.bib'].includes(tab) ? [] : evidenceContext(text, excerpt, Boolean(quote) && tab === 'report.html')
+        await resume(row, excerpt, from, ctrl.signal, refs, evCards)
       } catch (err) {
         if (!ctrl.signal.aborted) warn(t(err.message === 'occupied' ? 'occupied' : 'resumeError'))
       } finally { busy.current = null }
@@ -337,7 +339,7 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
     const { rows, problems, partial } = status
     const results = rows.filter(row => (!filter || row.skill === filter) &&
       [row.topic, row.dir, row.skill, t(row.skill)].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
-    const row = expected ? results.find(x => x.dir === expected.dir && x.id === expected.id) :
+    const row = expected ? results.find(x => x.dir === expected.dir) :
       results.find(x => x.dir === chosen) || results[0]
     if (expected && !row) return placeholder(t('unavailableVersion'), '', button(t('chooseAgain'), () => {
       releaseTarget(); choose(null); search(''); filterBy(''); show(false); expand(false)
@@ -407,7 +409,7 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
           ws && button(t('newTask'), newTask, {}, [h('span', { key: 'plus' }, '+'), t('newTask')]))),
       !ws ? placeholder(t('noWorkspace')) : !sid ? placeholder(t('noSession'), '', button(t('newTask'), newTask)) :
         h(Library, { key: ws.workspaceId + '/' + sid + '/' + rev, reader, t, retry, start: newTask,
-          memory, resume: (row, excerpt, from, signal, refs) => resume(ws.workspaceId, row, t, excerpt, from, signal, memory, refs) }))
+          memory, resume: (row, excerpt, from, signal, refs, evCards) => resume(ws.workspaceId, row, t, excerpt, from, signal, memory, refs, evCards) }))
   }
 
   ctx.inject(['slots', 'locale', 'remote', 'remote.workspaceFiles', 'uiWorkspace', 'layout', 'sessions', 'conversation'], scope => {
@@ -415,10 +417,12 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
       files: scope.remote.workspaceFiles,
       goBack: () => scope.layout.selectPanel(null),
       start: workspaceId => scope.uiWorkspace.startSession(workspaceId, { agentPreset: 'bear-research', whenDraftExists: 'keep' }),
-      resume: async (workspaceId, row, t, excerpt, from, signal, memory, refs) => {
+      resume: async (workspaceId, row, t, excerpt, from, signal, memory, refs, evCards = []) => {
         const prompt = t('resumeLead') + ' ' + t('resumeBody') + ' ' + JSON.stringify(row.topic.slice(0, 220)) +
           '\n' + t(from) + ' ' + JSON.stringify(excerpt) +
-          refs.map(ref => '\n' + JSON.stringify(ref)).join('') + '\n' + t('resumeAsk')
+          refs.map(ref => '\n' + JSON.stringify(ref)).join('') +
+          (evCards.length ? '\n' + t('evidenceExcerptLabel') + '\n' + evCards.join('\n\n') : '') +
+          '\n' + t('resumeAsk')
         await scope.uiWorkspace.openWorkspace(workspaceId, sid => {
           signal.throwIfAborted()
           const binding = scope.sessions.binding(sid)

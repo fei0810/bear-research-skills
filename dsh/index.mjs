@@ -13,10 +13,14 @@ export async function search(query, signal, request = fetch) {
   const json = await res.json()
   if (!Array.isArray(json?.resultList?.result)) throw new Error('Bad response')
   const clean = (s, max) => String(s ?? '').replace(/<[^>]*>/g, ' ').slice(0, max)
-  return { source: 'Europe PMC', results: json.resultList.result.slice(0, 5).map(item => ({
-    title: clean(item.title, 350), year: clean(item.pubYear, 4), doi: clean(item.doi, 160),
-    id: clean(item.id, 40), source: clean(item.source, 12), abstract: clean(item.abstractText, 1050)
-  })) }
+  return { source: 'Europe PMC', results: json.resultList.result.slice(0, 5).map(item => {
+    const rawAbs = String(item.abstractText ?? '').replace(/<[^>]*>/g, ' ')
+    return {
+      title: clean(item.title, 350), year: clean(item.pubYear, 4), doi: clean(item.doi, 160),
+      id: clean(item.id, 40), source: clean(item.source, 12), abstract: rawAbs.slice(0, 3500),
+      ...(rawAbs.length > 3500 ? { abstract_truncated: true } : {})
+    }
+  }) }
 }
 
 export function apply(ctx, config) {

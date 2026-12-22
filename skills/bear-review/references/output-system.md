@@ -57,14 +57,17 @@ python3 "$SKILL_DIR/scripts/bear_render.py" --spec "./<slug>/.raw/report_spec.js
   --merge-spec "./<slug>/.raw/patch_r1.json"
 ```
 
-### 2. 编写 `./<slug>/.raw/report_spec.json` 并执行严格 `--lint` 校验
+### 2. 编写精简 `./<slug>/.raw/report_spec.json` 并执行 `--fix` / `--lint` 校验
+
+`bear_render.py` 会从 `.raw/*.json` 与 `run_ledger.json` 自动回填 `queries`、`query_id`、`level_label`、`scoop_layer`（当提供完整四轴 `axes` 时）等派生字段，无需手写冗余字段（精简契约可直接减少 30% 以上输出开销）。若正文中混入中文破折号 `——`、正文间隔点 `U+00B7` 或常见错词，可先加 `--fix` 自动规范化叙事字段后再严格校验：
 
 ```bash
-python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
 ```
 
 - **模式区分**：
-  - 默认严格模式（终稿）：强制 9 技能专属契约、全部 `[eid]` 引用完整性、`synthesis/actions/research_directions` 丰富度、全文字段简体中文 STE 文风，且正文中文破折号 `——` 会直接阻断（exit `4`）。
+  - 默认严格模式（终稿）：强制 9 技能专属契约、全部 `[eid]` 引用完整性（含 `study_design`、`key_findings`、`map`、`trace`、`hubs`、`scoop` 与演化字段）、`synthesis/actions/research_directions` 丰富度（去重文献 ≤ 2 篇时自动按小样本放宽门槛），默认中文检查按整篇汉字占比判定（避免误拦纯统计条目）；禁用营销黑话（如 `品牌势能`）与终稿中文破折号 `——` 仍直接阻断（exit `4`），常见错词、套话、超长句与歧义专业词降为警告提示。
+  - `--fix`（可选自动规范化）：仅修正作者叙事字段中的中文破折号 `——`、正文 `U+00B7` 与常见错词，绝不改动原始题录元数据；传入 `--spec` 或位置路径时自动写回原文件。
   - `--partial`（部分结果模式）：保留 9 技能契约与引用完整性校验，将 `——` 降为警告，并在 HTML/MD 顶部插入显著「部分结果范围说明」横幅；未执行查询 `result_count: null` 在表格中诚实显示为 `—` / `—（未执行/超时）`。
   - `--draft`（草稿模式）：跳过丰富度、文风与完整结构门禁，仅校验原始文献 `ref` 绑定与真实元数据回填，便于中途预览。
   - `--allow-minimal`：仅用于历史极简报告兼容。
@@ -126,7 +129,6 @@ python3 "$SKILL_DIR/scripts/bear_render.py" --verify-output "./<slug>"
       "stance": "可选(bear-review/propose): support | counter（不填则优先读 phase）",
       "category": "仅 counter/review/propose 反证填: contradiction | boundary | alternative | method | replication",
       "level": 3,
-      "level_label": "强 | 中 | 弱 | 高 | 中 | 低",
       "relation": "一句话点明这篇论文对本主题的核心定位（粗体引导句）",
       "study_design": "研究设计与对象（>=12字）：样本队列/模型系统/实验或综述范围（摘要未写明具体例数则如实标注）",
       "key_findings": [
@@ -135,9 +137,6 @@ python3 "$SKILL_DIR/scripts/bear_render.py" --verify-output "./<slug>"
       ],
       "implication": "对本主题的启示与边界（>=45字）：2-4句说清为何采纳此文、适用条件及论文撰写/实验设计中如何具体引用或规避。",
       "response": "仅反证填写：审稿回应口径与补充实验预案",
-      "query_id": "r1_q1",
-      "claim_ids": ["C1"],
-      "primary": true,
       "phase": "工作流必填: support | counter | scoop | map | trace"
     }
   ],

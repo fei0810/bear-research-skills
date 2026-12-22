@@ -30,6 +30,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shutil
 import sys
 from typing import Any
 from urllib.parse import urlparse
@@ -83,14 +84,11 @@ TOKENS: dict[str, dict[str, str]] = {
     },
 }
 
-# Preserve existing SKILL_THEMES public keys + add unified tint_light/tint_dark/sigil/sections.
+# Unified SKILL_THEMES registry (single-source tint_light/tint_dark/sigil/folio_title).
 SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-support": {
         "name": "证据阶梯报告",
         "label": "SUPPORT EVIDENCE LADDER",
-        "fill": "#eaf4f0",
-        "ink_light": "#1f4fd1",
-        "ink_dark": "#8aabff",
         "tint_light": "#5f7a68",
         "tint_dark": "#93b39e",
         "folio_title": "支持文献深度精读",
@@ -101,9 +99,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-counter": {
         "name": "反证五维对抗报告",
         "label": "COUNTER THREAT MATRIX",
-        "fill": "#fbefec",
-        "ink_light": "#b3261e",
-        "ink_dark": "#ff8f84",
         "tint_light": "#8a5f5c",
         "tint_dark": "#c29690",
         "folio_title": "反对文献深度精读",
@@ -115,9 +110,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-scoop": {
         "name": "极坐标查重与重叠度雷达",
         "label": "SCOOP NOVELTY RADAR",
-        "fill": "#edf3f9",
-        "ink_light": "#1f4fd1",
-        "ink_dark": "#8aabff",
         "tint_light": "#5d6f8f",
         "tint_dark": "#9aaacb",
         "folio_title": "分层撞车候选深度精读",
@@ -129,9 +121,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-map": {
         "name": "概念邻域知识星图",
         "label": "CONCEPT NEIGHBOR CONSTELLATION",
-        "fill": "#ecf4f4",
-        "ink_light": "#1f4fd1",
-        "ink_dark": "#8aabff",
         "tint_light": "#557b7e",
         "tint_dark": "#8fb5b8",
         "folio_title": "邻域支撑文献深度精读",
@@ -145,9 +134,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-trace": {
         "name": "演进脉络时间脊线",
         "label": "EVOLUTIONARY LINEAGE SPINE",
-        "fill": "#faf2ea",
-        "ink_light": "#1f4fd1",
-        "ink_dark": "#8aabff",
         "tint_light": "#82704f",
         "tint_dark": "#c0ad8a",
         "folio_title": "历史脉络关键文献精读",
@@ -160,9 +146,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-review": {
         "name": "正反双侧天平仲裁",
         "label": "BILATERAL EVIDENCE AUDIT",
-        "fill": "#f4f1f8",
-        "ink_light": "#1f4fd1",
-        "ink_dark": "#8aabff",
         "tint_light": "#6f6488",
         "tint_dark": "#aaa0c4",
         "folio_title": "全量证据卡片深度精读",
@@ -174,9 +157,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-onboard": {
         "name": "跨界冷启动双维全景导航",
         "label": "DUAL-AXIS DOMAIN ONBOARDING",
-        "fill": "#eef3f8",
-        "ink_light": "#1f4fd1",
-        "ink_dark": "#8aabff",
         "tint_light": "#58758f",
         "tint_dark": "#93afc9",
         "folio_title": "核心文献卡片精读",
@@ -188,9 +168,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-propose": {
         "name": "三阶段开题可行性压力评审",
         "label": "THREE-STAGE PROPOSAL STRESS TEST",
-        "fill": "#f2f5ea",
-        "ink_light": "#0b7a50",
-        "ink_dark": "#5fd3a2",
         "tint_light": "#6f7650",
         "tint_dark": "#a9b088",
         "folio_title": "全量验证文献深度精读",
@@ -202,9 +179,6 @@ SKILL_THEMES: dict[str, dict[str, Any]] = {
     "bear-paper-evolve": {
         "name": "预印本到正式发表演化审计",
         "label": "PREPRINT-TO-PUBLICATION AUDIT",
-        "fill": "#f7f3eb",
-        "ink_light": "#1f4fd1",
-        "ink_dark": "#8aabff",
         "tint_light": "#7d6273",
         "tint_dark": "#b998ab",
         "folio_title": "演化文献逐篇档案",
@@ -306,31 +280,15 @@ def _verify_token_contrasts() -> list[dict[str, str]]:
 # ---------------------------------------------------------------------------
 
 
-def _configure_stdio() -> None:
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):
-            try:
-                stream.reconfigure(encoding="utf-8", errors="replace")
-            except (OSError, ValueError):
-                pass
+_configure_stdio = bs._configure_stdio
 
 
 def _esc(val: Any) -> str:
     return html.escape(str(val or ""), quote=True)
 
 
-def _clean(val: Any) -> str:
-    if val is None:
-        return ""
-    return re.sub(r"\s+", " ", str(val)).strip()
-
-
-def _norm_doi(val: Any) -> str:
-    s = _clean(val).lower()
-    for prefix in ("https://doi.org/", "http://doi.org/", "doi:"):
-        if s.startswith(prefix):
-            s = s[len(prefix) :]
-    return s
+_clean = bs._clean_text
+_norm_doi = bs._normalize_doi
 
 
 def _norm_title(val: Any) -> str:
@@ -505,13 +463,18 @@ def load_raw_index(raw_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, 
     if not raw_dir.exists():
         return by_ref, queries_meta
 
+    exact_ids: set[str] = set()
+    deferred_short_aliases: list[tuple[str, dict[str, Any]]] = []
+
     for path, data in bs.load_raw_records(raw_dir):
+        cur_attempt_id = ""
         if isinstance(data, dict) and ("items" in data or "results" in data):
             raw_items = data.get("items") if "items" in data else (data.get("results") or [])
             qid = _clean(data.get("query_id")) or path.stem
             attempt_id = _clean(data.get("attempt_id")) or qid
             if attempt_id in queries_meta:
                 attempt_id = f"{attempt_id}@{path.stem}"
+            cur_attempt_id = attempt_id
             raw_cnt = data.get("count")
             if raw_cnt is None and _clean(data.get("status")) in ("budget_exceeded", "skipped_max_queries"):
                 count_val: int | None = None
@@ -523,6 +486,8 @@ def load_raw_index(raw_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, 
                 "attempt_id": attempt_id,
                 "query_id": qid,
                 "query": _clean(data.get("query")),
+                "query_original": _clean(data.get("query_original")),
+                "label": _clean(data.get("label")),
                 "backend_used": _clean(data.get("backend_used") or data.get("backend")),
                 "mode": _clean(data.get("mode")),
                 "count": count_val,
@@ -543,10 +508,13 @@ def load_raw_index(raw_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, 
                 continue
             item_id = _clean(item.get("item_id")) or f"{path.stem}:{idx}"
             item.setdefault("item_id", item_id)
+            if cur_attempt_id and not item.get("_attempt_id"):
+                item["_attempt_id"] = cur_attempt_id
+            exact_ids.add(item_id)
             _register_raw_ref(by_ref, item_id, item)
             if "#" in item_id:
                 short_id = re.sub(r"#\d+(?=:)", "", item_id)
-                _register_raw_ref(by_ref, short_id, item)
+                deferred_short_aliases.append((short_id, item))
             doi = _norm_doi(item.get("doi"))
             if doi:
                 _register_raw_ref(by_ref, doi, item)
@@ -556,6 +524,45 @@ def load_raw_index(raw_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, 
             nt = _norm_title(item.get("title"))
             if nt:
                 _register_raw_ref(by_ref, f"title:{nt}", item)
+
+    # Never let a #N short alias overwrite or collide with an exact item_id.
+    for short_id, item in deferred_short_aliases:
+        if short_id in exact_ids:
+            continue
+        _register_raw_ref(by_ref, short_id, item)
+
+    # Merge skipped/budget_exceeded ledger query records that have no raw JSON file.
+    ledger_path = raw_dir / "run_ledger.json"
+    if ledger_path.is_file():
+        try:
+            ledger_doc = json.loads(ledger_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            ledger_doc = {}
+        for batch in (ledger_doc.get("batches") or []):
+            if not isinstance(batch, dict):
+                continue
+            for rec in (batch.get("query_records") or []):
+                if not isinstance(rec, dict):
+                    continue
+                rqid = _clean(rec.get("query_id"))
+                aid = _clean(rec.get("attempt_id")) or rqid
+                if not aid or aid in queries_meta:
+                    continue
+                queries_meta[aid] = {
+                    "attempt_id": aid,
+                    "query_id": rqid or aid,
+                    "query": _clean(rec.get("query")),
+                    "query_original": _clean(rec.get("query_original")),
+                    "label": _clean(rec.get("label")),
+                    "backend_used": _clean(rec.get("backend_used") or rec.get("backend")),
+                    "mode": _clean(rec.get("mode")),
+                    "count": rec.get("count") if isinstance(rec.get("count"), int) and not isinstance(rec.get("count"), bool) else None,
+                    "status": _clean(rec.get("status") or "skipped"),
+                    "retrieved_at": _clean(rec.get("retrieved_at")),
+                    "phase": _clean(rec.get("phase")),
+                    "paid_usage": None,
+                    "extra_meta": None,
+                }
     return by_ref, queries_meta
 
 
@@ -750,6 +757,8 @@ def validate_and_hydrate(
     hydrated_evidence: list[dict[str, Any]] = []
     seen_eids: set[str] = set()
     used_bib_keys: set[str] = set()
+    raw_scoop_cfg = spec.get("scoop") if isinstance(spec.get("scoop"), dict) else {}
+    scoop_angles = [_clean(a) for a in (raw_scoop_cfg.get("angles") or [])] if isinstance(raw_scoop_cfg.get("angles"), list) else []
 
     for idx, ev in enumerate(spec.get("evidence") or [], start=1):
         if not isinstance(ev, dict):
@@ -760,10 +769,25 @@ def validate_and_hydrate(
             errors.append({"field": f"evidence[{idx}].id", "error": f"Duplicate evidence ID '{eid}'", "fix": "Ensure unique E1, E2, ..."})
         seen_eids.add(eid)
 
-        # Pre-hydration type check: angle_index must be strict int
+        # Pre-hydration type check: accept int or exact/case-insensitive angle label matching scoop.angles
         raw_aidx = ev.get("angle_index", 0)
         has_explicit_aidx = "angle_index" in ev and ev.get("angle_index") is not None
-        if not _is_strict_int(raw_aidx):
+        if isinstance(raw_aidx, str) and not _is_strict_int(raw_aidx):
+            a_str = _clean(raw_aidx)
+            resolved_idx = next(
+                (ai for ai, albl in enumerate(scoop_angles) if albl and (albl == a_str or albl.lower() == a_str.lower())),
+                None,
+            )
+            if resolved_idx is not None:
+                angle_idx_val = resolved_idx
+            else:
+                errors.append({
+                    "field": f"evidence[{idx}].angle_index",
+                    "error": f"Evidence '{eid}' has invalid angle_index '{raw_aidx}' (must be integer)",
+                    "fix": "Set angle_index to 0-based integer matching scoop.angles",
+                })
+                angle_idx_val = 0
+        elif not _is_strict_int(raw_aidx):
             errors.append({
                 "field": f"evidence[{idx}].angle_index",
                 "error": f"Evidence '{eid}' has invalid angle_index '{raw_aidx}' (must be integer)",
@@ -811,18 +835,25 @@ def validate_and_hydrate(
         scoop_axes = ev.get("axes")
         scoop_layer = _clean(ev.get("scoop_layer"))
         if isinstance(scoop_axes, dict):
-            # Validate axis values if axes dict is present
+            req_axes = ("problem", "method", "conclusion", "setting")
+            missing_ax = [k for k in req_axes if k not in scoop_axes]
             bad_ax = [
-                k for k in ("problem", "method", "conclusion", "setting")
+                k for k in req_axes
                 if k in scoop_axes and (not _is_strict_int(scoop_axes[k]) or not (0 <= scoop_axes[k] <= 2))
             ]
+            if skill in ("bear-scoop", "bear-propose") and missing_ax:
+                errors.append({
+                    "field": f"evidence[{idx}].axes",
+                    "error": f"Evidence '{eid}' is missing required scoop axis score(s): {', '.join(missing_ax)}",
+                    "fix": "Set all four axes {problem, method, conclusion, setting} to integer 0, 1, or 2",
+                })
             if bad_ax:
                 errors.append({
                     "field": f"evidence[{idx}].axes",
                     "error": f"Evidence '{eid}' has invalid scoop axis score(s) for {', '.join(bad_ax)} (must be int 0..2)",
                     "fix": "Set each axis in {problem, method, conclusion, setting} to integer 0, 1, or 2",
                 })
-            elif not scoop_layer:
+            if not (skill in ("bear-scoop", "bear-propose") and missing_ax) and not bad_ax and not scoop_layer:
                 scoop_layer = classify_scoop_axes(scoop_axes)
 
         # Honest missing-level policy: never silently promote missing level to 2.
@@ -950,6 +981,7 @@ def validate_and_hydrate(
 
         raw_item_id = _clean(raw_item.get("item_id"))
         qid_derived = raw_item_id.split(":")[0] if ":" in raw_item_id else ""
+        raw_attempt_id = _clean(raw_item.get("_attempt_id")) or qid_derived
         query_id = _clean(ev.get("query_id")) or qid_derived
         if not query_id:
             warnings.append({"field": f"evidence[{idx}].query_id", "warning": f"Evidence '{eid}' has no query_id or colon-delimited raw item_id"})
@@ -1000,6 +1032,7 @@ def validate_and_hydrate(
             "implication": implication,
             "response": _clean(ev.get("response")),
             "query_id": query_id,
+            "attempt_id": raw_attempt_id,
             "claim_ids": [str(c) for c in (ev.get("claim_ids") or [])],
             "primary": bool(ev.get("primary")),
             "phase": _clean(ev.get("phase")),
@@ -1097,16 +1130,19 @@ def validate_and_hydrate(
             "eids": [_clean(x) for x in (d_item.get("eids") or []) if _clean(x)],
         })
 
-    # Richness lint checks when evidence exists (final & partial only)
+    # Richness lint checks when evidence exists (final & partial only); scale down for <=2 distinct papers
+    cluster_count = len(set(uf_roots))
     if hydrated_evidence and not (is_minimal or is_draft):
-        if len(syn_overview) < 2 or any(len(p) < 80 for p in syn_overview):
-            errors.append({"field": "synthesis.overview", "error": "Requires >= 2 narrative overview paragraphs (each >= 80 chars)", "fix": "Synthesize cross-paper progression, consensus, and gaps with inline [E*] citations"})
-        if len(syn_themes) < 2 or any(len(th["analysis"]) < 80 or not th["title"] for th in syn_themes):
-            errors.append({"field": "synthesis.themes", "error": "Requires >= 2 thematic blocks (each with title and analysis >= 80 chars)", "fix": "Add skill-tailored thematic breakdowns referencing [E*] evidence"})
-        if len(hydrated_actions) < 2 or any(len(a["detail"]) < 45 for a in hydrated_actions):
-            errors.append({"field": "actions", "error": "Requires >= 2 detailed action playbook items (each with detail >= 45 chars)", "fix": "Provide actionable next steps with execution details and [E*] basis"})
-        if len(hydrated_dirs) < 2 or any(not d_item["rationale"] or not d_item["approach"] for d_item in hydrated_dirs):
-            errors.append({"field": "research_directions", "error": "Requires >= 2 future research directions (each with rationale and approach)", "fix": "Propose literature-grounded open research topics, approach paths, and pitfalls"})
+        min_items = 1 if cluster_count <= 2 else 2
+        min_chars = 60 if cluster_count <= 2 else 80
+        if len(syn_overview) < min_items or any(len(p) < min_chars for p in syn_overview):
+            errors.append({"field": "synthesis.overview", "error": f"Requires >= {min_items} narrative overview paragraph(s) (each >= {min_chars} chars)", "fix": "Synthesize cross-paper progression, consensus, and gaps with inline [E*] citations"})
+        if len(syn_themes) < min_items or any(len(th["analysis"]) < min_chars or not th["title"] for th in syn_themes):
+            errors.append({"field": "synthesis.themes", "error": f"Requires >= {min_items} thematic block(s) (each with title and analysis >= {min_chars} chars)", "fix": "Add skill-tailored thematic breakdowns referencing [E*] evidence"})
+        if len(hydrated_actions) < min_items or any(len(a["detail"]) < 45 for a in hydrated_actions):
+            errors.append({"field": "actions", "error": f"Requires >= {min_items} detailed action playbook item(s) (each with detail >= 45 chars)", "fix": "Provide actionable next steps with execution details and [E*] basis"})
+        if len(hydrated_dirs) < min_items or any(not d_item["rationale"] or not d_item["approach"] for d_item in hydrated_dirs):
+            errors.append({"field": "research_directions", "error": f"Requires >= {min_items} future research direction(s) (each with rationale and approach)", "fix": "Propose literature-grounded open research topics, approach paths, and pitfalls"})
 
     # Validate exemption consistency + 9-skill structural contracts (strict modes: final | partial)
     zero_reason = _clean(spec.get("zero_evidence_reason"))
@@ -1125,11 +1161,17 @@ def validate_and_hydrate(
         errors.append({"field": "empty_stance_reason", "error": "empty_stance_reason must be an object mapping stance name -> reason", "fix": "Use e.g. {\"counter\": \"原因说明\"}"})
 
     if zero_reason and hydrated_evidence:
-        errors.append({
+        warnings.append({
             "field": "zero_evidence_reason",
-            "error": "zero_evidence_reason is set even though evidence[] is non-empty",
-            "fix": "Remove zero_evidence_reason when papers are present",
+            "warning": "zero_evidence_reason is set even though evidence[] is non-empty; ignored",
         })
+        zero_reason = ""
+
+    hydrated_trace: dict[str, Any] | None = None
+    if isinstance(spec.get("trace"), dict):
+        hydrated_trace = dict(spec["trace"])
+        if isinstance(spec["trace"].get("nodes"), list):
+            hydrated_trace["nodes"] = [dict(nd) if isinstance(nd, dict) else nd for nd in spec["trace"]["nodes"]]
 
     def _check_map_contract(map_obj: Any, allow_empty: bool = False) -> None:
         if not isinstance(map_obj, dict):
@@ -1176,9 +1218,10 @@ def validate_and_hydrate(
         if not isinstance(nodes, list):
             errors.append({"field": "trace.nodes", "error": "trace.nodes must be a list", "fix": "Use JSON array"})
             return
-        real_nodes = [nd for nd in nodes if isinstance(nd, dict) and not nd.get("is_gap")]
+        has_gap = any(isinstance(nd, dict) and nd.get("is_gap") for nd in nodes)
         distinct_clusters: set[int] = set()
-        prev_yr: int | None = None
+        resolved_years: list[tuple[int, int, dict[str, Any]]] = []
+        all_real_have_years = True
         for ti, nd in enumerate(nodes, start=1):
             if not isinstance(nd, dict) or nd.get("is_gap"):
                 continue
@@ -1189,27 +1232,52 @@ def validate_and_hydrate(
                     "error": f"Trace milestone references unknown or missing evidence ID '{teid}'",
                     "fix": "Bind each non-gap milestone to a valid evidence[].id",
                 })
+                all_real_have_years = False
                 continue
             ev_row = ev_by_id[teid]
             distinct_clusters.add(ev_row["cluster_root"])
-            nyr = _parse_year_int(nd.get("year"))
+            raw_yr = nd.get("year")
+            nyr = _parse_year_int(raw_yr)
             hyr = _parse_year_int(ev_row.get("year"))
-            if nyr is None:
+            if raw_yr in (None, "") and hyr is not None:
+                nd["year"] = str(hyr)
+                nyr = hyr
+                warnings.append({
+                    "field": f"trace.nodes[{ti}].year",
+                    "warning": f"Trace milestone '{teid}' omitted year; auto-filled from hydrated paper year {hyr}",
+                })
+            elif nyr is None:
                 errors.append({"field": f"trace.nodes[{ti}].year", "error": f"Trace milestone '{teid}' missing numeric 4-digit year", "fix": "Provide numeric year matching the raw paper"})
-            else:
-                if hyr is not None and nyr != hyr:
-                    errors.append({
-                        "field": f"trace.nodes[{ti}].year",
-                        "error": f"Trace milestone '{teid}' year {nyr} does not match hydrated paper year {hyr}",
-                        "fix": f"Set year to {hyr} matching verified paper metadata",
+                all_real_have_years = False
+                continue
+            elif hyr is not None and nyr != hyr:
+                errors.append({
+                    "field": f"trace.nodes[{ti}].year",
+                    "error": f"Trace milestone '{teid}' year {nyr} does not match hydrated paper year {hyr}",
+                    "fix": f"Set year to {hyr} matching verified paper metadata",
+                })
+            resolved_years.append((nyr, ti - 1, nd))
+
+        if len(resolved_years) >= 2:
+            is_unsorted = any(resolved_years[k][0] < resolved_years[k - 1][0] for k in range(1, len(resolved_years)))
+            if is_unsorted:
+                if not has_gap and all_real_have_years and len(resolved_years) == len(nodes):
+                    sorted_nodes = [item[2] for item in sorted(resolved_years, key=lambda x: (x[0], x[1]))]
+                    tr_obj["nodes"] = sorted_nodes
+                    warnings.append({
+                        "field": "trace.nodes",
+                        "warning": "Trace milestones were unsorted chronologically; auto-sorted ascending",
                     })
-                if prev_yr is not None and nyr < prev_yr:
-                    errors.append({
-                        "field": f"trace.nodes[{ti}].year",
-                        "error": f"Trace timeline out of chronological order ({nyr} < {prev_yr})",
-                        "fix": "Order trace milestones in ascending chronological order",
-                    })
-                prev_yr = nyr
+                else:
+                    prev_yr: int | None = None
+                    for nyr, orig_i, _ in resolved_years:
+                        if prev_yr is not None and nyr < prev_yr:
+                            errors.append({
+                                "field": f"trace.nodes[{orig_i + 1}].year",
+                                "error": f"Trace timeline out of chronological order ({nyr} < {prev_yr})",
+                                "fix": "Order trace milestones in ascending chronological order",
+                            })
+                        prev_yr = nyr
         if not allow_empty and len(distinct_clusters) < 3:
             errors.append({
                 "field": "trace.nodes",
@@ -1263,7 +1331,7 @@ def validate_and_hydrate(
             _check_map_contract(spec.get("map"), allow_empty=bool(zero_reason and not hydrated_evidence))
 
         elif skill == "bear-trace":
-            _check_trace_contract(spec.get("trace"), allow_empty=bool(zero_reason and not hydrated_evidence))
+            _check_trace_contract(hydrated_trace if hydrated_trace is not None else spec.get("trace"), allow_empty=bool(zero_reason and not hydrated_evidence))
 
         elif skill == "bear-review":
             verdict = verdict_safe
@@ -1295,11 +1363,11 @@ def validate_and_hydrate(
                 if sup_cnt == 0 and not stance_reasons.get("support"):
                     errors.append({"field": "empty_stance_reason.support", "error": "bear-review has 0 supporting items without empty_stance_reason.support", "fix": "Add supporting evidence or document empty_stance_reason.support"})
                 elif sup_cnt > 0 and stance_reasons.get("support"):
-                    errors.append({"field": "empty_stance_reason.support", "error": "empty_stance_reason.support set despite non-zero supporting evidence", "fix": "Remove contradictory exemption"})
+                    warnings.append({"field": "empty_stance_reason.support", "warning": "empty_stance_reason.support set despite non-zero supporting evidence; ignored"})
                 if con_cnt == 0 and not stance_reasons.get("counter"):
                     errors.append({"field": "empty_stance_reason.counter", "error": "bear-review has 0 counter items without empty_stance_reason.counter", "fix": "Add counter evidence or document empty_stance_reason.counter"})
                 elif con_cnt > 0 and stance_reasons.get("counter"):
-                    errors.append({"field": "empty_stance_reason.counter", "error": "empty_stance_reason.counter set despite non-zero counter evidence", "fix": "Remove contradictory exemption"})
+                    warnings.append({"field": "empty_stance_reason.counter", "warning": "empty_stance_reason.counter set despite non-zero counter evidence; ignored"})
 
         elif skill == "bear-onboard":
             hubs = spec.get("hubs") or []
@@ -1319,16 +1387,16 @@ def validate_and_hydrate(
                 if len(map_evs) == 0 and not phase_reasons.get("map"):
                     errors.append({"field": "empty_phase_reason.map", "error": "bear-onboard has 0 phase='map' evidence without empty_phase_reason.map", "fix": "Tag spatial evidence with phase='map' or explain exemption"})
                 elif len(map_evs) > 0 and phase_reasons.get("map"):
-                    errors.append({"field": "empty_phase_reason.map", "error": "empty_phase_reason.map contradicts existing phase='map' evidence", "fix": "Remove contradictory exemption"})
+                    warnings.append({"field": "empty_phase_reason.map", "warning": "empty_phase_reason.map set despite existing phase='map' evidence; ignored"})
                 if len(tr_evs) == 0 and not phase_reasons.get("trace"):
                     errors.append({"field": "empty_phase_reason.trace", "error": "bear-onboard has 0 phase='trace' evidence without empty_phase_reason.trace", "fix": "Tag historical evidence with phase='trace' or explain exemption"})
                 elif len(tr_evs) > 0 and phase_reasons.get("trace"):
-                    errors.append({"field": "empty_phase_reason.trace", "error": "empty_phase_reason.trace contradicts existing phase='trace' evidence", "fix": "Remove contradictory exemption"})
-            hub_exempt = bool((zero_reason and not hydrated_evidence) or phase_reasons.get("hubs") or phase_reasons.get("map") or phase_reasons.get("trace"))
+                    warnings.append({"field": "empty_phase_reason.trace", "warning": "empty_phase_reason.trace set despite existing phase='trace' evidence; ignored"})
+            hub_exempt = bool((zero_reason and not hydrated_evidence) or phase_reasons.get("hubs") or (phase_reasons.get("map") and len(map_evs) == 0) or (phase_reasons.get("trace") and len(tr_evs) == 0))
             if len(hubs) < 2 and not hub_exempt:
                 errors.append({"field": "hubs", "error": f"bear-onboard requires >= 2 hub concepts (found {len(hubs)})", "fix": "Synthesize >= 2 cross-axis hubs or provide empty_phase_reason"})
-            _check_map_contract(spec.get("map"), allow_empty=bool((zero_reason and not hydrated_evidence) or phase_reasons.get("map")))
-            _check_trace_contract(spec.get("trace"), allow_empty=bool((zero_reason and not hydrated_evidence) or phase_reasons.get("trace")))
+            _check_map_contract(spec.get("map"), allow_empty=bool((zero_reason and not hydrated_evidence) or (phase_reasons.get("map") and len(map_evs) == 0)))
+            _check_trace_contract(hydrated_trace if hydrated_trace is not None else spec.get("trace"), allow_empty=bool((zero_reason and not hydrated_evidence) or (phase_reasons.get("trace") and len(tr_evs) == 0)))
 
         elif skill == "bear-propose":
             verdict = verdict_safe
@@ -1364,7 +1432,7 @@ def validate_and_hydrate(
                     if p_counts[p_name] == 0 and not phase_reasons.get(p_name):
                         errors.append({"field": f"empty_phase_reason.{p_name}", "error": f"bear-propose phase '{p_name}' has 0 items without empty_phase_reason.{p_name}", "fix": f"Add phase='{p_name}' evidence or document empty_phase_reason.{p_name}"})
                     elif p_counts[p_name] > 0 and phase_reasons.get(p_name):
-                        errors.append({"field": f"empty_phase_reason.{p_name}", "error": f"empty_phase_reason.{p_name} contradicts {p_counts[p_name]} existing items", "fix": "Remove contradictory exemption"})
+                        warnings.append({"field": f"empty_phase_reason.{p_name}", "warning": f"empty_phase_reason.{p_name} set despite {p_counts[p_name]} existing items; ignored"})
 
     # Citation integrity checks across themes, directions, and narrative text (all non-minimal/non-draft runs)
     if not (is_minimal or is_draft):
@@ -1399,8 +1467,40 @@ def validate_and_hydrate(
                     _check_citation_refs(tc.get("note") or "", seen_eids, f"verdict.tri[{vi}].note", errors)
         for ei, ev_h in enumerate(hydrated_evidence, start=1):
             _check_citation_refs(ev_h.get("relation") or "", seen_eids, f"evidence[{ei}].relation", errors)
+            _check_citation_refs(ev_h.get("study_design") or "", seen_eids, f"evidence[{ei}].study_design", errors)
+            for kfi, kf in enumerate(ev_h.get("key_findings") or [], start=1):
+                _check_citation_refs(str(kf), seen_eids, f"evidence[{ei}].key_findings[{kfi}]", errors)
             _check_citation_refs(ev_h.get("implication") or "", seen_eids, f"evidence[{ei}].implication", errors)
             _check_citation_refs(ev_h.get("response") or "", seen_eids, f"evidence[{ei}].response", errors)
+            evo_h = ev_h.get("evolve") or {}
+            if isinstance(evo_h, dict):
+                _check_citation_refs(evo_h.get("observed_summary") or "", seen_eids, f"evidence[{ei}].evolve_analysis.observed_summary", errors)
+                for vpi, vp in enumerate(evo_h.get("verified_review_points") or [], start=1):
+                    _check_citation_refs(str(vp), seen_eids, f"evidence[{ei}].evolve_analysis.verified_review_points[{vpi}]", errors)
+                for ipi, ip in enumerate(evo_h.get("inferred_structured") or [], start=1):
+                    if isinstance(ip, dict):
+                        _check_citation_refs(ip.get("hypothesis") or "", seen_eids, f"evidence[{ei}].evolve_analysis.inferred_reviewer_pushback[{ipi}].hypothesis", errors)
+                        _check_citation_refs(ip.get("rival") or "", seen_eids, f"evidence[{ei}].evolve_analysis.inferred_reviewer_pushback[{ipi}].rival", errors)
+        map_chk = spec.get("map")
+        if isinstance(map_chk, dict):
+            for ni, nb in enumerate(map_chk.get("neighbors") or [], start=1):
+                if isinstance(nb, dict):
+                    for fld in ("what", "link", "hypothesis_rationale"):
+                        _check_citation_refs(nb.get(fld) or "", seen_eids, f"map.neighbors[{ni}].{fld}", errors)
+        tr_chk = hydrated_trace if hydrated_trace is not None else spec.get("trace")
+        if isinstance(tr_chk, dict):
+            for ti, nd in enumerate(tr_chk.get("nodes") or [], start=1):
+                if isinstance(nd, dict):
+                    for fld in ("turning", "changed", "edge", "note"):
+                        _check_citation_refs(nd.get(fld) or "", seen_eids, f"trace.nodes[{ti}].{fld}", errors)
+        for hi, hb in enumerate(spec.get("hubs") or [], start=1):
+            if isinstance(hb, dict):
+                for fld in ("what", "why_hub", "role"):
+                    _check_citation_refs(hb.get(fld) or "", seen_eids, f"hubs[{hi}].{fld}", errors)
+        sc_chk = spec.get("scoop")
+        if isinstance(sc_chk, dict):
+            for fld in ("crowded_zone", "quiet_zone"):
+                _check_citation_refs(sc_chk.get(fld) or "", seen_eids, f"scoop.{fld}", errors)
         ca_obj = spec.get("cross_analysis") or {}
         if isinstance(ca_obj, dict):
             for ci, sx in enumerate(ca_obj.get("support_only") or [], start=1):
@@ -1429,6 +1529,17 @@ def validate_and_hydrate(
             errors.append({"field": fpath, "error": f"Expected integer, got '{val}'", "fix": "Use integer or null"})
             return None
 
+    def _adopted_for(ak: str, rqid: str) -> int:
+        cnt = 0
+        for e in hydrated_evidence:
+            e_aid = e.get("attempt_id") or ""
+            if e_aid and e_aid in raw_queries:
+                if e_aid == ak:
+                    cnt += 1
+            elif e["query_id"] in (ak, rqid):
+                cnt += 1
+        return cnt
+
     for i, q in enumerate(spec_queries, start=1):
         if not isinstance(q, dict):
             continue
@@ -1440,7 +1551,7 @@ def validate_and_hydrate(
         if matched_ak:
             consumed_raw_keys.add(matched_ak)
         rm = rm or {}
-        adopted = sum(1 for e in hydrated_evidence if e["query_id"] in (qid, rm.get("query_id"), matched_ak))
+        adopted = _adopted_for(matched_ak or qid, _clean(rm.get("query_id")) or qid)
         spec_rc = q.get("result_count")
         rc_val = _safe_opt_int(spec_rc, f"queries[{i}].result_count") if spec_rc is not None else rm.get("count")
         uc_raw = q.get("useful_count")
@@ -1449,9 +1560,9 @@ def validate_and_hydrate(
             "id": qid,
             "attempt_id": rm.get("attempt_id") or qid,
             "query_id": rm.get("query_id") or qid,
-            "label": _clean(q.get("label")) or qid,
+            "label": _clean(q.get("label")) or _clean(rm.get("label")) or qid,
             "query": _clean(q.get("query")) or rm.get("query") or "",
-            "query_original": _clean(q.get("query_original")),
+            "query_original": _clean(q.get("query_original")) or _clean(rm.get("query_original")),
             "backend": _clean(q.get("backend")) or rm.get("backend_used") or "open",
             "mode": _clean(q.get("mode")) or rm.get("mode") or "",
             "status": _clean(q.get("status")) or rm.get("status") or "ok",
@@ -1467,14 +1578,14 @@ def validate_and_hydrate(
         if ak in consumed_raw_keys:
             continue
         rqid = rm.get("query_id") or ak
-        adopted = sum(1 for e in hydrated_evidence if e["query_id"] in (ak, rqid))
+        adopted = _adopted_for(ak, rqid)
         hydrated_queries.append({
             "id": ak,
             "attempt_id": rm.get("attempt_id") or ak,
             "query_id": rqid,
-            "label": _clean(rm.get("phase")) or rqid,
+            "label": _clean(rm.get("label")) or _clean(rm.get("phase")) or rqid,
             "query": rm.get("query", ""),
-            "query_original": "",
+            "query_original": _clean(rm.get("query_original")),
             "backend": rm.get("backend_used", "open"),
             "mode": rm.get("mode", ""),
             "status": rm.get("status", "ok"),
@@ -1520,6 +1631,8 @@ def validate_and_hydrate(
     hydrated["synthesis"] = hydrated_syn
     hydrated["actions"] = hydrated_actions
     hydrated["research_directions"] = hydrated_dirs
+    if hydrated_trace is not None:
+        hydrated["trace"] = hydrated_trace
     hydrated["search_backends"] = backends or ["unknown"]
     hydrated["paid_usage_summary"] = {"searches_used": paid_searches, "extracts_used": paid_extracts, "calls": paid_calls}
     hydrated["evolve_extra"] = {"watchlist_deltas": wl_deltas, "bib_upgrade_rows": bib_rows}
@@ -1553,21 +1666,17 @@ _PROSE_BANNED_JARGON: dict[str, str] = {
     "抓手": "直接写具体方法或指标",
     "组合拳": "直接列出具体步骤",
     "护城河": "写明具体技术壁垒或门槛",
-    "飞轮": "写明具体正反馈过程",
     # Bare 势能 is also a physical quantity and spans word boundaries in 优势能否.
     "品牌势能": "删去空词，写具体趋势数据",
     "增长势能": "删去空词，写具体趋势数据",
-    "心智": "删去营销词",
     "一站式": "写明包含哪些具体环节",
     "拉通": "写明关联了哪些数据或流程",
-    "颗粒度": "写明细化到哪一级（如按章节/按样本）",
     "落盘": "改为「保存到本地文件」",
     "收口": "改为「确定边界 / 完成收敛」",
     "透传": "改为「原样传递」",
     "兜底": "改为「备选方案 / 失败后降级处理」",
     "坐实": "改为「经实测确认 / 证实」",
     "撞墙早退": "改为「报错中止」",
-    "词元": "统一写作 Token",
     "计费点": "写具体计费单位",
 }
 
@@ -1581,6 +1690,10 @@ _PROSE_CLICHES = (
 )
 
 _PROSE_SOFT_WARNINGS: dict[str, str] = {
+    "飞轮": "非机械/储能专业术语场景请写明具体正反馈过程",
+    "心智": "非认知科学/心理学语境建议删去营销词",
+    "颗粒度": "建议写明细化到哪一级（如按章节/按样本）",
+    "词元": "指模型 token 时建议统一写作 Token",
     "鲁棒性": "除非作为控制论/统计学专业术语，否则建议改写为「面对异常输入或跨数据集时的稳定性」",
     "范式转移": "建议直写具体研究方法或实验标准发生了什么变化",
     "解耦": "非硬件/架构耦合场景建议改写为「彼此独立 / 互不干扰」",
@@ -1723,14 +1836,18 @@ def _lint_prose_style(
 
     fields = _collect_prose_fields(spec, hydrated_evidence, hydrated_syn, hydrated_actions, hydrated_dirs)
     non_zh_fields: list[str] = []
+    total_cjk = 0
+    total_alpha = 0
     for fpath, txt, min_cjk in fields:
         clean_p = _strip_non_prose(txt)
+        total_cjk += _count_cjk(clean_p)
+        total_alpha += len(re.findall(r"[A-Za-z]", clean_p))
         if _count_cjk(txt) < min_cjk:
             non_zh_fields.append(fpath)
 
         for typo, fix in _PROSE_TYPOS.items():
             if typo in clean_p:
-                errors.append({"field": fpath, "error": f"中文常见错词「{typo}」", "fix": f"请核对并改为「{fix}」"})
+                warnings.append({"field": fpath, "warning": f"中文常见错词「{typo}」，建议改为「{fix}」（可运行 --fix 自动修正）"})
 
         for word, hint in _PROSE_BANNED_JARGON.items():
             if word in clean_p:
@@ -1738,15 +1855,14 @@ def _lint_prose_style(
 
         for cliche in _PROSE_CLICHES:
             if cliche in clean_p:
-                errors.append({"field": fpath, "error": f"禁用零信息过渡套话「{cliche}」", "fix": "直接删去套话，直写具体事实、条件或结论"})
+                warnings.append({"field": fpath, "warning": f"建议删去零信息过渡套话「{cliche}」，直写事实或结论"})
 
         for clause in re.split(r"[。！？；\n]+", clean_p):
             c_len = _count_cjk(clause)
             if c_len > 95:
-                errors.append({
+                warnings.append({
                     "field": fpath,
-                    "error": f"单句过长（含 {c_len} 汉字，超过 95 字硬上限）",
-                    "fix": "按 STE 简明表达拆为 2–3 个清晰短句（建议每句 35–55 汉字），先写事实，再写条件与影响",
+                    "warning": f"单句较长（含 {c_len} 汉字，超过 95 字建议拆分）",
                 })
             elif c_len > 70:
                 warnings.append({"field": fpath, "warning": f"单句较长（{c_len} 汉字），建议核查是否可拆短以提高可读性"})
@@ -1756,7 +1872,7 @@ def _lint_prose_style(
                 errors.append({
                     "field": fpath,
                     "error": "正文含中文破折号「——」（终稿禁用）",
-                    "fix": "改用冒号、括号或两个清晰短句",
+                    "fix": "改用冒号、括号或两个清晰短句（或运行 --fix 自动修正）",
                 })
             else:
                 warnings.append({"field": fpath, "warning": "正文含中文破折号「——」，建议改用冒号、括号或两个短句"})
@@ -1766,19 +1882,26 @@ def _lint_prose_style(
                 warnings.append({"field": fpath, "warning": f"谨慎用词「{soft_w}」：{soft_h}"})
 
     if non_zh_fields:
+        doc_cjk_ratio = total_cjk / max(total_cjk + total_alpha, 1)
         sample = ", ".join(non_zh_fields[:4]) + (f" 等 {len(non_zh_fields)} 处" if len(non_zh_fields) > 4 else "")
-        errors.insert(0, {
-            "field": "lang",
-            "error": (
-                f"Default report language is Simplified Chinese even when input is an English paper title, DOI, or keyword; "
-                f"found English-only prose in {sample}"
-            ),
-            "fix": (
-                "Rewrite all analytical fields (verdict, synthesis, study_design, key_findings, implication, actions, research_directions) "
-                "in natural Simplified Chinese (keep paper titles, proper nouns, metrics, and Original Abstract in English). "
-                "Set \"lang\": \"en\" ONLY when the user explicitly asked for an English report."
-            ),
-        })
+        if total_cjk >= 120 and doc_cjk_ratio >= 0.25:
+            warnings.append({
+                "field": "lang",
+                "warning": f"少量字段含较少汉字（如 {sample}）；整篇中文占比达标，若为统计指标条目可保留",
+            })
+        else:
+            errors.insert(0, {
+                "field": "lang",
+                "error": (
+                    f"Default report language is Simplified Chinese even when input is an English paper title, DOI, or keyword; "
+                    f"found English-only prose in {sample}"
+                ),
+                "fix": (
+                    "Rewrite all analytical fields (verdict, synthesis, study_design, key_findings, implication, actions, research_directions) "
+                    "in natural Simplified Chinese (keep paper titles, proper nouns, metrics, and Original Abstract in English). "
+                    "Set \"lang\": \"en\" ONLY when the user explicitly asked for an English report."
+                ),
+            })
     return errors, warnings
 
 
@@ -1864,16 +1987,24 @@ class _SvgLayout:
         self.boxes.append((x1, y1, x2, y2, tag))
 
     def place_centered(
-        self, cx: float, cy: float, w: float, h: float, tag: str, rings: int = 8
+        self, cx: float, cy: float, w: float, h: float, tag: str, rings: int = 20
     ) -> tuple[float, float]:
         hw, hh = w / 2.0, h / 2.0
         for ring in range(rings):
             step = ring * 10.0
-            candidates = [(0.0, 0.0)] if ring == 0 else [
-                (step, 0.0), (-step, 0.0), (0.0, step), (0.0, -step),
-                (step * 0.72, -step * 0.72), (-step * 0.72, -step * 0.72),
-                (step * 0.72, step * 0.72), (-step * 0.72, step * 0.72),
-            ]
+            if ring == 0:
+                candidates = [(0.0, 0.0)]
+            elif ring < 4:
+                candidates = [
+                    (step, 0.0), (-step, 0.0), (0.0, step), (0.0, -step),
+                    (step * 0.72, -step * 0.72), (-step * 0.72, -step * 0.72),
+                    (step * 0.72, step * 0.72), (-step * 0.72, step * 0.72),
+                ]
+            else:
+                candidates = [
+                    (step * math.cos(2.0 * math.pi * k / 16.0), step * math.sin(2.0 * math.pi * k / 16.0))
+                    for k in range(16)
+                ]
             for ox, oy in candidates:
                 tx = max(hw + 6.0, min(self.width - hw - 6.0, cx + ox))
                 ty = max(hh + 6.0, min(self.height - hh - 6.0, cy + oy))
@@ -2589,12 +2720,6 @@ def _render_evolve_dumbbell(models: list[dict[str, Any]]) -> str:
     )
 
 
-def render_svg_evolve_matrix(evidence: list[dict[str, Any]]) -> str:
-    """Backward-compatible wrapper returning unified HTML dumbbell chart."""
-    models, _ = _build_evolve_models(evidence, dt.date.today().isoformat())
-    return _render_evolve_dumbbell(models)
-
-
 # ---------------------------------------------------------------------------
 # 6. Unified HTML Components & All 9 Signature Visuals
 # ---------------------------------------------------------------------------
@@ -3197,9 +3322,6 @@ def _render_evolve_ops(spec: dict[str, Any]) -> str:
             '</div>'
         )
     return "".join(parts)
-
-
-_render_evolve_ops_and_audit = _render_evolve_ops
 
 
 def _render_synthesis_section(spec: dict[str, Any], valid_eids: set[str]) -> str:
@@ -4054,7 +4176,12 @@ def _citation_markdown(text: str, numbers: dict[str, int]) -> str:
                   render, text, flags=re.M)
 
 
-def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: list[tuple[str, str]] | None = None) -> str:
+def render_html_report(
+    spec: dict[str, Any],
+    bib_all_text: str,
+    layout_errors: list[tuple[str, str]] | None = None,
+    md_text: str | None = None,
+) -> str:
     skill = spec["skill"]
     meta = SKILL_THEMES[skill]
     valid_eids = {e["id"] for e in spec["evidence"]}
@@ -4068,7 +4195,8 @@ def render_html_report(spec: dict[str, Any], bib_all_text: str, layout_errors: l
     bib_map = {e["id"]: e["bib"] for e in spec["evidence"] if e.get("bib")}
     bib_map["ALL"] = bib_all_text
     bib_json = json.dumps(bib_map, ensure_ascii=False).replace("</", "<\\/")
-    md_json = json.dumps(render_markdown_report(spec), ensure_ascii=False).replace("</", "<\\/")
+    md_payload = md_text if md_text is not None else render_markdown_report(spec)
+    md_json = json.dumps(md_payload, ensure_ascii=False).replace("</", "<\\/")
 
     dl_bib_btn = '<button type="button" class="btn" data-dl-bib>下载 BibTeX</button>' if bib_all_text else ""
 
@@ -4315,7 +4443,12 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     md.append("|---|---|---|---|---|---|---|")
     for e in evidence:
         cat = e.get("scoop_layer") if e.get("scoop_layer") != "unclassified" else (e.get("category") or e.get("kind"))
-        md.append(f'| {e["id"]} | {cat} | {e["level_label"]} | {e["authors_year"]} | {e["title"]} | {e["doi"]} | {e["query_id"] or "▨ 未记录"} |')
+        doi_disp = e["doi"]
+        evo_tbl = e.get("evolve") or {}
+        if spec["skill"] == "bear-paper-evolve" and not evo_tbl.get("formal_doi") and str(doi_disp).startswith("10.48550/arxiv."):
+            pre_id = _clean(evo_tbl.get("preprint_id")) or str(doi_disp).removeprefix("10.48550/arxiv.")
+            doi_disp = f"arXiv:{pre_id}"
+        md.append(f'| {e["id"]} | {cat} | {e["level_label"]} | {e["authors_year"]} | {e["title"]} | {doi_disp} | {e["query_id"] or "▨ 未记录"} |')
     md.append("")
 
     for e in evidence:
@@ -4398,7 +4531,7 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     source = "\n".join(md)
     front, separator, content = source.partition("\n---\n")
     return (front + separator + _citation_markdown(content, numbers)
-            + "\n```json\n" + json.dumps(compact, ensure_ascii=False, indent=2) + "\n```\n")
+            + "\n```json\n" + json.dumps(compact, ensure_ascii=False, separators=(",", ":")) + "\n```\n")
 
 
 def render_tui_summary(spec: dict[str, Any], out_dir: Path) -> str:
@@ -4454,7 +4587,6 @@ def _init_spec_skeleton(skill: str, topic: str) -> dict[str, Any]:
             if skill in ("bear-review", "bear-propose")
             else {"eyebrow": "核心判据", "signal": 2, "title": "待填写核心结论", "note": "待补充总体判断依据"}
         ),
-        "queries": [],
         "evidence": [],
         "synthesis": {"title": "研究进展综合评述与专题脉络", "overview": [], "themes": []},
         "actions": [],
@@ -4515,6 +4647,160 @@ def _merge_spec_dicts(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, 
 
 
 _RELEASE_FILENAMES = ("references.bib", "report.md", "report.html")
+_RELEASE_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[a-f0-9]{8}$")
+
+
+def _resolve_release_manifest(out_dir: Path, cur: dict[str, Any]) -> tuple[Path | None, str | None]:
+    release_id = cur.get("release_id")
+    if not isinstance(release_id, str) or not _RELEASE_ID_RE.fullmatch(release_id):
+        return None, f"Invalid release_id '{release_id}'"
+    expected_rel = f".releases/{release_id}/manifest.json"
+    if cur.get("manifest_relpath") != expected_rel:
+        return None, f"Invalid manifest_relpath '{cur.get('manifest_relpath')}'"
+    rel_root = out_dir / ".releases"
+    rel_dir = rel_root / release_id
+    manifest_path = rel_dir / "manifest.json"
+    if rel_root.is_symlink() or rel_dir.is_symlink() or manifest_path.is_symlink():
+        return None, "Symlink detected in release path"
+    try:
+        out_resolved = out_dir.resolve()
+        m_resolved = manifest_path.resolve()
+        if not m_resolved.is_relative_to(out_resolved):
+            return None, "Release manifest escapes output directory"
+    except OSError as exc:
+        return None, f"Cannot resolve release path: {exc}"
+    return m_resolved, None
+
+
+def _fix_prose_text(text: str) -> tuple[str, bool]:
+    parts = re.split(r"(`[^`]*`|https?://[^\s)\]>\"']+)", text)
+    changed = False
+    for idx in range(0, len(parts), 2):
+        seg = parts[idx]
+        if not seg:
+            continue
+        orig = seg
+        for typo, fix in _PROSE_TYPOS.items():
+            if typo in seg:
+                seg = seg.replace(typo, fix)
+        if "\u00b7" in seg:
+            seg = seg.replace("\u00b7", "，")
+        if "——" in seg:
+            seg = re.sub(r"\s*——\s*([^——。！？；\n]{2,40}?)\s*——\s*", r"（\1）", seg)
+            out_pieces: list[str] = []
+            for sent in re.split(r"([。！？；\n])", seg):
+                while "——" in sent:
+                    head, tail = sent.split("——", 1)
+                    head_r = head.rstrip()
+                    tail_l = tail.lstrip()
+                    repl = "" if head_r.endswith(("：", "，", ":", ",")) else ("：" if ("：" not in head_r and ":" not in head_r) else "，")
+                    sent = head_r + repl + tail_l
+                out_pieces.append(sent)
+            seg = "".join(out_pieces)
+        if seg != orig:
+            parts[idx] = seg
+            changed = True
+    return "".join(parts), changed
+
+
+def _sanitize_spec_prose(spec: dict[str, Any]) -> int:
+    fixed = 0
+
+    def _fix_field(obj: dict[str, Any], key: str) -> None:
+        nonlocal fixed
+        val = obj.get(key)
+        if isinstance(val, str):
+            new_val, ch = _fix_prose_text(val)
+            if ch:
+                obj[key] = new_val
+                fixed += 1
+
+    def _fix_list(obj: dict[str, Any], key: str) -> None:
+        nonlocal fixed
+        arr = obj.get(key)
+        if isinstance(arr, list):
+            for i, val in enumerate(arr):
+                if isinstance(val, str):
+                    new_val, ch = _fix_prose_text(val)
+                    if ch:
+                        arr[i] = new_val
+                        fixed += 1
+
+    verdict = spec.get("verdict")
+    if isinstance(verdict, dict):
+        _fix_field(verdict, "title")
+        _fix_field(verdict, "note")
+        if isinstance(verdict.get("tri"), list):
+            for tc in verdict["tri"]:
+                if isinstance(tc, dict):
+                    _fix_field(tc, "title")
+                    _fix_field(tc, "note")
+    syn = spec.get("synthesis")
+    if isinstance(syn, dict):
+        _fix_field(syn, "title")
+        _fix_list(syn, "overview")
+        if isinstance(syn.get("themes"), list):
+            for th in syn["themes"]:
+                if isinstance(th, dict):
+                    _fix_field(th, "title")
+                    _fix_field(th, "analysis")
+                    _fix_list(th, "takeaways")
+    for ev in (spec.get("evidence") or []):
+        if isinstance(ev, dict):
+            for k in ("relation", "study_design", "implication", "response", "abstract_zh"):
+                _fix_field(ev, k)
+            _fix_list(ev, "key_findings")
+            ea = ev.get("evolve_analysis")
+            if isinstance(ea, dict):
+                _fix_field(ea, "observed_summary")
+                _fix_list(ea, "verified_review_points")
+                ip_list = ea.get("inferred_reviewer_pushback")
+                if isinstance(ip_list, list):
+                    for i, ip in enumerate(ip_list):
+                        if isinstance(ip, str):
+                            new_val, ch = _fix_prose_text(ip)
+                            if ch:
+                                ip_list[i] = new_val
+                                fixed += 1
+                        elif isinstance(ip, dict):
+                            _fix_field(ip, "hypothesis")
+                            _fix_field(ip, "rival")
+    for act in (spec.get("actions") or []):
+        if isinstance(act, dict):
+            for k in ("action", "detail", "basis"):
+                _fix_field(act, k)
+            _fix_list(act, "steps")
+    for d_it in (spec.get("research_directions") or []):
+        if isinstance(d_it, dict):
+            for k in ("title", "rationale", "approach", "pitfall"):
+                _fix_field(d_it, k)
+    mp = spec.get("map")
+    if isinstance(mp, dict):
+        for nb in (mp.get("neighbors") or []):
+            if isinstance(nb, dict):
+                for k in ("what", "link", "hypothesis_rationale"):
+                    _fix_field(nb, k)
+    tr = spec.get("trace")
+    if isinstance(tr, dict):
+        for k in ("open_edge", "gap_summary"):
+            _fix_field(tr, k)
+        for nd in (tr.get("nodes") or []):
+            if isinstance(nd, dict):
+                for k in ("turning", "changed", "edge", "note"):
+                    _fix_field(nd, k)
+    for hb in (spec.get("hubs") or []):
+        if isinstance(hb, dict):
+            for k in ("what", "why_hub", "role"):
+                _fix_field(hb, k)
+    sc = spec.get("scoop")
+    if isinstance(sc, dict):
+        for k in ("crowded_zone", "quiet_zone"):
+            _fix_field(sc, k)
+    ca = spec.get("cross_analysis")
+    if isinstance(ca, dict):
+        _fix_list(ca, "support_only")
+        _fix_list(ca, "counter_only")
+    return fixed
 
 
 def _publish_release(
@@ -4561,59 +4847,86 @@ def _publish_release(
         for fname, content in payloads.items():
             bs._atomic_write_text(rel_dir / fname, content)
         bs._atomic_write_json(rel_dir / "manifest.json", manifest)
-        # Switch pointer atomically before refreshing top-level files
-        bs._atomic_write_json(out_dir / ".current_release.json", current_ptr)
+        # Refresh top-level outputs before flipping the pointer last
         for fname, content in payloads.items():
             bs._atomic_write_text(out_dir / fname, content)
+        bs._atomic_write_json(out_dir / ".current_release.json", current_ptr)
+        releases_root = out_dir / ".releases"
+        if releases_root.is_dir() and not releases_root.is_symlink():
+            for child in releases_root.iterdir():
+                if child.name == release_id or child.is_symlink() or not child.is_dir():
+                    continue
+                if _RELEASE_ID_RE.fullmatch(child.name):
+                    shutil.rmtree(child, ignore_errors=True)
     return current_ptr
 
 
 def _verify_output_release(out_dir: Path) -> tuple[bool, dict[str, Any]]:
+    if not out_dir.is_dir():
+        return False, {"ok": False, "error": f"Missing output directory {out_dir}", "out_dir": str(out_dir)}
     cur_path = out_dir / ".current_release.json"
     if not cur_path.exists():
         return False, {"ok": False, "error": f"Missing {cur_path}", "out_dir": str(out_dir)}
-    try:
-        cur = json.loads(cur_path.read_text(encoding="utf-8"))
-        manifest_path = out_dir / str(cur.get("manifest_relpath") or "")
-        if not manifest_path.exists():
-            return False, {"ok": False, "error": f"Missing release manifest {manifest_path}"}
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except Exception as exc:  # noqa: BLE001
-        return False, {"ok": False, "error": f"Corrupt release metadata: {exc}"}
+    with bs._file_lock(out_dir / ".publish.lock"):
+        try:
+            if cur_path.is_symlink():
+                return False, {"ok": False, "error": "Symlink detected at .current_release.json", "out_dir": str(out_dir)}
+            cur = json.loads(cur_path.read_text(encoding="utf-8"))
+            if not isinstance(cur, dict):
+                return False, {"ok": False, "error": "Corrupt .current_release.json payload"}
+            manifest_path, rel_err = _resolve_release_manifest(out_dir, cur)
+            if rel_err or manifest_path is None:
+                return False, {"ok": False, "error": rel_err or "Invalid release manifest path", "out_dir": str(out_dir)}
+            if not manifest_path.exists():
+                return False, {"ok": False, "error": f"Missing release manifest {manifest_path}"}
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            return False, {"ok": False, "error": f"Corrupt release metadata: {exc}"}
 
-    release_id = cur.get("release_id")
-    rel_dir = manifest_path.parent
-    files_meta = manifest.get("files") or {}
-    mismatches: list[dict[str, Any]] = []
-    for fname in _RELEASE_FILENAMES:
-        exp = (files_meta.get(fname) or {}).get("sha256")
-        snap_f = rel_dir / fname
-        top_f = out_dir / fname
-        if not exp or not snap_f.exists() or not top_f.exists():
-            mismatches.append({"file": fname, "reason": "missing_file_or_hash"})
-            continue
-        snap_sha = _sha256_file(snap_f)
-        top_sha = _sha256_file(top_f)
-        if snap_sha != exp or top_sha != exp:
-            mismatches.append({"file": fname, "expected": exp, "snapshot": snap_sha, "top_level": top_sha})
-    ok = len(mismatches) == 0 and release_id == manifest.get("release_id")
-    return ok, {
-        "ok": ok,
-        "release_id": release_id,
-        "version": manifest.get("version"),
-        "mismatches": mismatches,
-        "out_dir": str(out_dir),
-    }
+        release_id = cur.get("release_id")
+        rel_dir = manifest_path.parent
+        files_meta = manifest.get("files") or {}
+        mismatches: list[dict[str, Any]] = []
+        for fname in _RELEASE_FILENAMES:
+            exp = (files_meta.get(fname) or {}).get("sha256")
+            snap_f = rel_dir / fname
+            top_f = out_dir / fname
+            if snap_f.is_symlink() or top_f.is_symlink():
+                mismatches.append({"file": fname, "reason": "symlink_detected"})
+                continue
+            if not exp or not snap_f.exists() or not top_f.exists():
+                mismatches.append({"file": fname, "reason": "missing_file_or_hash"})
+                continue
+            snap_sha = _sha256_file(snap_f)
+            top_sha = _sha256_file(top_f)
+            if snap_sha != exp or top_sha != exp:
+                mismatches.append({"file": fname, "expected": exp, "snapshot": snap_sha, "top_level": top_sha})
+        ok = len(mismatches) == 0 and release_id == manifest.get("release_id")
+        return ok, {
+            "ok": ok,
+            "release_id": release_id,
+            "version": manifest.get("version"),
+            "mismatches": mismatches,
+            "out_dir": str(out_dir),
+        }
 
 
 def _recover_output_release(out_dir: Path) -> tuple[bool, dict[str, Any]]:
+    if not out_dir.is_dir():
+        return False, {"ok": False, "error": f"Missing output directory {out_dir}"}
     cur_path = out_dir / ".current_release.json"
     if not cur_path.exists():
         return False, {"ok": False, "error": f"Missing {cur_path}"}
     with bs._file_lock(out_dir / ".publish.lock"):
         try:
+            if cur_path.is_symlink():
+                return False, {"ok": False, "error": "Symlink detected at .current_release.json"}
             cur = json.loads(cur_path.read_text(encoding="utf-8"))
-            manifest_path = out_dir / str(cur.get("manifest_relpath") or "")
+            if not isinstance(cur, dict):
+                return False, {"ok": False, "error": "Corrupt .current_release.json payload"}
+            manifest_path, rel_err = _resolve_release_manifest(out_dir, cur)
+            if rel_err or manifest_path is None:
+                return False, {"ok": False, "error": rel_err or "Invalid release manifest path"}
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except Exception as exc:  # noqa: BLE001
             return False, {"ok": False, "error": f"Cannot read release metadata: {exc}"}
@@ -4621,7 +4934,10 @@ def _recover_output_release(out_dir: Path) -> tuple[bool, dict[str, Any]]:
         files_meta = manifest.get("files") or {}
         for fname in _RELEASE_FILENAMES:
             snap_f = rel_dir / fname
+            top_f = out_dir / fname
             exp = (files_meta.get(fname) or {}).get("sha256")
+            if snap_f.is_symlink() or top_f.is_symlink():
+                return False, {"ok": False, "error": f"Symlink detected for '{fname}'"}
             if not snap_f.exists() or not exp or _sha256_file(snap_f) != exp:
                 return False, {"ok": False, "error": f"Snapshot corrupted or missing for '{fname}' in {rel_dir}"}
         for fname in _RELEASE_FILENAMES:
@@ -4639,6 +4955,7 @@ def main() -> int:
     parser.add_argument("--raw-dir", default="", help="Directory containing raw *.json search outputs (defaults to spec parent dir).")
     parser.add_argument("--out-dir", default="", help="Target report output directory (defaults to parent of .raw, or spec parent dir).")
     parser.add_argument("--lint", action="store_true", help="Validate spec against raw files + check token contrast & SVG collisions without writing outputs.")
+    parser.add_argument("--fix", action="store_true", help="Deterministically auto-fix Chinese em-dashes, stray U+00B7 separators, and common typos in narrative spec fields before validating.")
     parser.add_argument("--draft", action="store_true", help="Draft mode: allow unfinished prose/gates while verifying raw references.")
     parser.add_argument("--partial", action="store_true", help="Partial mode: keep 9-skill gates + cite integrity, allow warning for '——' and emit prominent partial-scope notice.")
     parser.add_argument("--allow-minimal", action="store_true", help="Skip richness gates for legacy minimal report specs.")
@@ -4705,6 +5022,7 @@ def main() -> int:
         print(json.dumps({"ok": True, "merged_into": str(spec_path)}, ensure_ascii=False))
         return 0
 
+    spec_path_for_fix: Path | None = None
     if args.stdin:
         try:
             spec = json.loads(sys.stdin.read())
@@ -4718,6 +5036,7 @@ def main() -> int:
         if not spec_raw:
             parser.error("Path to report_spec.json is required (positional, --spec, or --stdin)")
         spec_path = Path(spec_raw).resolve()
+        spec_path_for_fix = spec_path
         raw_dir = Path(args.raw_dir).resolve() if args.raw_dir else spec_path.parent
         out_dir = Path(args.out_dir).resolve() if args.out_dir else (spec_path.parent.parent if spec_path.parent.name == ".raw" else spec_path.parent)
         try:
@@ -4726,13 +5045,20 @@ def main() -> int:
             print(json.dumps({"ok": False, "errors": [{"field": "spec", "error": str(exc), "fix": "Ensure valid UTF-8 JSON"}]}, ensure_ascii=False, indent=2))
             return 4
 
+    fixed_fields = 0
+    if args.fix and isinstance(spec, dict):
+        fixed_fields = _sanitize_spec_prose(spec)
+        if fixed_fields and spec_path_for_fix is not None:
+            bs._atomic_write_json(spec_path_for_fix, spec)
+
     mode = "minimal" if args.allow_minimal else ("draft" if args.draft else ("partial" if args.partial else "final"))
     hydrated, errors = validate_and_hydrate(spec, raw_dir, allow_minimal=args.allow_minimal, mode=mode)
     errors.extend(_verify_token_contrasts())
 
     bib_all = build_dedup_bibtex(hydrated["evidence"])
     layout_errors: list[tuple[str, str]] = []
-    html_text = render_html_report(hydrated, bib_all, layout_errors=layout_errors) if not errors else ""
+    md_text = "" if (errors or args.lint) else render_markdown_report(hydrated)
+    html_text = render_html_report(hydrated, bib_all, layout_errors=layout_errors, md_text=md_text) if not errors else ""
     for a_tag, b_tag in layout_errors:
         errors.append({
             "field": "svg_layout",
@@ -4745,17 +5071,19 @@ def main() -> int:
         return 4
 
     if args.lint:
-        print(json.dumps({
+        lint_out = {
             "ok": True,
             "mode": mode,
             "skill": hydrated["skill"],
             "evidence_count": len(hydrated["evidence"]),
             "query_count": len(hydrated["queries"]),
             "warnings": hydrated.get("_warnings") or [],
-        }, ensure_ascii=False, indent=2))
+        }
+        if args.fix:
+            lint_out["fixed_fields"] = fixed_fields
+        print(json.dumps(lint_out, ensure_ascii=False, indent=2))
         return 0
 
-    md_text = render_markdown_report(hydrated)
     _publish_release(out_dir, bib_all, md_text, html_text, hydrated)
 
     print(render_tui_summary(hydrated, out_dir))

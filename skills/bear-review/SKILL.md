@@ -20,7 +20,7 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check --digest` 探测与首次运行引导、强制 ≥2 轮渐进深挖、`ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 执行环境说明与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：`--q` / `--queries-file` 并发检索、`--snowball` 引文雪球、富化 `--digest`、强制 ≥2 轮渐进深挖、`ultra_low → low → mid` 与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约、`verdict.tri` 三栏判决与 `cross_analysis`）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
@@ -29,11 +29,11 @@ metadata:
 ## 工作流（必须至少 2 轮，支持焦点对冲补查）
 
 ### 1. Round 1：正反双路并发初筛（`queries_r1.json`，≤ 8 条）
-先执行 `--check --digest`，将正方多主张查询（3–4 条，`phase: "support"`）与反方五维挑战查询（4 条，`phase: "counter"`，合计 ≤ 8 条触发 `--max-queries 8` 内单批并发）写入 `./<slug>/.raw/queries_r1.json` 初筛（`bohr-cli` 下可先用 `ultra_low` 或 `low`）。
+常规任务直接检索，无需先单独跑 `--check --digest`（批次输出自动返回 `credential_tiers`）。将正方多主张查询（3–4 条，`phase: "support"`）与反方五维挑战查询（4 条，`phase: "counter"`，合计 ≤ 8 条触发 `--max-queries 8` 内单批并发）写入 `./<slug>/.raw/queries_r1.json` 初筛（`bohr-cli` 下可先用 `ultra_low` 或 `low`）。
 
 ### 2. Round 2：交锋焦点双向对冲精搜（`queries_r2.json`，≤ 2 条）
 对比 Round 1 正反摘要，识别双方分歧最尖锐的 **1–2 个具体争议焦点**（如特定亚群失效、效应量不一致或方法学混杂因素）：
-- 提取首轮出现的精准领域术语，以 **`--mode low`**（关键争端且余量充足时升级 `mid`）写入 `queries_r2.json`（≤ 2 条）做正反双侧深度复核与补漏；重点论文用 `--show` 调阅完整英文摘要。
+- 提取首轮出现的精准领域术语，以 **`--mode low`**（关键争端且余量充足时升级 `mid`，可按需加 `--snowball`）写入 `queries_r2.json`（≤ 2 条）做正反双侧深度复核与补漏；仅对 `abstract_truncated: true` 的重点论文用 `--show` 调阅完整英文摘要。
 
 ### 3. 交叉审视、深度裁决与渲染
 - 正方标 `"phase": "support"`（`kind`: `direct` / `partial` / `indirect`），反方标 `"phase": "counter"`（`category` 含五类 + `response`）；每篇补充 `study_design`、`key_findings` 与 `implication`。
@@ -41,7 +41,7 @@ metadata:
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-review --topic "<争议主张>" --out-spec "./<slug>/.raw/report_spec.json"
-python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```
 

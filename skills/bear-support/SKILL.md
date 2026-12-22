@@ -20,7 +20,7 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check --digest` 探测与首次运行引导、2–3 轮渐进深挖协议、`bohr-cli` 阶梯升档 `ultra_low → low → mid`、`./<slug>/.raw` 分轮保存与**英文检索式**硬约束）。
+- 执行环境说明与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：`--q` / `--queries-file` 并发检索、`--snowball` 引文雪球、富化 `--digest`、`bohr-cli` 阶梯升档 `ultra_low → low → mid`、`./<slug>/.raw` 分轮保存与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性生成 `report.md` / `report.html` / `references.bib`）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
@@ -29,15 +29,15 @@ metadata:
 ## 工作流（渐进式多轮深挖）
 
 ### 1. 拆解主张（最多 4 个原子主张）
-将输入拆分为 1–4 个可独立验证的原子主张（`C1`, `C2`, …）。先运行 `python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest`。
+将输入拆分为 1–4 个可独立验证的原子主张（`C1`, `C2`, …）。常规任务直接启动检索，无需先单独调用 `--check --digest`（脚本会在批次输出顶层自动返回 `credential_tiers`）。
 
-### 2. Round 1：多角度广度探路（`queries_r1.json`）
-针对各原子主张铺开 4–6 条正交英文查询（兼顾“直接结论验证 + 关键机制/方法基石”；`bohr-cli` 可先用 `--mode ultra_low` 或 `low`），写入 `./<slug>/.raw/queries_r1.json` 并发执行。
+### 2. Round 1：多角度广度探路（`--q` 或 `queries_r1.json`）
+针对各原子主张铺开 4–6 条正交英文查询（兼顾“直接结论验证 + 关键机制/方法基石”；`bohr-cli` 可先用 `--mode ultra_low` 或 `low`，单条默认约 5 篇，需更广多源覆盖时用 `--backend open`），支持可重复 `--q` 内联或写入 `./<slug>/.raw/queries_r1.json` 并发执行。
 
-### 3. Round 2–3：术语雪球校准与升档精搜（`queries_r2.json`）
-审阅 Round 1 `--digest` 后，从中提取精准分子/机制/队列/算法专名，构造 `queries_r2.json` 二次深挖（所有轮次写入同一个 `--out "./<slug>/.raw"`）：
-- 对核心高价值主张升档至 `--mode low`（若核心主张仍仅获弱支撑且 `--check --digest` 显示 `mid` 余量充足，可追加 `queries_r3.json` 升级 `--mode mid`）。
-- 对首轮命中薄弱或零命中的子主张换同义专名/上位词补搜；拟作 `primary: true` / `level: 3` 的重点文献务必用 `--show <item_id>` 读完整英文摘要并提炼 2–3 句 `abstract_zh`。
+### 3. Round 2–3：术语雪球校准与引文扩展（`queries_r2.json`）
+审阅 Round 1 富化 `--digest`（含 `venue`、`first_author`、`publication_date`、`abstract_truncated` 与保留 `Results/Conclusions` 尾段的关键摘要）后，提取精准分子/机制/队列/算法专名，构造 `queries_r2.json`（可按需加 `--snowball`）二次深挖（所有轮次写入同一个 `--out "./<slug>/.raw"`）：
+- 对核心高价值主张升档至 `--mode low`（若核心主张仍仅获弱支撑且 `credential_tiers` 显示 `mid` 余量充足，可追加 `queries_r3.json` 升级 `--mode mid`）。
+- 对首轮命中薄弱或零命中的子主张换同义专名/上位词补搜；仅对 `abstract_truncated: true` 且拟作 `primary: true` / `level: 3` 的重点文献用 `--show <item_id>` 读完整英文摘要。
 *(轻量例外：极窄单一事实在 Round 1 已获多篇高置信直接证据时可提前收尾。)*
 
 ### 4. 深度综合、强度分级与报告生成
@@ -49,7 +49,7 @@ metadata:
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-support --topic "<主题>" --out-spec "./<slug>/.raw/report_spec.json"
 # 按轮追加或整包写入后：
-python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```
 

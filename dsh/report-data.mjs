@@ -72,6 +72,21 @@ export function createReportReader(files, sessionId, supported, cryptoApi = glob
     signal.throwIfAborted()
     return row
   }
+  const sleep = (ms, signal) => new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason) }, { once: true })
+  })
+  async function validateWithRetry(dir, snapshots, signal, requested, refreshSnapshots) {
+    try {
+      return await validate(dir, snapshots, signal, requested)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (error.message !== 'damaged') throw error
+      await sleep(25, signal)
+      const fresh = refreshSnapshots ? await refreshSnapshots() : snapshots
+      return await validate(dir, fresh, signal, requested)
+    }
+  }
   async function scan(signal) {
     check(cryptoApi?.subtle, 'insecure')
     const pointers = await find(pointer, signal)
@@ -84,7 +99,7 @@ export function createReportReader(files, sessionId, supported, cryptoApi = glob
     async function worker() {
       while (next < dirs.length) {
         const dir = dirs[next++]
-        try { rows.push(await validate(dir, snapshots, signal)) }
+        try { rows.push(await validateWithRetry(dir, snapshots, signal, undefined, () => find('.releases/', signal))) }
         catch (error) {
           signal.throwIfAborted()
           problems.push({ dir, reason: ['draft', 'tooLarge', 'unavailable'].includes(error.message) ? error.message : 'damaged' })
@@ -98,8 +113,9 @@ export function createReportReader(files, sessionId, supported, cryptoApi = glob
   async function open(row, file, signal) {
     check(outputs.includes(file) || file === 'resume')
     check(!row.dir || relative(row.dir))
-    const snapshots = await find(join(row.dir, '.releases/' + row.id + '/'), signal)
-    return (await validate(row.dir, snapshots, signal, { file, id: row.id, topic: row.topic, skill: row.skill })).text
+    const snapQuery = join(row.dir, '.releases/' + row.id + '/')
+    const snapshots = await find(snapQuery, signal)
+    return (await validateWithRetry(row.dir, snapshots, signal, { file, id: row.id, topic: row.topic, skill: row.skill }, () => find(snapQuery, signal))).text
   }
   async function evidence(row, signal) {
     check(!row.dir || relative(row.dir))

@@ -40,6 +40,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
+import zlib
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -133,6 +134,8 @@ def _confirm_paid(message: str, timeout: float) -> str:
             end run'''
             cmd = ["/usr/bin/osascript", "-e", script, message, str(int(timeout))]
         elif sys.platform.startswith("linux"):
+            if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+                return "unavailable"
             cmd = ["/usr/bin/zenity", "--question", "--no-markup", "--default-cancel",
                    "--title=Bear Research 付费确认", "--ok-label=同意并记住", "--cancel-label=取消",
                    "--timeout=" + str(int(timeout)), "--text=" + message]
@@ -559,11 +562,23 @@ def _get_json(
     params: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
     timeout: float = 15,
+    include_mailto_ua: bool = False,
     min_interval: float = 0.1,
     max_retries: int = 1,
     deadline: float | None = None,
+    max_bytes: int = 16 * 1024 * 1024,
 ) -> Any:
-    raw = bs._http_get(url, params=params, headers=headers, timeout=timeout, min_interval=min_interval, max_retries=max_retries, deadline=deadline)
+    raw = bs._http_get(
+        url,
+        params=params,
+        headers=headers,
+        timeout=timeout,
+        include_mailto_ua=include_mailto_ua,
+        min_interval=min_interval,
+        max_retries=max_retries,
+        deadline=deadline,
+        max_bytes=max_bytes,
+    )
     return json.loads(raw.decode("utf-8", errors="replace"))
 
 
@@ -810,9 +825,10 @@ def _classify_exc_status(exc: Exception) -> str:
 def fetch_arxiv_batch(
     arxiv_ids: list[str],
     *,
+    include_v1: bool = True,
     deadline: float | None = None,
 ) -> tuple[dict[str, dict[str, Any]], str, list[str]]:
-    """Fetch latest version AND v1 (when vN > 1) for a list of arXiv IDs."""
+    """Fetch latest version AND optionally v1 (when vN > 1) for a list of arXiv IDs."""
     clean_ids = sorted({i for i in arxiv_ids if i})
     results: dict[str, dict[str, Any]] = {}
     warnings: list[str] = []
@@ -840,25 +856,26 @@ def fetch_arxiv_batch(
             last_err_status = _classify_exc_status(exc)
             warnings.append(f"arxiv_batch: {bs._redact_secrets(str(exc))}")
 
-    need_v1 = [f"{aid}v1" for aid, d in results.items() if d.get("v1") is None]
-    for i in range(0, len(need_v1), 25):
-        chunk = need_v1[i:i + 25]
-        try:
-            raw = bs._http_get(
-                "https://export.arxiv.org/api/query",
-                {"id_list": ",".join(chunk), "max_results": len(chunk)},
-                min_interval=3.0,
-                timeout=20,
-                deadline=deadline,
-            )
-            for rec in _parse_arxiv_atom(raw):
-                aid = rec["arxiv_id"]
-                if aid in results:
-                    results[aid]["v1"] = rec
-        except Exception as exc:  # noqa: BLE001
-            if last_err_status == "ok":
-                last_err_status = _classify_exc_status(exc)
-            warnings.append(f"arxiv_v1_batch: {bs._redact_secrets(str(exc))}")
+    if include_v1:
+        need_v1 = [f"{aid}v1" for aid, d in results.items() if d.get("v1") is None]
+        for i in range(0, len(need_v1), 25):
+            chunk = need_v1[i:i + 25]
+            try:
+                raw = bs._http_get(
+                    "https://export.arxiv.org/api/query",
+                    {"id_list": ",".join(chunk), "max_results": len(chunk)},
+                    min_interval=3.0,
+                    timeout=20,
+                    deadline=deadline,
+                )
+                for rec in _parse_arxiv_atom(raw):
+                    aid = rec["arxiv_id"]
+                    if aid in results:
+                        results[aid]["v1"] = rec
+            except Exception as exc:  # noqa: BLE001
+                if last_err_status == "ok":
+                    last_err_status = _classify_exc_status(exc)
+                warnings.append(f"arxiv_v1_batch: {bs._redact_secrets(str(exc))}")
     overall_status = "ok" if (not warnings) else ("partial" if had_success else last_err_status)
     return results, overall_status, warnings
 
@@ -1252,10 +1269,23 @@ def fetch_crossref_work(
         msg = data.get("message") or {}
         if not isinstance(msg, dict) or not msg:
             return None, "ok", ""
+        ret_doi = bs._normalize_doi(msg.get("DOI"))
+        if ret_doi and ret_doi != norm:
+            return None, "id_mismatch", "crossref doi mismatch"
         titles = msg.get("title") or []
         title = bs._strip_markup(titles[0] if isinstance(titles, list) and titles else titles or "")
         containers = msg.get("container-title") or []
         venue = bs._strip_markup(containers[0] if isinstance(containers, list) and containers else containers or "")
+        work_type = bs._clean_text(msg.get("type")).lower()
+        preprint_venue_hints = (
+            "arxiv", "biorxiv", "medrxiv", "research square", "ssrn",
+            "chemrxiv", "authorea", "preprints.org", "osf preprints",
+        )
+        is_formal = (
+            work_type in {"journal-article", "proceedings-article", "book-chapter", "monograph", "edited-book", "book"}
+            and not bs._is_preprint_doi(ret_doi or norm)
+            and not any(h in venue.lower() for h in preprint_venue_hints)
+        )
         year = ""
         pub_date = ""
         for dk in ("published", "published-print", "published-online", "issued"):
@@ -1284,23 +1314,87 @@ def fetch_crossref_work(
             elif fam or giv:
                 authors.append(fam or giv)
         return {
-            "doi": norm,
+            "doi": ret_doi or norm,
             "title": title,
             "authors": " and ".join(authors),
             "venue": venue,
-            "type": bs._clean_text(msg.get("type")).lower(),
+            "type": work_type,
+            "work_type": work_type,
+            "is_formal": is_formal,
             "year": year,
             "publication_date": pub_date[:10],
             "volume": bs._clean_text(msg.get("volume")),
             "issue": bs._clean_text(msg.get("issue")),
             "page": bs._clean_text(msg.get("page")),
-            "url": bs._clean_text(msg.get("URL")) or f"https://doi.org/{norm}",
+            "url": bs._clean_text(msg.get("URL")) or f"https://doi.org/{ret_doi or norm}",
             "references": refs,
         }, "ok", ""
     except bs.HttpFetchError as exc:
         if exc.status_code == 404:
             return None, "ok", ""
         return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
+
+
+def _parse_openreview_note(n: dict[str, Any]) -> dict[str, Any] | None:
+    if not isinstance(n, dict):
+        return None
+    def _val(c: dict[str, Any], key: str) -> Any:
+        v = c.get(key)
+        return v.get("value") if isinstance(v, dict) else v
+    c = n.get("content") or {}
+    nt = bs._clean_text(_val(c, "title"))
+    if not nt:
+        return None
+    nau = _val(c, "authors") or []
+    venue = bs._clean_text(_val(c, "venue"))
+    venueid = bs._clean_text(_val(c, "venueid"))
+    v_norm, tier = _canonical_venue(venue)
+    is_corr = "corr" in venue.lower() or "dblp.org/journals/corr" in venueid.lower()
+    is_withdrawn = "withdrawn" in venue.lower() or "withdrawn" in venueid.lower()
+    is_rejected = "rejected" in venue.lower() or "rejected" in venueid.lower()
+    fid = bs._clean_text(n.get("forum") or n.get("id"))
+    return {
+        "forum_id": fid,
+        "forum_url": f"https://openreview.net/forum?id={fid}",
+        "title": nt,
+        "authors": nau,
+        "venue": venue,
+        "venue_normalized": v_norm,
+        "venueid": venueid,
+        "tier": tier,
+        "year": _extract_year_from_venue(venue) or _extract_year_from_venue(venueid),
+        "is_corr_mirror": is_corr,
+        "is_withdrawn": is_withdrawn,
+        "is_rejected": is_rejected,
+        "bibtex": bs._clean_text(_val(c, "_bibtex")),
+    }
+
+
+def fetch_openreview_forum_by_id(
+    forum_id: str,
+    *,
+    deadline: float | None = None,
+) -> tuple[dict[str, Any] | None, str, str]:
+    fid = bs._clean_text(forum_id)
+    if not fid:
+        return None, "ok", ""
+    try:
+        data = _get_json(
+            "https://api2.openreview.net/notes",
+            params={"id": fid},
+            min_interval=0.25,
+            timeout=12,
+            max_retries=1,
+            deadline=deadline,
+        )
+        notes = data.get("notes") or []
+        for n in notes:
+            parsed = _parse_openreview_note(n)
+            if parsed and parsed["forum_id"] == fid:
+                return parsed, "ok", ""
+        return None, "ok", ""
     except Exception as exc:  # noqa: BLE001
         return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
 
@@ -1328,21 +1422,15 @@ def search_openreview_forum(
     except Exception as exc:  # noqa: BLE001
         return None, _classify_exc_status(exc), bs._redact_secrets(str(exc))
 
-    def _val(c: dict[str, Any], key: str) -> Any:
-        v = c.get(key)
-        return v.get("value") if isinstance(v, dict) else v
-
     best: dict[str, Any] | None = None
     best_score = 0.0
     for n in notes:
-        if not isinstance(n, dict):
+        parsed = _parse_openreview_note(n)
+        if not parsed:
             continue
-        c = n.get("content") or {}
-        nt = bs._clean_text(_val(c, "title"))
-        if not nt:
-            continue
+        nt = parsed["title"]
+        nau = parsed["authors"]
         sim = _title_similarity(clean_t, nt)
-        nau = _val(c, "authors") or []
         # A shared subtitle or method name does not establish paper identity.
         # Require independent author agreement for any non-exact title.
         exact = bs._normalize_title(clean_t) == bs._normalize_title(nt)
@@ -1350,32 +1438,12 @@ def search_openreview_forum(
             continue
         if exact and _author_surnames(authors) and _author_surnames(nau) and not _author_overlap(authors, nau):
             continue
-        venue = bs._clean_text(_val(c, "venue"))
-        venueid = bs._clean_text(_val(c, "venueid"))
         # Prefer peer-reviewed conference forums over CoRR mirrors
-        bonus = 0.2 if (venue and "corr" not in venue.lower() and "dblp.org/journals/corr" not in venueid.lower()) else 0.0
+        bonus = 0.2 if (parsed["venue"] and not parsed["is_corr_mirror"]) else 0.0
         score = sim + bonus + (1.0 if exact else 0.0)
         if score > best_score:
             best_score = score
-            v_norm, tier = _canonical_venue(venue)
-            is_corr = "corr" in venue.lower() or "dblp.org/journals/corr" in venueid.lower()
-            is_withdrawn = "withdrawn" in venue.lower() or "withdrawn" in venueid.lower()
-            is_rejected = "rejected" in venue.lower() or "rejected" in venueid.lower()
-            best = {
-                "forum_id": bs._clean_text(n.get("forum") or n.get("id")),
-                "forum_url": f"https://openreview.net/forum?id={bs._clean_text(n.get('forum') or n.get('id'))}",
-                "title": nt,
-                "authors": nau,
-                "venue": venue,
-                "venue_normalized": v_norm,
-                "venueid": venueid,
-                "tier": tier,
-                "year": _extract_year_from_venue(venue) or _extract_year_from_venue(venueid),
-                "is_corr_mirror": is_corr,
-                "is_withdrawn": is_withdrawn,
-                "is_rejected": is_rejected,
-                "bibtex": bs._clean_text(_val(c, "_bibtex")),
-            }
+            best = parsed
     return best, "ok", ""
 
 
@@ -1728,7 +1796,6 @@ class _ArxivHtmlStructParser(HTMLParser):
         self.captions: list[str] = []
         self.bibitems: list[str] = []
         self.abstract: str = ""
-        self.conclusion_text: str = ""
         self._in_heading = False
         self._heading_buf: list[str] = []
         self._in_caption = False
@@ -1737,8 +1804,6 @@ class _ArxivHtmlStructParser(HTMLParser):
         self._bib_buf: list[str] = []
         self._in_abs = False
         self._abs_buf: list[str] = []
-        self._capture_conclusion = False
-        self._conc_buf: list[str] = []
         self._annotation_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -1770,8 +1835,6 @@ class _ArxivHtmlStructParser(HTMLParser):
             h = re.sub(r"^(?:\d+(?:\.\d+)*|[A-Z](?:\.\d+)*)\s+", "", h).strip()
             if h and h.lower() not in ("abstract", "references", "bibliography", "contents") and len(h) <= 120:
                 self.sections.append(h)
-                low = h.lower()
-                self._capture_conclusion = any(k in low for k in ("conclusion", "limitation", "discussion", "broader impact"))
         elif tag == "figcaption" and self._in_caption:
             self._in_caption = False
             c = bs._clean_text("".join(self._cap_buf))
@@ -1801,18 +1864,14 @@ class _ArxivHtmlStructParser(HTMLParser):
             self._bib_buf.append(data)
         if self._in_abs:
             self._abs_buf.append(data)
-        if self._capture_conclusion and not self._in_heading and len("".join(self._conc_buf)) < 4000:
-            self._conc_buf.append(data)
 
     def finalize(self) -> dict[str, Any]:
-        self.conclusion_text = bs._clean_text("".join(self._conc_buf))[:2500]
         return {
             "source_kind": "arxiv_html",
             "sections": self.sections,
             "captions": self.captions,
             "bibitems": self.bibitems,
             "abstract": self.abstract,
-            "conclusion_text": self.conclusion_text,
         }
 
 
@@ -1828,21 +1887,39 @@ def _parse_tex_bundle(raw_bytes: bytes) -> dict[str, Any]:
     texts: list[tuple[str, str]] = []
     if len(raw_bytes) > MAX_EPRINT_BYTES:
         return {}
+    max_total_extracted = 12 * 1024 * 1024
+    max_members = 200
+    total_extracted = 0
     try:
         with tarfile.open(fileobj=io.BytesIO(raw_bytes), mode="r:*") as tf:
-            for member in tf.getmembers():
+            for count, member in enumerate(tf.getmembers(), start=1):
+                if count > max_members:
+                    break
                 if not member.isfile() or member.size > 3 * 1024 * 1024:
                     continue
                 if member.name.lower().endswith((".tex", ".bbl")):
                     fobj = tf.extractfile(member)
                     if fobj:
-                        texts.append((member.name.lower(), fobj.read().decode("utf-8", errors="replace")))
+                        chunk = fobj.read(3 * 1024 * 1024 + 1)
+                        if len(chunk) > 3 * 1024 * 1024:
+                            continue
+                        total_extracted += len(chunk)
+                        if total_extracted > max_total_extracted:
+                            break
+                        texts.append((member.name.lower(), chunk.decode("utf-8", errors="replace")))
     except tarfile.TarError:
         try:
-            plain = gzip.decompress(raw_bytes).decode("utf-8", errors="replace")
+            dec = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            decomp = dec.decompress(raw_bytes, max_total_extracted + 1)
+            if len(decomp) > max_total_extracted or dec.unconsumed_tail:
+                return {}
+            tail = dec.flush()
+            if len(decomp) + len(tail) > max_total_extracted:
+                return {}
+            plain = (decomp + tail).decode("utf-8", errors="replace")
             texts.append(("main.tex", plain))
         except Exception:  # noqa: BLE001
-            plain = raw_bytes.decode("utf-8", errors="replace")
+            plain = raw_bytes[:max_total_extracted].decode("utf-8", errors="replace")
             if "\\begin{document}" in plain or "\\section" in plain:
                 texts.append(("main.tex", plain))
     if not texts:
@@ -1858,7 +1935,7 @@ def _parse_tex_bundle(raw_bytes: bytes) -> dict[str, Any]:
 
     bibitems: list[str] = []
     if bbl_all:
-        for bm in re.finditer(r"\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}(.*?)(?=\\bibitem|\\end\{thebibliography\})", bbl_all, re.DOTALL):
+        for bm in re.finditer(r"\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}(.*?)(?=\\bibitem|\\end\{thebibliography\}|\Z)", bbl_all, re.DOTALL):
             item_txt = _strip_tex_braces(bm.group(2))
             if item_txt:
                 bibitems.append(f"[{bm.group(1)}] {item_txt[:180]}")
@@ -1877,7 +1954,6 @@ def _parse_tex_bundle(raw_bytes: bytes) -> dict[str, Any]:
         "captions": [c for c in captions if c],
         "bibitems": bibitems,
         "abstract": abstract,
-        "conclusion_text": "",
     }
 
 
@@ -1885,7 +1961,14 @@ def _fetch_arxiv_version_struct(arxiv_id: str, version_str: str, *, deadline: fl
     ver = version_str or "v1"
     # Try fast HTML5 first
     try:
-        raw_html = bs._http_get(f"https://arxiv.org/html/{arxiv_id}{ver}", min_interval=0.6, timeout=12, max_retries=0, deadline=deadline)
+        raw_html = bs._http_get(
+            f"https://arxiv.org/html/{arxiv_id}{ver}",
+            min_interval=0.6,
+            timeout=12,
+            max_retries=0,
+            deadline=deadline,
+            max_bytes=6 * 1024 * 1024,
+        )
         if len(raw_html) <= 6 * 1024 * 1024:
             parser = _ArxivHtmlStructParser()
             parser.feed(raw_html.decode("utf-8", errors="replace"))
@@ -1896,7 +1979,14 @@ def _fetch_arxiv_version_struct(arxiv_id: str, version_str: str, *, deadline: fl
         pass
     # Fallback to e-print LaTeX source
     try:
-        raw_src = bs._http_get(f"https://arxiv.org/e-print/{arxiv_id}{ver}", min_interval=1.0, timeout=18, max_retries=0, deadline=deadline)
+        raw_src = bs._http_get(
+            f"https://arxiv.org/e-print/{arxiv_id}{ver}",
+            min_interval=1.0,
+            timeout=18,
+            max_retries=0,
+            deadline=deadline,
+            max_bytes=MAX_EPRINT_BYTES,
+        )
         return _parse_tex_bundle(raw_src)
     except Exception:  # noqa: BLE001
         return {}
@@ -1930,7 +2020,6 @@ def _parse_jats_xml_struct(raw_xml: bytes, source_kind: str) -> dict[str, Any]:
         "captions": captions,
         "bibitems": bibitems,
         "abstract": abstract,
-        "conclusion_text": "",
     }
 
 
@@ -1956,12 +2045,58 @@ def _parse_markdown_struct(md_text: str, source_kind: str) -> dict[str, Any]:
         "captions": captions[:30],
         "bibitems": bibitems[:120],
         "abstract": "",
-        "conclusion_text": "",
     }
 
 
 def _norm_key(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", s.lower())
+
+
+_SUBFIG_LABEL_RE = re.compile(r"^\([a-z0-9]{1,3}\)\s*(?:[^.]{0,50}\.?)$", re.IGNORECASE)
+_CAP_PREFIX_RE = re.compile(r"^(?:figure|fig\.?|table|tab\.?|algorithm)\s+[A-Za-z0-9.-]+\s*[:.]\s*", re.IGNORECASE)
+_REF_LEAD_LABEL_RE = re.compile(r"^(?:\[[^\]]{1,40}\]\s*|\d+[.)]\s*|\([A-Za-z0-9,&.\s-]{2,40}\)\s*)")
+_REF_DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s,;]+)")
+_REF_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
+_REF_WORD_RE = re.compile(r"[a-z]{4,}")
+
+
+def _is_standalone_subfigure_caption(cap: str) -> bool:
+    s = bs._clean_text(cap)
+    if not s:
+        return True
+    if _CAP_PREFIX_RE.match(s):
+        return False
+    return bool(_SUBFIG_LABEL_RE.match(s))
+
+
+def _caption_match_key(cap: str) -> str:
+    s = _CAP_PREFIX_RE.sub("", bs._clean_text(cap))
+    return _norm_key(s)[:45]
+
+
+def _ref_match_key(raw_ref: str) -> str:
+    """Normalize a bibliography line across [citekey], [1], and author-year styles."""
+    s = bs._clean_text(raw_ref)
+    if not s:
+        return ""
+    doi_m = _REF_DOI_RE.search(s)
+    if doi_m:
+        nd = bs._normalize_doi(doi_m.group(1).rstrip(".)]}"))
+        if nd:
+            return f"doi:{nd}"
+    # Strip leading [citekey] or [1] or numeric bullet
+    body = _REF_LEAD_LABEL_RE.sub("", s).strip()
+    yr_m = _REF_YEAR_RE.search(body)
+    yr = yr_m.group(1) if yr_m else ""
+    words = [w for w in _REF_WORD_RE.findall(body.lower()) if w not in bs.STOPWORDS_EN and w not in ("arxiv", "preprint", "proceedings", "conference", "journal", "pages", "volume", "international", "neural", "information", "processing", "systems")]
+    if not yr and len(words) < 2:
+        # Pure citekey with no bibliographic text (e.g. from \cite{foo})
+        return ""
+    surname = words[0] if words else ""
+    top_words = sorted(set(words[1:8]))[:5]
+    if not surname and not top_words:
+        return ""
+    return f"meta:{surname}:{yr}:{'_'.join(top_words)}"
 
 
 def _compute_structural_diff(
@@ -2003,33 +2138,44 @@ def _compute_structural_diff(
     sections_added = sections_added_all[:12]
     sections_removed = sections_removed_all[:8]
 
-    cap1 = v1_struct.get("captions") or []
-    capf = vf_struct.get("captions") or []
-    cap1_keys = {_norm_key(c)[:45] for c in cap1 if _norm_key(c)}
-    capf_keys = {_norm_key(c)[:45] for c in capf if _norm_key(c)}
-    captions_added_all = [c for c in capf if _norm_key(c)[:45] not in cap1_keys]
-    captions_removed_all = [c for c in cap1 if _norm_key(c)[:45] not in capf_keys]
+    cap1 = [c for c in (v1_struct.get("captions") or []) if not _is_standalone_subfigure_caption(c)]
+    capf = [c for c in (vf_struct.get("captions") or []) if not _is_standalone_subfigure_caption(c)]
+    cap1_keys = {_caption_match_key(c) for c in cap1 if _caption_match_key(c)}
+    capf_keys = {_caption_match_key(c) for c in capf if _caption_match_key(c)}
+    captions_added_all = [c for c in capf if _caption_match_key(c) and _caption_match_key(c) not in cap1_keys]
+    captions_removed_all = [c for c in cap1 if _caption_match_key(c) and _caption_match_key(c) not in capf_keys]
     captions_added = captions_added_all[:10]
 
     bib1 = v1_struct.get("bibitems") or (v1_refs_fallback or [])
     bibf = vf_struct.get("bibitems") or (vf_refs_fallback or [])
-    bib1_keys = {_norm_key(b)[:50] for b in bib1 if _norm_key(b)}
-    bibf_keys = {_norm_key(b)[:50] for b in bibf if _norm_key(b)}
-    added_refs_all = [b for b in bibf if _norm_key(b)[:50] not in bib1_keys]
-    removed_refs_all = [b for b in bib1 if _norm_key(b)[:50] not in bibf_keys]
+    bib1_key_list = [(_ref_match_key(b), b) for b in bib1]
+    bibf_key_list = [(_ref_match_key(b), b) for b in bibf]
+    bib1_keys = {k for k, _ in bib1_key_list if k}
+    bibf_keys = {k for k, _ in bibf_key_list if k}
+    refs_comparable = bool(bib1_keys and bibf_keys)
+    if refs_comparable:
+        added_refs_all = [b for k, b in bibf_key_list if k and k not in bib1_keys]
+        removed_refs_all = [b for k, b in bib1_key_list if k and k not in bibf_keys]
+    else:
+        added_refs_all = []
+        removed_refs_all = []
     added_refs = added_refs_all[:15]
 
     has_fulltext_both = bool((sec1 or cap1) and (secf or capf))
     has_observable_delta = bool(
         title_changed
         or abs_changes
-        or has_fulltext_both
+        or sections_added_all
+        or sections_removed_all
+        or captions_added_all
+        or captions_removed_all
         or added_refs_all
         or removed_refs_all
     )
     return {
         "has_fulltext_diff": has_fulltext_both,
         "has_observable_delta": has_observable_delta,
+        "refs_comparable": refs_comparable,
         "v1_source_kind": v1_struct.get("source_kind") or "metadata_only",
         "final_source_kind": vf_struct.get("source_kind") or "metadata_only",
         "title_changed": title_changed,
@@ -2118,7 +2264,7 @@ def _days_between(d1: str, d2: str) -> int | None:
         return None
 
 
-def _input_fingerprint(parsed_inputs: list[dict[str, Any]]) -> str:
+def _input_fingerprint(parsed_inputs: list[dict[str, Any]], *, deep_diff: bool = True) -> str:
     payload = [
         {
             "raw": p.get("raw_input", ""),
@@ -2127,7 +2273,8 @@ def _input_fingerprint(parsed_inputs: list[dict[str, Any]]) -> str:
             "pmid": p.get("pmid", ""),
             "title": p.get("title", ""),
             "authors": p.get("authors", ""),
-            "openreview_match_version": 2,
+            "deep_diff": bool(deep_diff),
+            "openreview_match_version": 3,
         }
         for p in parsed_inputs
     ]
@@ -2219,7 +2366,7 @@ def resolve_papers(
     workers = max(1, min(4, int(workers)))
     parsed_inputs = [dict(p) for p in parsed_inputs]
     n_total = len(parsed_inputs)
-    fp = _input_fingerprint(parsed_inputs)
+    fp = _input_fingerprint(parsed_inputs, deep_diff=deep_diff)
     global_warnings: list[str] = []
 
     slots: list[dict[str, Any]] = []
@@ -2260,6 +2407,14 @@ def resolve_papers(
     biorxiv_cache: dict[str, dict[str, Any]] = {}
     oa_title_cache: dict[int, dict[str, Any]] = {}
     or_cache: dict[int, dict[str, Any]] = {}
+    or_miss_cache: set[tuple[str, str, str]] = set()
+    or_cache_lock = threading.Lock()
+    queried_oa_dois: set[str] = set()
+    queried_s2_ids: set[str] = set()
+
+    def _or_lookup_key(title: str, authors: str, forum_id: str) -> tuple[str, str, str]:
+        surnames = sorted(_author_surnames(authors))
+        return (bs._normalize_title(title), surnames[0] if surnames else "", bs._clean_text(forum_id))
 
     seed_dois: list[str] = []
     seed_s2_ids: list[str] = []
@@ -2267,12 +2422,21 @@ def resolve_papers(
         p = parsed_inputs[idx]
         if p["doi"]:
             seed_dois.append(p["doi"])
-            seed_s2_ids.append(f"DOI:{p['doi']}")
+            queried_oa_dois.add(p["doi"])
+            sid_d = f"DOI:{p['doi']}"
+            seed_s2_ids.append(sid_d)
+            queried_s2_ids.add(sid_d)
         if p["arxiv_id"]:
-            seed_dois.append(f"10.48550/arxiv.{p['arxiv_id']}")
-            seed_s2_ids.append(f"ARXIV:{p['arxiv_id']}")
+            ad = f"10.48550/arxiv.{p['arxiv_id']}"
+            seed_dois.append(ad)
+            queried_oa_dois.add(ad)
+            sid_a = f"ARXIV:{p['arxiv_id']}"
+            seed_s2_ids.append(sid_a)
+            queried_s2_ids.add(sid_a)
         if p["pmid"]:
-            seed_s2_ids.append(f"PMID:{p['pmid']}")
+            sid_p = f"PMID:{p['pmid']}"
+            seed_s2_ids.append(sid_p)
+            queried_s2_ids.add(sid_p)
 
     oa_map, oa_st, oa_warn = fetch_openalex_batch(seed_dois, deadline=deadline)
     global_warnings.extend(oa_warn)
@@ -2332,11 +2496,27 @@ def resolve_papers(
                 binfo_hit = binfo_cand
 
         or_hit = None
-        if p_local["title"]:
-            or_hit, st, err = search_openreview_forum(p_local["title"], p_local["authors"], deadline=deadline)
+        known_fid = bs._clean_text(p_local.get("openreview_id"))
+        if known_fid:
+            or_hit, st, err = fetch_openreview_forum_by_id(known_fid, deadline=deadline)
             local_statuses["openreview"] = st
             if err:
                 local_errors["openreview"] = err
+            if st == "ok" and not or_hit:
+                with or_cache_lock:
+                    or_miss_cache.add(_or_lookup_key(p_local["title"], p_local["authors"], known_fid))
+        elif p_local["title"]:
+            okey = _or_lookup_key(p_local["title"], p_local["authors"], "")
+            with or_cache_lock:
+                already_missed = okey in or_miss_cache
+            if not already_missed:
+                or_hit, st, err = search_openreview_forum(p_local["title"], p_local["authors"], deadline=deadline)
+                local_statuses["openreview"] = st
+                if err:
+                    local_errors["openreview"] = err
+                if st == "ok" and not or_hit:
+                    with or_cache_lock:
+                        or_miss_cache.add(okey)
 
         if not p_local["arxiv_id"] and p_local["title"] and not binfo_hit:
             arx_rev, st, err = search_arxiv_reverse(p_local["title"], p_local["authors"], deadline=deadline)
@@ -2403,37 +2583,60 @@ def resolve_papers(
     all_arxiv_ids = [parsed_inputs[i]["arxiv_id"] for i in pending_indices if parsed_inputs[i]["arxiv_id"]]
     arxiv_map: dict[str, dict[str, Any]] = {}
     if all_arxiv_ids and (deadline is None or (deadline - time.monotonic()) > 0.5):
-        arxiv_map, arx_st, arx_warn = fetch_arxiv_batch(all_arxiv_ids, deadline=deadline)
+        arxiv_map, arx_st, arx_warn = fetch_arxiv_batch(all_arxiv_ids, include_v1=bool(deep_diff), deadline=deadline)
         global_warnings.extend(arx_warn)
         for i in pending_indices:
             if parsed_inputs[i]["arxiv_id"]:
                 slots[i]["source_statuses"]["arxiv_batch"] = arx_st
 
     extra_dois: list[str] = []
+    extra_oa_owners: list[int] = []
     extra_s2: list[str] = []
+    extra_s2_owners: list[int] = []
     for i in pending_indices:
         p = parsed_inputs[i]
         aid = p["arxiv_id"]
-        if aid and f"arxiv:{aid}" not in oa_map:
-            extra_dois.append(f"10.48550/arxiv.{aid}")
-        if aid and f"ARXIV:{aid}" not in s2_map:
-            extra_s2.append(f"ARXIV:{aid}")
+        slot_need_oa = False
+        slot_need_s2 = False
+        if aid:
+            ad = f"10.48550/arxiv.{aid}"
+            if f"arxiv:{aid}" not in oa_map and ad not in queried_oa_dois:
+                extra_dois.append(ad)
+                queried_oa_dois.add(ad)
+                slot_need_oa = True
+            sa = f"ARXIV:{aid}"
+            if sa not in s2_map and sa not in queried_s2_ids:
+                extra_s2.append(sa)
+                queried_s2_ids.add(sa)
+                slot_need_s2 = True
         binfo = biorxiv_cache.get(p["doi"])
         if binfo and binfo.get("published_doi"):
-            extra_dois.append(binfo["published_doi"])
-            extra_s2.append(f"DOI:{binfo['published_doi']}")
+            pdoi = bs._normalize_doi(binfo["published_doi"])
+            if pdoi and pdoi not in queried_oa_dois:
+                extra_dois.append(pdoi)
+                queried_oa_dois.add(pdoi)
+                slot_need_oa = True
+            sp = f"DOI:{pdoi}"
+            if pdoi and sp not in queried_s2_ids:
+                extra_s2.append(sp)
+                queried_s2_ids.add(sp)
+                slot_need_s2 = True
+        if slot_need_oa:
+            extra_oa_owners.append(i)
+        if slot_need_s2:
+            extra_s2_owners.append(i)
 
     if extra_dois and (deadline is None or (deadline - time.monotonic()) > 0.5):
         oa2, oa2_st, oa2_warn = fetch_openalex_batch(extra_dois, deadline=deadline)
         oa_map.update(oa2)
         global_warnings.extend(oa2_warn)
-        for i in pending_indices:
+        for i in extra_oa_owners:
             slots[i]["source_statuses"]["openalex_batch2"] = oa2_st
     if extra_s2 and (deadline is None or (deadline - time.monotonic()) > 0.5):
         s2_extra, s2_warn2, s2_st2 = fetch_s2_batch(extra_s2, deadline=deadline)
         s2_map.update(s2_extra)
         global_warnings.extend(s2_warn2)
-        for i in pending_indices:
+        for i in extra_s2_owners:
             slots[i]["source_statuses"]["s2_batch2"] = s2_st2
 
     _save_evolve_checkpoint(checkpoint_path, fingerprint=fp, phase="phase2_done", slots=slots, global_warnings=global_warnings, budget=budget)
@@ -2451,7 +2654,9 @@ def resolve_papers(
         aid = p["arxiv_id"]
         arx_bundle = arxiv_map.get(aid) or {}
         arx_latest = arx_bundle.get("latest")
-        arx_v1 = arx_bundle.get("v1") or arx_latest
+        arx_v1 = arx_bundle.get("v1") if (arx_bundle.get("v1") is not None or not deep_diff or (arx_latest or {}).get("version_num", 1) == 1) else None
+        if arx_v1 is None and arx_latest and (arx_latest.get("version_num", 1) == 1):
+            arx_v1 = arx_latest
 
         oa_hit = oa_map.get(p["doi"]) or oa_map.get(f"arxiv:{aid}") or oa_title_cache.get(idx)
         s2_hit = s2_map.get(f"ARXIV:{aid}") or s2_map.get(f"DOI:{p['doi']}") or s2_map.get(f"PMID:{p['pmid']}")
@@ -2461,10 +2666,21 @@ def resolve_papers(
         title_for_or = (arx_latest or {}).get("title") or (oa_hit or {}).get("title") or (s2_hit or {}).get("title") or p["title"]
         authors_for_or = (arx_latest or {}).get("authors") or (oa_hit or {}).get("authors") or (s2_hit or {}).get("authors") or p["authors"]
         if not or_hit and title_for_or and (deadline is None or (deadline - time.monotonic()) > 0.5):
-            or_hit, st, err = search_openreview_forum(title_for_or, authors_for_or, deadline=deadline)
-            local_statuses["openreview"] = st
-            if err:
-                local_errors["openreview"] = err
+            known_fid = bs._clean_text(p.get("openreview_id"))
+            okey = _or_lookup_key(title_for_or, authors_for_or, known_fid)
+            with or_cache_lock:
+                already_missed = okey in or_miss_cache
+            if not already_missed:
+                if known_fid:
+                    or_hit, st, err = fetch_openreview_forum_by_id(known_fid, deadline=deadline)
+                else:
+                    or_hit, st, err = search_openreview_forum(title_for_or, authors_for_or, deadline=deadline)
+                local_statuses["openreview"] = st
+                if err:
+                    local_errors["openreview"] = err
+                if st == "ok" and not or_hit:
+                    with or_cache_lock:
+                        or_miss_cache.add(okey)
 
         paid_pre_used = False
         if not aid and not binfo and title_for_or and p["direction"] == "reverse" and (deadline is None or (deadline - time.monotonic()) > 0.5):
@@ -2473,11 +2689,13 @@ def resolve_papers(
                 paid_pre_used = True
                 aid = paid_pre["arxiv_id"]
                 p["arxiv_id"] = aid
-                arx_map_one, st, _ = fetch_arxiv_batch([aid], deadline=deadline)
+                arx_map_one, st, _ = fetch_arxiv_batch([aid], include_v1=bool(deep_diff), deadline=deadline)
                 local_statuses["arxiv_batch_paid"] = st
                 arx_bundle = arx_map_one.get(aid) or {}
                 arx_latest = arx_bundle.get("latest")
-                arx_v1 = arx_bundle.get("v1") or arx_latest
+                arx_v1 = arx_bundle.get("v1")
+                if arx_v1 is None and arx_latest and (arx_latest.get("version_num", 1) == 1):
+                    arx_v1 = arx_latest
             elif paid_pre.get("preprint_doi"):
                 paid_pre_used = True
                 b_rev, st, err = fetch_biorxiv_lineage(paid_pre["preprint_doi"], is_preprint_doi=True, deadline=deadline)
@@ -2529,7 +2747,7 @@ def resolve_papers(
             local_statuses["crossref"] = st
             if err:
                 local_errors["crossref"] = err
-        if cr_hit:
+        if cr_hit and cr_hit.get("is_formal", False):
             if not formal_doi:
                 formal_doi = cr_hit["doi"]
             if cr_hit.get("venue"):
@@ -2643,14 +2861,12 @@ def resolve_papers(
 
         if is_retracted:
             lifecycle_stage = "withdrawn_or_retracted"
-        elif formal_doi or (oa_hit and oa_hit.get("published_locs")) or (cr_hit and cr_hit.get("venue")):
+        elif formal_doi or (oa_hit and oa_hit.get("published_locs")) or (cr_hit and cr_hit.get("is_formal", False) and cr_hit.get("venue")):
             lifecycle_stage = "published_confirmed"
         elif or_accepted or comment_acc or paid_conf:
             lifecycle_stage = "accepted_signal"
         elif ver_num >= 2 and not formal_venue:
             lifecycle_stage = "preprint_updated"
-        elif aid and ver_num == 1 and comment_acc:
-            lifecycle_stage = "post_acceptance_preprint"
         else:
             lifecycle_stage = "preprint_only"
 
@@ -2707,7 +2923,10 @@ def resolve_papers(
                 v1_xml_url = binfo["versions"][0].get("jatsxml")
                 if v1_xml_url:
                     try:
-                        v1_struct = _parse_jats_xml_struct(bs._http_get(v1_xml_url, min_interval=0.25, timeout=12, deadline=deadline), "biorxiv_jats")
+                        v1_struct = _parse_jats_xml_struct(
+                            bs._http_get(v1_xml_url, min_interval=0.25, timeout=12, deadline=deadline, max_bytes=12 * 1024 * 1024),
+                            "biorxiv_jats",
+                        )
                     except Exception:  # noqa: BLE001
                         pass
                 pmcid = (oa_hit or {}).get("pmcid") or (s2_hit or {}).get("pmcid") or ""
@@ -2719,13 +2938,17 @@ def resolve_papers(
                             min_interval=0.35,
                             timeout=15,
                             deadline=deadline,
+                            max_bytes=12 * 1024 * 1024,
                         )
                         vf_struct = _parse_jats_xml_struct(pmc_raw, "pmc_xml")
                     except Exception:  # noqa: BLE001
                         pass
                 elif len(binfo["versions"]) >= 2 and binfo["versions"][-1].get("jatsxml"):
                     try:
-                        vf_struct = _parse_jats_xml_struct(bs._http_get(binfo["versions"][-1]["jatsxml"], min_interval=0.25, timeout=12, deadline=deadline), "biorxiv_jats")
+                        vf_struct = _parse_jats_xml_struct(
+                            bs._http_get(binfo["versions"][-1]["jatsxml"], min_interval=0.25, timeout=12, deadline=deadline, max_bytes=12 * 1024 * 1024),
+                            "biorxiv_jats",
+                        )
                     except Exception:  # noqa: BLE001
                         pass
 
@@ -2924,7 +3147,7 @@ def _build_evolve_bib(item: dict[str, Any], key: str, promote_accepted: bool = F
     tier = bs._clean_text(ev.get("presentation_tier"))
     is_conf = any(
         k in venue_clean.lower()
-        for k in ("neurips", "iclr", "icml", "cvpr", "iccv", "eccv", "acl", "emnlp", "aaai", "ijcai", "kdd", "sigir", "colm", "proceedings", "conference", "workshop")
+        for k in ("neurips", "iclr", "icml", "cvpr", "iccv", "eccv", "acl", "emnlp", "naacl", "aistats", "uai", "corl", "aaai", "ijcai", "kdd", "sigir", "colm", "proceedings", "conference", "workshop")
     )
     can_promote = bool(venue_clean) and (stage == "published_confirmed" or (stage == "accepted_signal" and promote_accepted))
     if can_promote:
@@ -2940,7 +3163,7 @@ def _build_evolve_bib(item: dict[str, Any], key: str, promote_accepted: bool = F
 
     lines = [f"@{etype}{{{key},"]
     if item.get("title"):
-        lines.append(f"  title = {{{bs._escape_bib(item['title'])}}},")
+        lines.append(f"  title = {{{bs._escape_bib(item['title'], protect_acronyms=True)}}},")
     if item.get("authors"):
         lines.append(f"  author = {{{bs._escape_bib(item['authors'])}}},")
     if item.get("year"):
@@ -3082,10 +3305,22 @@ def run_bib_upgrade(
         if not ent["is_entry"]:
             continue
         f = ent["fields"]
+        formal_venue_field = (f.get("journal") or f.get("booktitle") or "").strip()
+        formal_venue_low = formal_venue_field.lower()
+        entry_doi = bs._normalize_doi(f.get("doi", ""))
+        already_formal = (
+            ent["type"] in ("article", "inproceedings")
+            and bool(formal_venue_field)
+            and not any(h in formal_venue_low for h in ("arxiv", "biorxiv", "medrxiv", "preprint", "corr", "rxiv", "ssrn", "research square"))
+            and bool(entry_doi)
+            and not bs._is_preprint_doi(entry_doi)
+        )
+        if already_formal:
+            continue
         blob = " ".join(f.get(k, "") for k in ("journal", "booktitle", "howpublished", "archiveprefix", "eprint", "doi", "url", "note")).lower()
         looks_preprint = (
             ent["type"] in ("misc", "unpublished", "article")
-            and any(k in blob for k in ("arxiv", "biorxiv", "medrxiv", "chemrxiv", "10.1101/", "10.48550/"))
+            and any(k in blob for k in ("arxiv", "biorxiv", "medrxiv", "chemrxiv", "10.1101/", "10.64898/", "10.48550/"))
         ) or bool(f.get("eprint"))
         if not looks_preprint:
             continue
@@ -3635,7 +3870,9 @@ def main() -> int:
         if args.env_file:
             worker_cmd.extend(["--env-file", args.env_file])
 
-        popen_kwargs: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        stderr_path = out_dir / f".evolve_stderr_{uuid.uuid4().hex[:8]}.log"
+        err_fh = open(stderr_path, "wb")
+        popen_kwargs: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": err_fh}
         if os.name == "nt":  # pragma: no cover
             popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
         else:
@@ -3648,6 +3885,18 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             timed_out = True
             bs._kill_process_tree(proc, deadline - 0.08)
+        finally:
+            try:
+                err_fh.close()
+            except OSError:
+                pass
+
+        worker_stderr = ""
+        try:
+            if stderr_path.is_file():
+                worker_stderr = bs._redact_secrets(stderr_path.read_text(encoding="utf-8", errors="replace").strip()[-600:])
+        except OSError:
+            pass
 
         final_doc: dict[str, Any] | None = None
         rc = proc.returncode if (not timed_out and proc.returncode is not None) else 0
@@ -3660,25 +3909,36 @@ def main() -> int:
         if final_doc is None:
             ck_path = out_dir / "evolve_checkpoint.json"
             partial_items: list[dict[str, Any]] = []
-            warnings = ["wall_clock_budget_exceeded"]
-            if ck_path.is_file():
-                try:
-                    ck = json.loads(ck_path.read_text(encoding="utf-8-sig"))
-                    partial_items = [s["item"] for s in (ck.get("slots") or []) if isinstance(s, dict) and s.get("slot_status") == "verified" and isinstance(s.get("item"), dict)]
-                except Exception:  # noqa: BLE001
-                    pass
-            final_doc = {
-                "ok": len(partial_items) > 0,
-                "status": "budget_exceeded",
-                "version": BEAR_VERSION,
-                "out_dir": str(out_dir),
-                "count": len(partial_items) if partial_items else None,
-                "checkpoint_file": str(ck_path) if ck_path.is_file() else "",
-                "warnings": warnings,
-            }
-            rc = 0
+            if not timed_out and proc.returncode not in (0, None):
+                final_doc = {
+                    "ok": False,
+                    "status": "worker_error",
+                    "version": BEAR_VERSION,
+                    "out_dir": str(out_dir),
+                    "error": worker_stderr or f"Worker exited with code {proc.returncode}",
+                    "checkpoint_file": str(ck_path) if ck_path.is_file() else "",
+                }
+                rc = proc.returncode or 1
+            else:
+                warnings = ["wall_clock_budget_exceeded"]
+                if ck_path.is_file():
+                    try:
+                        ck = json.loads(ck_path.read_text(encoding="utf-8-sig"))
+                        partial_items = [s["item"] for s in (ck.get("slots") or []) if isinstance(s, dict) and s.get("slot_status") == "verified" and isinstance(s.get("item"), dict)]
+                    except Exception:  # noqa: BLE001
+                        pass
+                final_doc = {
+                    "ok": len(partial_items) > 0,
+                    "status": "budget_exceeded",
+                    "version": BEAR_VERSION,
+                    "out_dir": str(out_dir),
+                    "count": len(partial_items) if partial_items else None,
+                    "checkpoint_file": str(ck_path) if ck_path.is_file() else "",
+                    "warnings": warnings,
+                }
+                rc = 0
 
-        for tmp_p in (job_path, summary_path):
+        for tmp_p in (job_path, summary_path, stderr_path):
             try:
                 if tmp_p.is_file():
                     tmp_p.unlink()

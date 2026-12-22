@@ -30,6 +30,7 @@ Raw secret values are never emitted to stdout, stderr, or output JSON files.
 from __future__ import annotations
 
 import argparse
+import base64
 import concurrent.futures
 import contextlib
 import datetime as dt
@@ -54,6 +55,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -128,6 +130,23 @@ _HOST_LAST_CALL: dict[str, float] = {}
 _HOST_META_LOCK = threading.Lock()
 _GLOBAL_SOURCE_SEM = threading.Semaphore(GLOBAL_OPEN_SOURCE_CONCURRENCY)
 _BOHR_QUOTA_LOCK = threading.Lock()
+_HTTP_CACHE_ENABLED = True
+_CACHEABLE_PUBLIC_HOSTS = frozenset({
+    "eutils.ncbi.nlm.nih.gov",
+    "www.ebi.ac.uk",
+    "api.openalex.org",
+    "api.crossref.org",
+    "export.arxiv.org",
+    "arxiv.org",
+    "api.biorxiv.org",
+    "api.medrxiv.org",
+    "api2.openreview.net",
+    "api.semanticscholar.org",
+})
+_SECRET_QUERY_PARAMS = frozenset({"api_key", "apikey", "key", "mailto", "email", "token", "access_token"})
+_HTTP_CACHE_DEFAULT_TTL = 900
+_HTTP_CACHE_IMMUTABLE_TTL = 86400
+_HTTP_CACHE_MAX_BYTES = 524288
 
 
 class BudgetExceededError(RuntimeError):
@@ -187,7 +206,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
             fh.flush()
             try:
@@ -957,7 +976,9 @@ def evaluate_first_run_onboarding(
 
 
 def _default_open_sources() -> list[str]:
-    return list(DEFAULT_OPEN_SOURCES)
+    if _get_s2_key()[0]:
+        return list(DEFAULT_OPEN_SOURCES)
+    return [s for s in DEFAULT_OPEN_SOURCES if s != "s2"]
 
 
 def _remaining_time(deadline: float | None) -> float | None:
@@ -985,6 +1006,33 @@ def _sleep_with_deadline(seconds: float, deadline: float | None) -> None:
     time.sleep(seconds)
 
 
+def _wait_host_cooldown(host: str, min_interval: float, deadline: float | None = None) -> None:
+    """Sleep for host rate-limit cooldown without holding _GLOBAL_SOURCE_SEM."""
+    if min_interval <= 0:
+        if deadline is not None and (deadline - time.monotonic()) <= 0.5:
+            raise BudgetExceededError("Wall-clock time budget exhausted before host call")
+        return
+    while True:
+        with _HOST_META_LOCK:
+            last = _HOST_LAST_CALL.get(host, 0.0)
+        wait_s = last + min_interval - time.monotonic()
+        if wait_s <= 0:
+            return
+        _sleep_with_deadline(wait_s, deadline)
+
+
+def _acquire_global_source_sem(deadline: float | None = None) -> None:
+    if deadline is not None:
+        rem = deadline - time.monotonic()
+        if rem <= 0.5:
+            raise BudgetExceededError("Wall-clock time budget exhausted waiting for source slot")
+        acquired = _GLOBAL_SOURCE_SEM.acquire(timeout=max(0.05, rem - 0.35))
+    else:
+        acquired = _GLOBAL_SOURCE_SEM.acquire()
+    if not acquired:
+        raise BudgetExceededError("Global source semaphore timeout")
+
+
 def _pace_host(host: str, min_interval: float, deadline: float | None = None) -> None:
     if min_interval <= 0:
         if deadline is not None and (deadline - time.monotonic()) <= 0.5:
@@ -1001,6 +1049,109 @@ def _pace_host(host: str, min_interval: float, deadline: float | None = None) ->
         elif deadline is not None and (deadline - now) <= 0.5:
             raise BudgetExceededError("Wall-clock time budget exhausted before host call")
         _HOST_LAST_CALL[host] = time.monotonic()
+
+
+def _http_cache_key_and_ttl(parsed: urllib.parse.ParseResult, params: dict[str, Any] | None) -> tuple[str, int] | None:
+    if parsed.scheme.lower() != "https":
+        return None
+    host = parsed.netloc.lower()
+    if host not in _CACHEABLE_PUBLIC_HOSTS:
+        return None
+    clean_items = []
+    if params:
+        for k, v in sorted(params.items()):
+            if v is None or v == "":
+                continue
+            if str(k).lower() in _SECRET_QUERY_PARAMS:
+                continue
+            clean_items.append((str(k), str(v)))
+    # Also strip any secret query params baked directly into base URL
+    if parsed.query:
+        for k, v in sorted(urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)):
+            if k.lower() in _SECRET_QUERY_PARAMS:
+                continue
+            clean_items.append((k, v))
+    canonical = f"GET\n{host}\n{parsed.path}\n{urllib.parse.urlencode(clean_items)}"
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    path_low = parsed.path.lower()
+    if (host == "arxiv.org" and re.search(r"v\d+$", path_low)) or (
+        host == "export.arxiv.org" and any(k == "id_list" and re.search(r"v\d+(?:,|$)", v) for k, v in clean_items)
+    ):
+        ttl = _HTTP_CACHE_IMMUTABLE_TTL
+    else:
+        ttl = _HTTP_CACHE_DEFAULT_TTL
+    return digest, ttl
+
+
+def _read_http_cache(cache_key: str) -> bytes | None:
+    if not _HTTP_CACHE_ENABLED or os.environ.get("BEAR_NO_CACHE") == "1":
+        return None
+    try:
+        cache_file = _bear_state_dir() / "cache" / "http_get" / f"{cache_key}.json"
+        if not cache_file.is_file() or cache_file.is_symlink():
+            return None
+        doc = json.loads(cache_file.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict):
+            return None
+        if float(doc.get("expires_at") or 0) <= time.time():
+            return None
+        b64 = doc.get("body_b64")
+        if isinstance(b64, str):
+            return base64.b64decode(b64.encode("ascii"))
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _write_http_cache(cache_key: str, body: bytes, ttl: int) -> None:
+    if not _HTTP_CACHE_ENABLED or os.environ.get("BEAR_NO_CACHE") == "1":
+        return
+    if len(body) > _HTTP_CACHE_MAX_BYTES:
+        return
+    try:
+        cache_dir = _bear_state_dir() / "cache" / "http_get"
+        cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        cache_file = cache_dir / f"{cache_key}.json"
+        _atomic_write_json(cache_file, {
+            "version": 1,
+            "expires_at": time.time() + ttl,
+            "body_b64": base64.b64encode(body).decode("ascii"),
+        })
+    except OSError:
+        pass
+
+
+def _read_bounded_response(resp: Any, max_bytes: int, url: str) -> bytes:
+    """Read HTTP response incrementally enforcing byte and gzip decompression caps."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = resp.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HttpFetchError(f"Response exceeded {max_bytes} bytes for {url}")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
+    enc = ""
+    hdrs = getattr(resp, "headers", None)
+    if hdrs is not None and hasattr(hdrs, "get"):
+        enc = str(hdrs.get("Content-Encoding") or "").strip().lower()
+    if enc in ("gzip", "x-gzip") and raw:
+        max_decomp = max(max_bytes * 3, 24 * 1024 * 1024)
+        dec = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        try:
+            out = dec.decompress(raw, max_decomp + 1)
+            if len(out) > max_decomp or dec.unconsumed_tail:
+                raise HttpFetchError(f"Decompressed response exceeded {max_decomp} bytes for {url}")
+            tail = dec.flush()
+            if len(out) + len(tail) > max_decomp:
+                raise HttpFetchError(f"Decompressed response exceeded {max_decomp} bytes for {url}")
+            return out + tail
+        except zlib.error as exc:
+            raise HttpFetchError(f"Invalid gzip response from {url}: {exc}") from exc
+    return raw
 
 
 def _parse_retry_after(value: str | None) -> float | None:
@@ -1026,6 +1177,7 @@ def _curl_via_stdin(
     timeout: float,
     base_url: str,
     deadline: float | None = None,
+    max_bytes: int = 16 * 1024 * 1024,
 ) -> bytes:
     """Fallback HTTP via curl --config - so URL/headers never appear in process argv."""
     curl_bin = shutil.which("curl")
@@ -1043,14 +1195,20 @@ def _curl_via_stdin(
 
     eff_t = _clamp_timeout(timeout, deadline)
     max_time_arg = str(max(1, int(math.ceil(eff_t))))
-    cmd = [curl_bin, "-sSLf", "--max-time", max_time_arg, "-w", "\n%{http_code}", "--config", "-"]
+    cmd = [
+        curl_bin, "-sSLf", "--compressed", "--max-filesize", str(max_bytes),
+        "--max-time", max_time_arg, "-w", "\n%{http_code}", "--config", "-",
+    ]
     try:
         proc = subprocess.run(cmd, env=_child_env(), input=cfg_text.encode("utf-8"), capture_output=True, timeout=eff_t + 0.5, check=False)
     except subprocess.TimeoutExpired as exc:
         raise BudgetExceededError(f"curl fallback timed out for {base_url}") from exc
     if proc.returncode == 0:
         idx = proc.stdout.rfind(b"\n")
-        return proc.stdout[:idx] if idx != -1 else proc.stdout
+        body = proc.stdout[:idx] if idx != -1 else proc.stdout
+        if len(body) > max(max_bytes * 3, 24 * 1024 * 1024):
+            raise HttpFetchError(f"curl response exceeded size limit for {base_url}")
+        return body
 
     stderr_txt = _redact_secrets(proc.stderr.decode("utf-8", errors="replace").strip())
     code_match = re.search(r"\b([45]\d{2})\b", stderr_txt)
@@ -1067,56 +1225,84 @@ def _http_get(
     min_interval: float = 0.0,
     max_retries: int = 2,
     deadline: float | None = None,
+    max_bytes: int = 16 * 1024 * 1024,
+    use_cache: bool = True,
 ) -> bytes:
     parsed = urllib.parse.urlparse(url)
     host = parsed.netloc.lower()
     full_url = _build_url(url, params or {})
     mailto, _ = _get_mailto()
     ua = f"bear-research-skills/{BEAR_VERSION} (mailto:{mailto})" if (include_mailto_ua and mailto) else f"bear-research-skills/{BEAR_VERSION}"
-    req_headers = {"User-Agent": ua}
+    req_headers = {"User-Agent": ua, "Accept-Encoding": "gzip"}
     if headers:
         req_headers.update(headers)
 
+    has_auth_hdr = any(k.lower() in ("authorization", "x-api-key") for k in req_headers)
+    cache_info = _http_cache_key_and_ttl(parsed, params) if (use_cache and not has_auth_hdr) else None
+    if cache_info is not None:
+        cached = _read_http_cache(cache_info[0])
+        if cached is not None:
+            return cached
+
     last_exc: Exception | None = None
     for attempt in range(max_retries + 1):
-        _pace_host(host, min_interval, deadline=deadline)
-        eff_timeout = _clamp_timeout(timeout, deadline)
+        _wait_host_cooldown(host, min_interval, deadline=deadline)
+        _acquire_global_source_sem(deadline=deadline)
+        retry_sleep: float | None = None
         try:
+            _pace_host(host, min_interval, deadline=deadline)
+            eff_timeout = _clamp_timeout(timeout, deadline)
             req = urllib.request.Request(full_url, headers=req_headers)
             with urllib.request.urlopen(req, timeout=eff_timeout) as resp:
-                return resp.read()
+                body = _read_bounded_response(resp, max_bytes=max_bytes, url=url)
+            if cache_info is not None:
+                _write_http_cache(cache_info[0], body, cache_info[1])
+            return body
         except urllib.error.HTTPError as exc:
             retry_after = _parse_retry_after(exc.headers.get("Retry-After") if exc.headers else None)
             err = HttpFetchError(f"HTTP {exc.code} from {url}", status_code=exc.code, retry_after=retry_after)
             last_exc = err
             if exc.code in (429, 502, 503, 504) and attempt < max_retries:
-                _sleep_with_deadline(retry_after if retry_after is not None else min(6.0, 1.2 * (2 ** attempt)), deadline)
-                continue
-            raise err from exc
+                retry_sleep = retry_after if retry_after is not None else min(6.0, 1.2 * (2 ** attempt))
+            else:
+                raise err from exc
         except urllib.error.URLError as exc:
             reason = exc.reason
             if isinstance(reason, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(reason):
                 try:
-                    return _curl_via_stdin(full_url, req_headers, eff_timeout, url, deadline=deadline)
+                    body = _curl_via_stdin(full_url, req_headers, _clamp_timeout(timeout, deadline), url, deadline=deadline, max_bytes=max_bytes)
+                    if cache_info is not None:
+                        _write_http_cache(cache_info[0], body, cache_info[1])
+                    return body
                 except HttpFetchError as curl_exc:
                     last_exc = curl_exc
                     if curl_exc.status_code in (429, 502, 503, 504) and attempt < max_retries:
-                        _sleep_with_deadline(min(6.0, 1.2 * (2 ** attempt)), deadline)
-                        continue
-                    raise
-            last_exc = HttpFetchError(f"Network error for {url}: {_redact_secrets(str(reason))}")
-            if attempt < max_retries:
-                _sleep_with_deadline(min(4.0, 1.0 * (attempt + 1)), deadline)
-                continue
-            raise last_exc from exc
+                        retry_sleep = min(6.0, 1.2 * (2 ** attempt))
+                    else:
+                        raise
+            else:
+                last_exc = HttpFetchError(f"Network error for {url}: {_redact_secrets(str(reason))}")
+                if attempt < max_retries:
+                    retry_sleep = min(4.0, 1.0 * (attempt + 1))
+                else:
+                    raise last_exc from exc
         except BudgetExceededError:
+            raise
+        except HttpFetchError as exc:
+            last_exc = exc
             raise
         except Exception as exc:  # noqa: BLE001
             last_exc = HttpFetchError(f"Request failed for {url}: {_redact_secrets(str(exc))}")
             if attempt < max_retries:
-                _sleep_with_deadline(1.0, deadline)
-                continue
-            raise last_exc from exc
+                retry_sleep = 1.0
+            else:
+                raise last_exc from exc
+        finally:
+            _GLOBAL_SOURCE_SEM.release()
+
+        if retry_sleep is not None:
+            _sleep_with_deadline(retry_sleep, deadline)
+            continue
 
     raise last_exc or HttpFetchError(f"Request failed for {url}")
 
@@ -1180,6 +1366,7 @@ _CONF_VENUE_HINTS = (
 _PREPRINT_DOI_PREFIXES = (
     "10.48550/arxiv.",
     "10.1101/",
+    "10.64898/",
     "10.26434/chemrxiv",
     "10.21203/rs.",
     "10.20944/preprints",
@@ -1206,7 +1393,7 @@ def _is_preprint_url(url: str) -> bool:
     u = _clean_text(url).lower()
     if not u:
         return True
-    return any(tok in u for tok in ("arxiv.org", "biorxiv.org", "medrxiv.org", "chemrxiv.org", "10.48550/arxiv.", "10.1101/"))
+    return any(tok in u for tok in ("arxiv.org", "biorxiv.org", "medrxiv.org", "chemrxiv.org", "10.48550/arxiv.", "10.1101/", "10.64898/"))
 
 
 def _is_formal_record(item: dict[str, Any]) -> bool:
@@ -1361,15 +1548,22 @@ def probe_bohr(
         }
 
     state_dir = _bear_state_dir()
-    cache_file = state_dir / "cache" / "bohr_probe.json" if state_dir and use_cache else None
-    # Personal keys and login changes must not reuse a prior authentication failure.
-    if cache_file and not os.environ.get("BOHR_ACCESS_KEY"):
-        cached = _read_optional_json(cache_file)
-        if (isinstance(cached.get("cached_at"), (int, float))
-                and 0 <= time.time() - cached["cached_at"] < CACHE_TTL_SECONDS
-                and cached.get("bohr_bin") == bohr_bin
-                and isinstance(cached.get("probe"), dict) and cached["probe"].get("ready")):
-            return dict(cached["probe"], from_cache=True)
+    raw_ak = os.environ.get("BOHR_ACCESS_KEY", "").strip()
+    cache_key = hashlib.sha256(raw_ak.encode("utf-8")).hexdigest()[:12] if raw_ak else "default"
+    cache_file = state_dir / "cache" / f"bohr_probe_{cache_key}.json" if state_dir and use_cache else None
+    if cache_file:
+        try:
+            cached = _read_optional_json(cache_file)
+            c_probe = cached.get("probe") if isinstance(cached, dict) else None
+            c_at = cached.get("cached_at") if isinstance(cached, dict) else None
+            if (isinstance(c_at, (int, float))
+                    and cached.get("bohr_bin") == bohr_bin
+                    and isinstance(c_probe, dict)):
+                ttl = CACHE_TTL_SECONDS if c_probe.get("ready") else (60 if c_probe.get("status") in ("not_installed", "quota_insufficient") else 0)
+                if ttl > 0 and 0 <= time.time() - c_at < ttl:
+                    return dict(c_probe, from_cache=True)
+        except OSError:
+            pass
 
     used_strip_proxy = False
     res = _run_bohr_cmd(bohr_bin, ["agents", "scimaster", "search-paper", "quota", "-o", "json"], timeout=15, strip_proxy=False, deadline=deadline)
@@ -1444,7 +1638,7 @@ def probe_bohr(
             probe["login_hint"] = ("检查本机 BOHR_ACCESS_KEY 是否有效。" if ak_in_env
                                    else "在本机终端运行 bohr auth login，通过浏览器登录。")
 
-    if cache_file and probe.get("ready") and not os.environ.get("BOHR_ACCESS_KEY"):
+    if cache_file and (probe.get("ready") or probe.get("status") in ("not_installed", "quota_insufficient")):
         try:
             _atomic_write_json(cache_file, {"cached_at": time.time(), "bohr_bin": bohr_bin, "probe": probe})
         except OSError:
@@ -1476,6 +1670,8 @@ def search_bohr(
         str(max(1, min(50, limit))),
         "--preference",
         preference,
+        "--interval",
+        "1s",
         "--yes",
         "--wait",
         "-o",
@@ -1483,6 +1679,12 @@ def search_bohr(
     ]
     res = _run_bohr_cmd(bohr_bin, cmd, timeout=effective_timeout, strip_proxy=strip_proxy, deadline=deadline)
     payload = _extract_bohr_json(res["stdout"])
+    if res["returncode"] != 0 and not res["timeout"]:
+        raw_err = ((payload or {}).get("error") or {}).get("message") or _clean_text(res["stderr"] or res["stdout"])
+        if "unknown flag" in raw_err.lower() and "--interval" in raw_err.lower():
+            cmd_no_iv = [x for i, x in enumerate(cmd) if x != "--interval" and (i == 0 or cmd[i - 1] != "--interval")]
+            res = _run_bohr_cmd(bohr_bin, cmd_no_iv, timeout=effective_timeout, strip_proxy=strip_proxy, deadline=deadline)
+            payload = _extract_bohr_json(res["stdout"])
     if res["timeout"]:
         if deadline is not None and (deadline - time.monotonic()) <= 0.6:
             raise BudgetExceededError(f"bohr search-paper timed out at deadline ({effective_timeout:.1f}s)")
@@ -1784,6 +1986,26 @@ def search_pubmed(
             or _extract_year(art.findtext(".//Article/Journal/JournalIssue/PubDate/MedlineDate"))
             or _extract_year(art.findtext(".//Article/ArticleDate/Year"))
         )
+        pub_date = ""
+        _pm_map = {
+            "jan": "01", "feb": "02", "mar": "03", "apr": "04", "may": "05", "jun": "06",
+            "jul": "07", "aug": "08", "sep": "09", "oct": "10", "nov": "11", "dec": "12",
+        }
+        ad_y = _clean_text(art.findtext(".//Article/ArticleDate/Year"))
+        ad_m = _clean_text(art.findtext(".//Article/ArticleDate/Month"))
+        ad_d = _clean_text(art.findtext(".//Article/ArticleDate/Day"))
+        if ad_y and ad_y.isdigit():
+            mm = ad_m.zfill(2) if ad_m.isdigit() else _pm_map.get(ad_m[:3].lower(), "")
+            dd = ad_d.zfill(2) if ad_d.isdigit() else ""
+            pub_date = f"{ad_y}-{mm}-{dd}" if (mm and dd) else (f"{ad_y}-{mm}" if mm else ad_y)
+        if not pub_date:
+            pd_y = _clean_text(art.findtext(".//Article/Journal/JournalIssue/PubDate/Year"))
+            pd_m = _clean_text(art.findtext(".//Article/Journal/JournalIssue/PubDate/Month"))
+            pd_d = _clean_text(art.findtext(".//Article/Journal/JournalIssue/PubDate/Day"))
+            if pd_y and pd_y.isdigit():
+                mm = pd_m.zfill(2) if pd_m.isdigit() else _pm_map.get(pd_m[:3].lower(), "")
+                dd = pd_d.zfill(2) if pd_d.isdigit() else ""
+                pub_date = f"{pd_y}-{mm}-{dd}" if (mm and dd) else (f"{pd_y}-{mm}" if mm else pd_y)
         venue = _clean_text(art.findtext(".//Article/Journal/Title") or art.findtext(".//Article/Journal/ISOAbbreviation"))
 
         doi = ""
@@ -1801,6 +2023,7 @@ def search_pubmed(
             "title": title,
             "authors": " and ".join(author_names),
             "year": year,
+            "publication_date": pub_date[:10],
             "venue": venue,
             "doi": doi,
             "pmid": pmid,
@@ -1891,6 +2114,7 @@ def _normalize_europepmc_rows(
             "title": title,
             "authors": authors,
             "year": year,
+            "publication_date": _clean_text(row.get("firstPublicationDate"))[:10],
             "venue": venue,
             "doi": doi,
             "pmid": pmid,
@@ -2043,6 +2267,7 @@ def search_openalex(
                 arxiv_id = am.group(1)
         if not arxiv_id and doi and doi.startswith("10.48550/arxiv."):
             arxiv_id = doi[len("10.48550/arxiv."):]
+        oa_short_id = oa_id.rsplit("/", 1)[-1] if oa_id else ""
         items.append({
             "title": title,
             "authors": authors,
@@ -2052,6 +2277,7 @@ def search_openalex(
             "doi": doi,
             "pmid": pmid,
             "pmcid": pmcid,
+            "openalex_id": oa_short_id if oa_short_id.startswith("W") else "",
             "arxiv_id": arxiv_id,
             "primary_class": "",
             "is_preprint": force_preprint if force_preprint is not None else (_clean_text(row.get("type")).lower() == "preprint"),
@@ -2121,7 +2347,8 @@ def search_crossref(
         abstract = _strip_markup(row.get("abstract") or "")
         if ascii_terms:
             haystack = f"{title} {abstract}".lower()
-            if not any(term in haystack for term in ascii_terms):
+            matched_n = sum(1 for term in ascii_terms if term in haystack)
+            if matched_n < (2 if len(ascii_terms) >= 3 else 1):
                 continue
 
         doi = _normalize_doi(row.get("DOI"))
@@ -2141,10 +2368,13 @@ def search_crossref(
         authors = " and ".join(author_names)
 
         year = ""
+        pub_date = ""
         for date_key in ("published", "published-online", "published-print"):
             parts = ((row.get(date_key) or {}).get("date-parts") or [])
             if parts and isinstance(parts[0], list) and parts[0]:
-                year = _extract_year(parts[0][0])
+                nums = [str(x).zfill(2) for x in parts[0][:3]]
+                year = _extract_year(nums[0])
+                pub_date = "-".join(nums)
                 if year:
                     break
 
@@ -2156,6 +2386,7 @@ def search_crossref(
             "title": title,
             "authors": authors,
             "year": year,
+            "publication_date": pub_date[:10],
             "venue": venue,
             "doi": doi,
             "pmid": "",
@@ -2184,7 +2415,7 @@ def search_s2(
     params: dict[str, Any] = {
         "query": query,
         "limit": max(1, min(50, limit)),
-        "fields": "title,year,authors,venue,externalIds,abstract,url,citationCount,tldr",
+        "fields": "title,year,publicationDate,authors,venue,externalIds,abstract,url,citationCount,tldr",
     }
     if recent_years and recent_years > 0:
         cur_year = dt.date.today().year
@@ -2242,6 +2473,7 @@ def search_s2(
             "title": title,
             "authors": authors,
             "year": _extract_year(row.get("year")),
+            "publication_date": _clean_text(row.get("publicationDate"))[:10],
             "venue": _clean_text(row.get("venue")),
             "doi": doi,
             "pmid": pmid,
@@ -2379,12 +2611,23 @@ def search_arxiv(
         return parsed
 
     items = _fetch(search_q)
-    # Fallback relaxed OR only if strict multi-term AND returned 0 hits and query wasn't already custom boolean
+    # Fallback pairwise-AND query only when strict multi-term AND returned 0 hits (avoids noisy single-word OR)
     if not items and not re.search(r"\b(?:OR|AND|ti:|au:|abs:|cat:|all:)\b", query) and not _has_cjk(query):
         tokens = [t for t in re.findall(r"[A-Za-z0-9-]+", query) if t.lower() not in STOPWORDS_EN]
         if len(tokens) >= 4:
-            relaxed_q = _build_arxiv_query(" ".join(tokens[:4]), recent_years=recent_years, relax_or=True)
-            items = _fetch(relaxed_q)
+            pair_q = f"(all:{tokens[0]} AND all:{tokens[1]}) OR (all:{tokens[2]} AND all:{tokens[3]})"
+            if recent_years and recent_years > 0:
+                start_d = _rolling_cutoff_date(recent_years)
+                end_d = dt.date.today()
+                pair_q = f"({pair_q}) AND submittedDate:[{start_d.strftime('%Y%m%d')}0000 TO {end_d.strftime('%Y%m%d')}2359]"
+            items = _fetch(pair_q)
+        elif len(tokens) >= 2:
+            pair_q = f"all:{tokens[0]} AND all:{tokens[1]}"
+            if recent_years and recent_years > 0:
+                start_d = _rolling_cutoff_date(recent_years)
+                end_d = dt.date.today()
+                pair_q = f"({pair_q}) AND submittedDate:[{start_d.strftime('%Y%m%d')}0000 TO {end_d.strftime('%Y%m%d')}2359]"
+            items = _fetch(pair_q)
     return items
 
 
@@ -2484,6 +2727,64 @@ def _search_cshl_preprint(
     return _filter_recent_items(oa_items, recent_years)
 
 
+def _search_cshl_combined(
+    query: str,
+    limit: int = 15,
+    sort: str = "relevance",
+    recent_years: int | None = None,
+    deadline: float | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Fetch bioRxiv + medRxiv together via one Europe PMC PPR request, partitioning locally."""
+    ppr_q = f'(SRC:PPR) AND (PUBLISHER:"bioRxiv" OR PUBLISHER:"medRxiv") AND ({query})'
+    if recent_years and recent_years > 0:
+        start_d = _rolling_cutoff_date(recent_years)
+        end_d = dt.date.today()
+        ppr_q = f"{ppr_q} AND FIRST_PDATE:[{start_d.isoformat()} TO {end_d.isoformat()}]"
+
+    sort_map = {"citations": "CITED desc", "date": "FIRST_PDATE_D desc"}
+    params: dict[str, Any] = {
+        "query": ppr_q,
+        "format": "json",
+        "pageSize": min(50, max(10, limit * 2)),
+        "resultType": "core",
+    }
+    if sort in sort_map:
+        params["sort"] = sort_map[sort]
+
+    bio_items: list[dict[str, Any]] = []
+    med_items: list[dict[str, Any]] = []
+    try:
+        raw = _http_get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", params, min_interval=0.15, deadline=deadline)
+        data = json.loads(raw.decode("utf-8"))
+        rows = (data.get("resultList") or {}).get("result") or []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            pub = _clean_text((row.get("bookOrReportDetails") or {}).get("publisher")).lower()
+            if "medrxiv" in pub:
+                med_items.extend(_normalize_europepmc_rows([row], force_source="medrxiv", force_venue="medRxiv", force_preprint=True))
+            elif "biorxiv" in pub:
+                bio_items.extend(_normalize_europepmc_rows([row], force_source="biorxiv", force_venue="bioRxiv", force_preprint=True))
+    except HttpFetchError:
+        pass
+
+    if not bio_items:
+        try:
+            bio_items = search_biorxiv(query, limit=limit, sort=sort, recent_years=recent_years, deadline=deadline)
+        except BudgetExceededError:
+            raise
+        except Exception:  # noqa: BLE001
+            bio_items = []
+    if not med_items:
+        try:
+            med_items = search_medrxiv(query, limit=limit, sort=sort, recent_years=recent_years, deadline=deadline)
+        except BudgetExceededError:
+            raise
+        except Exception:  # noqa: BLE001
+            med_items = []
+    return _filter_recent_items(bio_items[:limit], recent_years), _filter_recent_items(med_items[:limit], recent_years)
+
+
 def search_biorxiv(
     query: str,
     limit: int = 15,
@@ -2546,6 +2847,7 @@ def _deduplicate_items(
     limit: int,
     abstract_chars: int = 2000,
     sort: str = "relevance",
+    query: str = "",
 ) -> list[dict[str, Any]]:
     seen_doi: dict[str, int] = {}
     seen_pmid: dict[str, int] = {}
@@ -2554,6 +2856,7 @@ def _deduplicate_items(
     merged: list[dict[str, Any]] = []
 
     for item in items:
+        item_ranks = dict(item.get("_source_ranks") or {})
         doi = _normalize_doi(item.get("doi"))
         pmid = _clean_text(item.get("pmid"))
         arxiv_id = _clean_text(item.get("arxiv_id")).lower()
@@ -2573,12 +2876,16 @@ def _deduplicate_items(
 
         if match_idx is not None:
             existing = merged[match_idx]
+            ex_ranks = existing.setdefault("_source_ranks", {})
+            for s_k, s_r in item_ranks.items():
+                if s_k not in ex_ranks or s_r < ex_ranks[s_k]:
+                    ex_ranks[s_k] = s_r
             ex_formal = _is_formal_record(existing)
             it_formal = _is_formal_record(item)
             it_is_preprint_doi = _is_preprint_doi(item.get("doi", ""))
 
             for field in (
-                "abstract", "tldr", "pmid", "pmcid", "arxiv_id",
+                "abstract", "tldr", "pmid", "pmcid", "openalex_id", "arxiv_id",
                 "arxiv_version", "arxiv_comment", "published_date", "updated_date",
                 "publication_date", "primary_class", "venue", "authors", "year", "url", "bib",
             ):
@@ -2643,7 +2950,9 @@ def _deduplicate_items(
             continue
 
         idx = len(merged)
-        merged.append(item)
+        item_copy = dict(item)
+        item_copy["_source_ranks"] = item_ranks
+        merged.append(item_copy)
         if doi:
             seen_doi[doi] = idx
         if pmid:
@@ -2656,7 +2965,41 @@ def _deduplicate_items(
     if sort == "citations":
         merged.sort(key=lambda x: (x.get("citations") is not None, int(x.get("citations") or 0)), reverse=True)
     elif sort == "date":
-        merged.sort(key=lambda x: int(x.get("year") or 0), reverse=True)
+        merged.sort(key=lambda x: (int(x.get("year") or 0), _clean_text(x.get("publication_date"))), reverse=True)
+    elif sort == "relevance" and any(x.get("_source_ranks") for x in merged):
+        q_terms = [t.lower() for t in re.findall(r"[A-Za-z0-9]{3,}", query or "") if t.lower() not in STOPWORDS_EN]
+        unique_q_terms = list(dict.fromkeys(q_terms))
+        family_map = {
+            "pubmed": "epmc_pubmed",
+            "europepmc": "epmc_pubmed",
+            "biorxiv": "cshl_ppr",
+            "medrxiv": "cshl_ppr",
+            "openalex": "openalex",
+            "crossref": "crossref",
+            "arxiv": "arxiv",
+            "s2": "s2",
+            "bohr": "bohr",
+        }
+
+        def _rrf_score(x: dict[str, Any]) -> float:
+            fam_ranks: dict[str, int] = {}
+            for src_name, rnk in (x.get("_source_ranks") or {}).items():
+                fam = family_map.get(src_name, src_name)
+                if fam not in fam_ranks or rnk < fam_ranks[fam]:
+                    fam_ranks[fam] = rnk
+            rrf = sum(1.0 / (60.0 + float(r)) for r in fam_ranks.values())
+            if unique_q_terms:
+                hay = f"{x.get('title', '')} {x.get('abstract', '')}".lower()
+                cov = sum(1 for t in unique_q_terms if t in hay) / float(len(unique_q_terms))
+                rrf += 0.004 * cov
+            if not x.get("is_preprint"):
+                rrf += 0.0005
+            return rrf
+
+        merged.sort(key=_rrf_score, reverse=True)
+
+    for it in merged:
+        it.pop("_source_ranks", None)
 
     final_items = merged[:limit]
     used_keys: set[str] = set()
@@ -2727,66 +3070,399 @@ def run_open_sources(
     errors: dict[str, str] = {}
     source_statuses: dict[str, str] = {}
 
-    def _run_guarded(src_name: str, fn: Any) -> list[dict[str, Any]]:
-        if deadline is not None:
-            rem = deadline - time.monotonic()
-            if rem <= 0.5:
-                raise BudgetExceededError(f"Time budget exhausted before {src_name}")
-            acquired = _GLOBAL_SOURCE_SEM.acquire(timeout=max(0.05, rem - 0.35))
-        else:
-            acquired = _GLOBAL_SOURCE_SEM.acquire()
-        if not acquired:
-            raise BudgetExceededError(f"Global source semaphore timeout for {src_name}")
-        try:
-            return fn()
-        finally:
-            _GLOBAL_SOURCE_SEM.release()
+    combine_cshl = (
+        "biorxiv" in sources
+        and "medrxiv" in sources
+        and not re.search(r"\b(10\.(?:1101|64898)/[^\s\"'<>]+)", query.strip())
+    )
+    tasks: dict[str, Any] = {}
+    for src in sources:
+        if combine_cshl and src in ("biorxiv", "medrxiv"):
+            continue
+        tasks[src] = runners[src]
+    if combine_cshl:
+        tasks["cshl_combined"] = lambda: _search_cshl_combined(query, limit=per_source_limit, sort=sort, recent_years=recent_years, deadline=deadline)
 
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(sources), GLOBAL_OPEN_SOURCE_CONCURRENCY)))
-    future_map = {pool.submit(_run_guarded, src, runners[src]): src for src in sources}
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(tasks), 8)))
+    future_map = {pool.submit(fn): name for name, fn in tasks.items()}
     try:
         wait_timeout = max(0.01, deadline - time.monotonic()) if deadline is not None else None
         for fut in concurrent.futures.as_completed(future_map, timeout=wait_timeout):
-            src = future_map[fut]
+            name = future_map[fut]
             try:
-                raw_results[src] = fut.result()
-                source_statuses[src] = "ok"
+                res = fut.result()
+                if name == "cshl_combined":
+                    bio_lst, med_lst = res
+                    raw_results["biorxiv"] = bio_lst
+                    raw_results["medrxiv"] = med_lst
+                    source_statuses["biorxiv"] = "ok"
+                    source_statuses["medrxiv"] = "ok"
+                else:
+                    raw_results[name] = res
+                    source_statuses[name] = "ok"
             except BudgetExceededError as exc:
-                errors[src] = _redact_secrets(str(exc))
-                source_statuses[src] = "budget_exceeded"
-                raw_results[src] = []
+                msg = _redact_secrets(str(exc))
+                if name == "cshl_combined":
+                    for s in ("biorxiv", "medrxiv"):
+                        errors[s] = msg
+                        source_statuses[s] = "budget_exceeded"
+                        raw_results[s] = []
+                else:
+                    errors[name] = msg
+                    source_statuses[name] = "budget_exceeded"
+                    raw_results[name] = []
             except Exception as exc:  # noqa: BLE001
-                errors[src] = _redact_secrets(str(exc))
-                source_statuses[src] = "error"
-                raw_results[src] = []
+                msg = _redact_secrets(str(exc))
+                if name == "cshl_combined":
+                    for s in ("biorxiv", "medrxiv"):
+                        errors[s] = msg
+                        source_statuses[s] = "error"
+                        raw_results[s] = []
+                else:
+                    errors[name] = msg
+                    source_statuses[name] = "error"
+                    raw_results[name] = []
     except concurrent.futures.TimeoutError:
         pass
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
-    for fut, src in future_map.items():
-        if src not in source_statuses:
-            fut.cancel()
-            errors[src] = "budget_exceeded"
-            source_statuses[src] = "budget_exceeded"
-            raw_results[src] = []
+    for fut, name in future_map.items():
+        targets = ("biorxiv", "medrxiv") if name == "cshl_combined" else (name,)
+        for src in targets:
+            if src not in source_statuses:
+                fut.cancel()
+                errors[src] = "budget_exceeded"
+                source_statuses[src] = "budget_exceeded"
+                raw_results[src] = []
 
-    interleaved: list[dict[str, Any]] = []
+    ranked_candidates: list[dict[str, Any]] = []
     max_len = max((len(v) for v in raw_results.values()), default=0)
     for idx in range(max_len):
         for src in sources:
             lst = raw_results.get(src, [])
             if idx < len(lst):
-                interleaved.append(lst[idx])
+                cand = dict(lst[idx])
+                cand["_source_ranks"] = {src: idx}
+                ranked_candidates.append(cand)
 
-    filtered = _filter_recent_items(interleaved, recent_years)
-    deduped = _deduplicate_items(filtered, limit=limit, abstract_chars=abstract_chars, sort=sort)
+    filtered = _filter_recent_items(ranked_candidates, recent_years)
+    deduped = _deduplicate_items(filtered, limit=limit, abstract_chars=abstract_chars, sort=sort, query=query)
     meta = {
         "per_source_counts": {src: len(raw_results.get(src, [])) for src in sources},
         "source_statuses": source_statuses,
         "source_errors": errors,
     }
     return deduped, meta
+
+
+_QUERY_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_ALLOWED_BATCH_KEYS = frozenset({
+    "id", "query_id", "query", "query_original", "phase", "label",
+    "backend", "sources", "mode", "limit", "recent_years", "sort", "include_no_abstract",
+})
+_RESULT_TAIL_RE = re.compile(r"\b(?:results|findings|conclusions|conclusion|interpretation)\s*[:.]\s+", re.IGNORECASE)
+
+
+def _smart_snippet(abstract: str, max_chars: int = 680) -> tuple[str, bool]:
+    """Keep opening Background plus Results/Conclusions tail when truncating structured abstracts."""
+    full = _clean_text(abstract)
+    if not full:
+        return "", False
+    if len(full) <= max_chars:
+        return full, False
+    head_len = 210
+    search_start = max(head_len, int(len(full) * 0.25))
+    m = _RESULT_TAIL_RE.search(full, pos=search_start)
+    if m:
+        tail_budget = max_chars - head_len - 5
+        tail = full[m.start():m.start() + tail_budget].rstrip()
+        if len(tail) >= 120:
+            return f"{full[:head_len].rstrip()} ... {tail}", True
+    tail_len = max_chars - 245
+    return f"{full[:240].rstrip()} ... {full[-tail_len:].lstrip()}", True
+
+
+def _run_snowball(
+    seeds: list[str],
+    out_dir: Path,
+    limit: int = 20,
+    recent_years: int | None = None,
+    abstract_chars: int = 2000,
+    deadline: float | None = None,
+    prefix: str = "snowball",
+    query_id: str = "snowball",
+) -> tuple[dict[str, Any], int]:
+    """1-hop citation graph expansion (backward references + forward citations) via OpenAlex + PubMed elink."""
+    resolved_seeds: list[dict[str, Any]] = []
+    if out_dir.is_dir():
+        lookup_map = _show_items(out_dir, seeds).get("found") or {}
+    else:
+        lookup_map = {}
+
+    oa_seed_ids: list[str] = []
+    dois_to_resolve: list[str] = []
+    pmids: list[str] = []
+    for raw_s in seeds[:5]:
+        s = _clean_text(raw_s)
+        if not s:
+            continue
+        item = lookup_map.get(s)
+        if isinstance(item, dict):
+            resolved_seeds.append(item)
+            oaid = _clean_text(item.get("openalex_id"))
+            if oaid and oaid.startswith("W"):
+                oa_seed_ids.append(oaid)
+            elif item.get("doi"):
+                dois_to_resolve.append(_normalize_doi(item["doi"]))
+            if item.get("pmid"):
+                pmids.append(_clean_text(item["pmid"]))
+        elif re.match(r"^W\d+$", s, re.IGNORECASE):
+            oa_seed_ids.append(s.upper())
+        elif s.lower().startswith("doi:") or re.match(r"^10\.\d{4,9}/", s):
+            dois_to_resolve.append(_normalize_doi(s))
+        elif s.isdigit():
+            pmids.append(s)
+
+    api_key = os.environ.get("OPENALEX_API_KEY", "").strip()
+    mailto, _ = _get_mailto()
+    oa_auth: dict[str, Any] = {"api_key": api_key} if api_key else ({"mailto": mailto} if mailto else {})
+    min_iv = 0.05 if api_key else 0.15
+
+    def _oa_parse_work(row: dict[str, Any], relation: str) -> dict[str, Any] | None:
+        title = _strip_markup(row.get("title") or "")
+        if not title:
+            return None
+        doi = _normalize_doi(row.get("doi") or (row.get("ids") or {}).get("doi"))
+        pmid_m = re.search(r"(\d+)$", _clean_text((row.get("ids") or {}).get("pmid")))
+        pmcid_m = re.search(r"(PMC\d+)", _clean_text((row.get("ids") or {}).get("pmcid")), re.IGNORECASE)
+        authors = " and ".join(
+            _clean_text((a.get("author") or {}).get("display_name"))
+            for a in (row.get("authorships") or [])
+            if isinstance(a, dict) and _clean_text((a.get("author") or {}).get("display_name"))
+        )
+        venue = _clean_text((((row.get("primary_location") or {}).get("source")) or {}).get("display_name"))
+        abstract, idx_trunc = _reconstruct_openalex_abstract(row.get("abstract_inverted_index"))
+        oa_url = _clean_text(row.get("id"))
+        oa_short = oa_url.rsplit("/", 1)[-1] if oa_url else ""
+        raw_cites = row.get("cited_by_count")
+        return {
+            "title": title,
+            "authors": authors,
+            "year": _extract_year(row.get("publication_year")),
+            "publication_date": _clean_text(row.get("publication_date"))[:10],
+            "venue": venue,
+            "doi": doi,
+            "pmid": pmid_m.group(1) if pmid_m else "",
+            "pmcid": pmcid_m.group(1).upper() if pmcid_m else "",
+            "openalex_id": oa_short if oa_short.startswith("W") else "",
+            "arxiv_id": "",
+            "primary_class": "",
+            "is_preprint": _clean_text(row.get("type")).lower() == "preprint",
+            "url": f"https://doi.org/{doi}" if doi else oa_url,
+            "abstract": abstract,
+            "abstract_truncated": idx_trunc,
+            "tldr": "",
+            "citations": int(raw_cites) if raw_cites is not None else None,
+            "source": "openalex_snowball",
+            "snowball_relation": relation,
+            "bib": "",
+        }
+
+    oa_select = "id,doi,ids,title,publication_year,publication_date,authorships,primary_location,abstract_inverted_index,cited_by_count,type,referenced_works"
+    seed_works: list[dict[str, Any]] = []
+    source_errors: dict[str, str] = {}
+
+    if dois_to_resolve or oa_seed_ids:
+        filters = []
+        if oa_seed_ids:
+            filters.append(f"openalex_id:{'|'.join(dict.fromkeys(oa_seed_ids))}")
+        if dois_to_resolve:
+            filters.append(f"doi:{'|'.join(f'https://doi.org/{d}' for d in dict.fromkeys(dois_to_resolve))}")
+        for flt in filters:
+            try:
+                raw = _http_get(
+                    "https://api.openalex.org/works",
+                    {"filter": flt, "per-page": 10, "select": oa_select, **oa_auth},
+                    min_interval=min_iv,
+                    deadline=deadline,
+                )
+                seed_works.extend((json.loads(raw.decode("utf-8")).get("results") or []))
+            except Exception as exc:  # noqa: BLE001
+                source_errors["openalex_seeds"] = _redact_secrets(str(exc))
+
+    seed_oa_set: set[str] = set()
+    ref_counts: dict[str, int] = {}
+    for sw in seed_works:
+        if not isinstance(sw, dict):
+            continue
+        sid = _clean_text(sw.get("id")).rsplit("/", 1)[-1]
+        if sid.startswith("W"):
+            seed_oa_set.add(sid)
+        for rw in (sw.get("referenced_works") or [])[:60]:
+            rid = _clean_text(rw).rsplit("/", 1)[-1]
+            if rid.startswith("W") and rid not in seed_oa_set:
+                ref_counts[rid] = ref_counts.get(rid, 0) + 1
+
+    candidates: list[dict[str, Any]] = []
+    # Backward references (prioritize co-referenced across multiple seeds)
+    top_refs = [k for k, _ in sorted(ref_counts.items(), key=lambda kv: kv[1], reverse=True)[:15] if k not in seed_oa_set]
+    if top_refs:
+        try:
+            raw_bwd = _http_get(
+                "https://api.openalex.org/works",
+                {"filter": f"openalex_id:{'|'.join(top_refs)}", "per-page": min(25, len(top_refs)), "select": oa_select, **oa_auth},
+                min_interval=min_iv,
+                deadline=deadline,
+            )
+            for row in (json.loads(raw_bwd.decode("utf-8")).get("results") or []):
+                rid = _clean_text(row.get("id")).rsplit("/", 1)[-1]
+                rel = "co_referenced" if ref_counts.get(rid, 0) >= 2 else "backward_ref"
+                parsed_w = _oa_parse_work(row, rel)
+                if parsed_w:
+                    candidates.append(parsed_w)
+        except Exception as exc:  # noqa: BLE001
+            source_errors["openalex_backward"] = _redact_secrets(str(exc))
+
+    # Forward citations
+    if seed_oa_set:
+        try:
+            flt_parts = [f"cites:{'|'.join(sorted(seed_oa_set))}", "is_retracted:false", "type:!paratext"]
+            if recent_years and recent_years > 0:
+                flt_parts.append(f"from_publication_date:{_rolling_cutoff_date(recent_years).isoformat()}")
+            raw_fwd = _http_get(
+                "https://api.openalex.org/works",
+                {"filter": ",".join(flt_parts), "sort": "cited_by_count:desc", "per-page": min(25, limit), "select": oa_select, **oa_auth},
+                min_interval=min_iv,
+                deadline=deadline,
+            )
+            for row in (json.loads(raw_fwd.decode("utf-8")).get("results") or []):
+                rid = _clean_text(row.get("id")).rsplit("/", 1)[-1]
+                if rid not in seed_oa_set:
+                    parsed_w = _oa_parse_work(row, "forward_cite")
+                    if parsed_w:
+                        candidates.append(parsed_w)
+        except Exception as exc:  # noqa: BLE001
+            source_errors["openalex_forward"] = _redact_secrets(str(exc))
+
+    # PubMed elink fallback if OpenAlex yielded nothing and we have PMIDs
+    if not candidates and pmids:
+        ncbi_key = os.environ.get("NCBI_API_KEY", "").strip()
+        try:
+            el_params: dict[str, Any] = {
+                "dbfrom": "pubmed", "db": "pubmed", "id": ",".join(dict.fromkeys(pmids)),
+                "linkname": "pubmed_pubmed_citedin", "retmode": "json",
+            }
+            if ncbi_key:
+                el_params["api_key"] = ncbi_key
+            raw_el = _http_get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi", el_params, min_interval=0.12 if ncbi_key else 0.36, deadline=deadline)
+            el_json = json.loads(raw_el.decode("utf-8"))
+            link_ids: list[str] = []
+            for ls in (el_json.get("linksets") or []):
+                for ldb in (ls.get("linksetdbs") or []):
+                    for lid in (ldb.get("links") or [])[:limit]:
+                        sid = str(lid)
+                        if sid.isdigit() and sid not in pmids and sid not in link_ids:
+                            link_ids.append(sid)
+            if link_ids:
+                ef_params: dict[str, Any] = {"db": "pubmed", "id": ",".join(link_ids[:limit]), "retmode": "xml", "tool": "bear-research-skills"}
+                if ncbi_key:
+                    ef_params["api_key"] = ncbi_key
+                raw_ef = _http_get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi", ef_params, min_interval=0.12 if ncbi_key else 0.36, deadline=deadline)
+                root = ET.fromstring(raw_ef)
+                for art in root.findall(".//PubmedArticle"):
+                    pmid_v = _clean_text(art.findtext(".//MedlineCitation/PMID"))
+                    t_el = art.find(".//Article/ArticleTitle")
+                    t_v = _clean_text("".join(t_el.itertext())) if t_el is not None else ""
+                    if not t_v:
+                        continue
+                    abs_v = " ".join(_clean_text("".join(ab.itertext())) for ab in art.findall(".//Article/Abstract/AbstractText"))
+                    doi_v = ""
+                    for aid_el in art.findall(".//PubmedData/ArticleIdList/ArticleId"):
+                        if (aid_el.get("IdType") or "").lower() == "doi":
+                            doi_v = _normalize_doi(aid_el.text)
+                            break
+                    yr_v = _extract_year(art.findtext(".//Article/Journal/JournalIssue/PubDate/Year"))
+                    candidates.append({
+                        "title": t_v, "authors": "", "year": yr_v, "publication_date": "",
+                        "venue": _clean_text(art.findtext(".//Article/Journal/Title")),
+                        "doi": doi_v, "pmid": pmid_v, "pmcid": "", "arxiv_id": "",
+                        "primary_class": "", "is_preprint": False,
+                        "url": f"https://doi.org/{doi_v}" if doi_v else f"https://pubmed.ncbi.nlm.nih.gov/{pmid_v}/",
+                        "abstract": abs_v, "abstract_truncated": False, "tldr": "",
+                        "citations": None, "source": "pubmed_elink", "snowball_relation": "forward_cite", "bib": "",
+                    })
+        except Exception as exc:  # noqa: BLE001
+            source_errors["pubmed_elink"] = _redact_secrets(str(exc))
+
+    filtered = _filter_recent_items(candidates, recent_years)
+    # Prefer co_referenced > forward_cite > backward_ref, then citations
+    rel_rank = {"co_referenced": 3, "forward_cite": 2, "backward_ref": 1}
+    filtered.sort(key=lambda x: (rel_rank.get(str(x.get("snowball_relation")), 0), int(x.get("citations") or 0)), reverse=True)
+    items = _deduplicate_items(filtered, limit=limit, abstract_chars=abstract_chars, sort="relevance")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    attempt_id = _allocate_attempt_id(out_dir, query_id)
+    for idx, it in enumerate(items, start=1):
+        it["item_id"] = f"{attempt_id}:{idx}"
+
+    retrieved_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    status = "partial" if (source_errors and items) else ("all_failed" if (source_errors and not items) else "ok")
+    exit_code = 3 if status == "all_failed" else 0
+    result_doc = {
+        "record_type": "bear_search_result",
+        "ok": status != "all_failed",
+        "status": status,
+        "version": BEAR_VERSION,
+        "retrieved_at": retrieved_at,
+        "query_id": query_id,
+        "attempt_id": attempt_id,
+        "query": f"snowball: {', '.join(seeds[:5])}",
+        "backend_used": "snowball(openalex+pubmed)",
+        "mode": "snowball",
+        "phase": "snowball",
+        "warnings": list(source_errors.values()),
+        "count": len(items),
+        "open_meta": {"source_errors": source_errors, "seed_count": len(seed_works) or len(pmids)},
+        "items": items,
+    }
+    bib_entries = [it["bib"].strip() for it in items if it.get("bib")]
+    bib_text = "\n\n".join(bib_entries) + ("\n" if bib_entries else "")
+    jp, bp = _commit_query_outputs(out_dir, prefix, attempt_id, result_doc, bib_text)
+    digest = []
+    for it in items:
+        snip, was_tr = _smart_snippet(it.get("abstract") or it.get("tldr") or "")
+        entry = {
+            "item_id": it["item_id"],
+            "title": it["title"],
+            "year": it["year"],
+            "venue": it.get("venue", ""),
+            "first_author": _first_author_surname(it),
+            "doi": it["doi"],
+            "source": it["source"],
+            "snowball_relation": it.get("snowball_relation", ""),
+            "is_preprint": bool(it.get("is_preprint")),
+            "citations": it["citations"],
+            "abstract_truncated": bool(it.get("abstract_truncated")) or was_tr,
+            "snippet": snip,
+        }
+        if it.get("publication_date"):
+            entry["publication_date"] = it["publication_date"]
+        digest.append(entry)
+    return {
+        "ok": status != "all_failed",
+        "status": status,
+        "version": BEAR_VERSION,
+        "query_id": query_id,
+        "attempt_id": attempt_id,
+        "backend_used": "snowball(openalex+pubmed)",
+        "count": len(items),
+        "out_dir": str(out_dir),
+        "json_file": jp,
+        "bib_file": bp,
+        "warnings": list(source_errors.values()),
+        "digest": digest,
+    }, exit_code
 
 
 def _allocate_attempt_id_unlocked(ledger: dict[str, Any], query_id: str) -> str:
@@ -2908,6 +3584,9 @@ def _reserve_run_batch(
                     "batch_index": idx,
                     "query_id": qid,
                     "query": ent["query"],
+                    "query_original": _clean_text(ent.get("query_original")),
+                    "phase": _clean_text(ent.get("phase")),
+                    "label": _clean_text(ent.get("label")),
                     "reason": reason,
                 })
 
@@ -2922,6 +3601,19 @@ def _reserve_run_batch(
             "elapsed_s": 0.0,
             "status": "in_flight" if assigned else "skipped",
             "attempt_ids": [a["attempt_id"] for a in assigned],
+            "query_records": [
+                {
+                    "query_id": s["query_id"],
+                    "attempt_id": s["query_id"],
+                    "query": s["query"],
+                    "query_original": s.get("query_original", ""),
+                    "phase": s.get("phase", ""),
+                    "label": s.get("label", ""),
+                    "status": "skipped_max_queries",
+                    "count": None,
+                }
+                for s in skipped
+            ],
         })
         _atomic_write_json(ledger_path, ledger)
         return {
@@ -2942,6 +3634,7 @@ def _finalize_run_batch(
     elapsed_s: float,
     executed_count: int,
     status: str,
+    query_records: list[dict[str, Any]] | None = None,
 ) -> None:
     lock_path = out_dir / ".ledger.lock"
     ledger_path = out_dir / "run_ledger.json"
@@ -2952,6 +3645,8 @@ def _finalize_run_batch(
                 b["status"] = status
                 b["elapsed_s"] = round(max(0.0, elapsed_s), 3)
                 b["queries_charged"] = max(0, executed_count)
+                if query_records is not None:
+                    b["query_records"] = query_records
                 break
         _atomic_write_json(ledger_path, ledger)
 
@@ -2999,9 +3694,17 @@ def _execute_single_query(
     allow_cjk: bool = False,
     write_outputs: bool = True,
     return_payload: bool = False,
+    query_original: str = "",
+    phase: str = "",
+    label: str = "",
 ) -> Any:
+    def _ret(summary: dict[str, Any], code: int, doc: dict[str, Any] | None = None, bib: str = "") -> Any:
+        if return_payload:
+            return summary, code, (doc or {}), bib
+        return summary, code
+
     if not allow_cjk and _has_cjk(query):
-        return {
+        return _ret({
             "ok": False,
             "status": "invalid_arguments",
             "version": BEAR_VERSION,
@@ -3009,7 +3712,7 @@ def _execute_single_query(
             "query": query,
             "count": None,
             "error": "Query contains CJK characters. Rewrite into 3-6 English academic keywords/MeSH terms (or pass --allow-cjk).",
-        }, 2
+        }, 2)
 
     explicit_sources = bool(backend in ALL_OPEN_SOURCES or sources_str.strip())
     if backend in ALL_OPEN_SOURCES:
@@ -3029,10 +3732,10 @@ def _execute_single_query(
             "count": None,
             "error": f"Unknown source(s): {', '.join(unknown)}. Valid choices: {', '.join(ALL_OPEN_SOURCES)}",
         }
-        return err_payload, 2
+        return _ret(err_payload, 2)
 
     if deadline is not None and (deadline - time.monotonic()) <= 0.5:
-        return {
+        return _ret({
             "ok": False,
             "status": "budget_exceeded",
             "version": BEAR_VERSION,
@@ -3042,7 +3745,7 @@ def _execute_single_query(
             "count": None,
             "out_dir": str(out_dir),
             "warnings": ["wall_clock_budget_exceeded_before_start"],
-        }, 0
+        }, 0)
 
     eff_attempt_id = attempt_id or (_allocate_attempt_id(out_dir, query_id) if write_outputs else query_id)
     backend_used = ""
@@ -3051,6 +3754,9 @@ def _execute_single_query(
     open_meta: dict[str, Any] = {}
     warnings: list[str] = []
     budget_hit = False
+    ppr_pool: concurrent.futures.ThreadPoolExecutor | None = None
+    ppr_fut: concurrent.futures.Future[Any] | None = None
+    preprint_already_swept = False
 
     # Tier 1: bohr-cli
     if backend in ("auto", "bohr"):
@@ -3069,15 +3775,34 @@ def _execute_single_query(
                 err_msg = f"bohr mode={mode} quota exhausted under concurrent reservation"
                 fallback_reasons.append(err_msg)
                 if backend == "bohr":
-                    return {
+                    return _ret({
                         "ok": False,
                         "status": "quota_insufficient",
                         "version": BEAR_VERSION,
                         "error": err_msg,
                         "bohr": bohr_probe,
-                    }, 2
+                    }, 2)
             else:
+                # Overlap preprint sweep concurrently with bohr search when --recent-years is set in auto mode
+                if backend == "auto" and recent_years and recent_years > 0:
+                    ppr_pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+                    ppr_fut = ppr_pool.submit(
+                        run_open_sources,
+                        query,
+                        ["biorxiv", "medrxiv", "arxiv"],
+                        min(10, limit),
+                        sort,
+                        recent_years,
+                        abstract_chars,
+                        True,
+                        deadline,
+                    )
                 try:
+                    bohr_timeout: float | None = None
+                    if backend == "auto" and deadline is not None:
+                        rem_b = deadline - time.monotonic()
+                        if rem_b > 25.0:
+                            bohr_timeout = min(45.0, rem_b - 12.0)
                     items = search_bohr(
                         query,
                         bohr_bin=bohr_probe["bohr_bin"],
@@ -3085,36 +3810,38 @@ def _execute_single_query(
                         limit=limit,
                         preference="English",
                         strip_proxy=bool(bohr_probe.get("strip_proxy")),
+                        timeout=bohr_timeout,
                         deadline=deadline,
                     )
                     items = _filter_recent_items(items, recent_years)
-                    items = _deduplicate_items(items, limit=limit, abstract_chars=abstract_chars, sort=sort)
+                    items = _deduplicate_items(items, limit=limit, abstract_chars=abstract_chars, sort=sort, query=query)
                     backend_used = "bohr"
                 except BudgetExceededError as exc:
-                    budget_hit = True
                     fallback_reasons.append(_redact_secrets(str(exc)))
+                    if backend == "bohr" or deadline is None or (deadline - time.monotonic()) <= 2.0:
+                        budget_hit = True
                 except Exception as exc:  # noqa: BLE001
                     err_msg = _redact_secrets(str(exc))
                     fallback_reasons.append(err_msg)
                     if backend == "bohr":
-                        return {
+                        return _ret({
                             "ok": False,
                             "status": "bohr_failed",
                             "version": BEAR_VERSION,
                             "error": err_msg,
                             "bohr": bohr_probe,
-                        }, 2
+                        }, 2)
         else:
             err_msg = f"bohr status={bohr_probe.get('status')}: {bohr_probe.get('message', '')}".strip(": ")
             fallback_reasons.append(err_msg)
             if backend == "bohr":
-                return {
+                return _ret({
                     "ok": False,
                     "status": bohr_probe.get("status", "bohr_unavailable"),
                     "version": BEAR_VERSION,
                     "error": err_msg,
                     "bohr": bohr_probe,
-                }, 2
+                }, 2)
 
     # Tier 2: legacy sci CLI compatibility
     if not backend_used and not budget_hit and backend in ("auto", "sci"):
@@ -3128,7 +3855,7 @@ def _execute_single_query(
                     deadline=deadline,
                 )
                 items = _filter_recent_items(items, recent_years)
-                items = _deduplicate_items(items, limit=limit, abstract_chars=abstract_chars, sort=sort)
+                items = _deduplicate_items(items, limit=limit, abstract_chars=abstract_chars, sort=sort, query=query)
                 backend_used = "sci_legacy"
             except BudgetExceededError as exc:
                 budget_hit = True
@@ -3137,25 +3864,50 @@ def _execute_single_query(
                 err_msg = _redact_secrets(str(exc))
                 fallback_reasons.append(err_msg)
                 if backend == "sci":
-                    return {
+                    return _ret({
                         "ok": False,
                         "status": "sci_legacy_failed",
                         "version": BEAR_VERSION,
                         "error": err_msg,
                         "sci_legacy": sci_probe,
-                    }, 2
+                    }, 2)
         elif backend == "sci":
             err_msg = f"sci_legacy status={sci_probe.get('status')}"
-            return {
+            return _ret({
                 "ok": False,
                 "status": sci_probe.get("status", "sci_legacy_unavailable"),
                 "version": BEAR_VERSION,
                 "error": err_msg,
                 "sci_legacy": sci_probe,
-            }, 2
+            }, 2)
 
-    # When backend=auto uses primary CLI with --recent-years (e.g. bear-scoop -r), sweep preprints across bioRxiv/medRxiv/arXiv
-    if not budget_hit and backend == "auto" and backend_used in ("bohr", "sci_legacy") and recent_years and recent_years > 0:
+    # Collect concurrent preprint sweep (or run now if Tier 2 succeeded)
+    if ppr_fut is not None and ppr_pool is not None:
+        try:
+            if not budget_hit and backend == "auto" and backend_used in ("bohr", "sci_legacy") and recent_years and recent_years > 0:
+                ppr_srcs = ["biorxiv", "medrxiv", "arxiv"]
+                wait_ppr = max(0.05, deadline - time.monotonic()) if deadline is not None else 30.0
+                ppr_items, ppr_meta = ppr_fut.result(timeout=wait_ppr)
+                preprint_already_swept = True
+                if ppr_items:
+                    combined = _filter_recent_items(items + ppr_items, recent_years)
+                    items = _deduplicate_items(combined, limit=limit, abstract_chars=abstract_chars, sort=sort, query=query)
+                    active_ppr = [s for s in ppr_srcs if ppr_meta.get("per_source_counts", {}).get(s, 0) > 0]
+                    if active_ppr:
+                        backend_used = f"{backend_used}+preprints({','.join(active_ppr)})"
+                if ppr_meta:
+                    if ppr_meta.get("source_errors"):
+                        ppr_meta["optional_notes"] = ppr_meta.pop("source_errors")
+                        ppr_meta["source_errors"] = {}
+                    open_meta = ppr_meta
+            else:
+                ppr_fut.cancel()
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f"preprint_sweep_skipped: {_redact_secrets(str(exc))}")
+        finally:
+            ppr_pool.shutdown(wait=False, cancel_futures=True)
+
+    if not preprint_already_swept and not budget_hit and backend == "auto" and backend_used in ("bohr", "sci_legacy") and recent_years and recent_years > 0:
         try:
             ppr_srcs = ["biorxiv", "medrxiv", "arxiv"]
             ppr_items, ppr_meta = run_open_sources(
@@ -3170,7 +3922,7 @@ def _execute_single_query(
             )
             if ppr_items:
                 combined = _filter_recent_items(items + ppr_items, recent_years)
-                items = _deduplicate_items(combined, limit=limit, abstract_chars=abstract_chars, sort=sort)
+                items = _deduplicate_items(combined, limit=limit, abstract_chars=abstract_chars, sort=sort, query=query)
                 active_ppr = [s for s in ppr_srcs if ppr_meta.get("per_source_counts", {}).get(s, 0) > 0]
                 if active_ppr:
                     backend_used = f"{backend_used}+preprints({','.join(active_ppr)})"
@@ -3182,7 +3934,7 @@ def _execute_single_query(
         except Exception as exc:  # noqa: BLE001
             warnings.append(f"preprint_sweep_skipped: {_redact_secrets(str(exc))}")
 
-    # Tier 3: 8 open engines
+    # Tier 3: open engines
     if not backend_used and not budget_hit:
         if _has_cjk(query):
             warnings.append("cjk_query_on_open_engines: query contains CJK characters; translate to 3-6 English academic keywords for higher recall.")
@@ -3245,7 +3997,7 @@ def _execute_single_query(
     fallback_reason = " | ".join(r for r in fallback_reasons if r)
     retrieved_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     active_tiers = {k: v.get("tier") for k, v in (cred_probe.get("providers") or {}).items()}
-    result_doc = {
+    result_doc: dict[str, Any] = {
         "record_type": "bear_search_result",
         "ok": ok_flag,
         "status": overall_status,
@@ -3265,6 +4017,12 @@ def _execute_single_query(
         "open_meta": open_meta or None,
         "items": items,
     }
+    if query_original:
+        result_doc["query_original"] = query_original
+    if phase:
+        result_doc["phase"] = phase
+    if label:
+        result_doc["label"] = label
     bib_entries = [it["bib"].strip() for it in items if it.get("bib")]
     bib_text = "\n\n".join(bib_entries) + ("\n" if bib_entries else "")
     json_path_str = ""
@@ -3292,46 +4050,93 @@ def _execute_single_query(
         "bib_file": bib_path_str,
         "open_meta": open_meta or None,
     }
+    if query_original:
+        summary["query_original"] = query_original
+    if phase:
+        summary["phase"] = phase
+    if label:
+        summary["label"] = label
     if digest_only:
-        summary["digest"] = [
-            {
+        dig_rows = []
+        for it in items:
+            snip, was_tr = _smart_snippet(it.get("abstract") or it.get("tldr") or "")
+            row: dict[str, Any] = {
                 "item_id": it["item_id"],
                 "title": it["title"],
                 "year": it["year"],
+                "venue": it.get("venue", ""),
+                "first_author": _first_author_surname(it),
                 "doi": it["doi"],
                 "source": it["source"],
+                "is_preprint": bool(it.get("is_preprint")),
                 "citations": it["citations"],
-                "snippet": _truncate_text(it["abstract"] or it["tldr"], 280)[0],
+                "abstract_truncated": bool(it.get("abstract_truncated")) or was_tr,
+                "snippet": snip,
             }
-            for it in items
-        ]
-    if return_payload:
-        return summary, exit_code, result_doc, bib_text
-    return summary, exit_code
+            if it.get("publication_date"):
+                row["publication_date"] = it["publication_date"]
+            if it.get("arxiv_id"):
+                row["arxiv_id"] = it["arxiv_id"]
+            if it.get("pmid"):
+                row["pmid"] = it["pmid"]
+            dig_rows.append(row)
+        summary["digest"] = dig_rows
+    return _ret(summary, exit_code, result_doc, bib_text)
 
 
 def _show_items(raw_dir: Path, item_ids: list[str]) -> dict[str, Any]:
     found: dict[str, Any] = {}
-    legacy_candidates: dict[str, list[dict[str, Any]]] = {}
-    for _jf, doc in load_raw_records(raw_dir):
-        items = doc if isinstance(doc, list) else (doc.get("items") or doc.get("results") or [])
-        for it in items:
-            if not isinstance(it, dict):
+    exact_candidates: dict[str, list[dict[str, Any]]] = {}
+    short_candidates: dict[str, list[dict[str, Any]]] = {}
+    req_set = set(item_ids)
+
+    def _scan_docs(docs: list[tuple[Path, Any]]) -> None:
+        for _jf, doc in docs:
+            if isinstance(doc, list):
+                items = doc
+            elif isinstance(doc, dict) and ("items" in doc or "results" in doc):
+                items = doc.get("items") or doc.get("results") or []
+            else:
                 continue
-            iid = _clean_text(it.get("item_id"))
-            if not iid:
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                iid = _clean_text(it.get("item_id"))
+                if not iid:
+                    continue
+                if iid in req_set:
+                    exact_candidates.setdefault(iid, []).append(it)
+                elif "#" in iid:
+                    # Allow short legacy ref (e.g. q1:1 matching q1#2:1) only when no exact ID exists
+                    short_id = re.sub(r"#\d+(?=:)", "", iid)
+                    if short_id in req_set:
+                        short_candidates.setdefault(short_id, []).append(it)
+
+    # Fast path only when every requested ID is attempt-scoped ("#") and matched exactly
+    all_scoped = bool(item_ids) and all("#" in req for req in item_ids)
+    req_prefixes = {req.split(":", 1)[0].split("#", 1)[0] for req in item_ids if ":" in req}
+    fast_docs: list[tuple[Path, Any]] = []
+    if all_scoped and req_prefixes and raw_dir.is_dir():
+        for jf in sorted(raw_dir.glob("*.json")):
+            if jf.name in ("report_spec.json", "run_ledger.json", "evolve_checkpoint.json", "paid_budget_ledger.json"):
                 continue
-            if iid in item_ids:
-                legacy_candidates.setdefault(iid, []).append(it)
-            elif "#" in iid:
-                # Allow short legacy ref (e.g. q1:1 matching q1#2:1) only if unambiguous
-                short_id = re.sub(r"#\d+(?=:)", "", iid)
-                if short_id in item_ids:
-                    legacy_candidates.setdefault(short_id, []).append(it)
+            if any(jf.name.startswith(f"{pfx}-") or jf.name == f"{pfx}.json" for pfx in req_prefixes):
+                try:
+                    loaded = json.loads(jf.read_text(encoding="utf-8-sig"))
+                    if isinstance(loaded, list) or (isinstance(loaded, dict) and ("items" in loaded or "results" in loaded)):
+                        fast_docs.append((jf, loaded))
+                except Exception:  # noqa: BLE001
+                    pass
+    if fast_docs:
+        _scan_docs(fast_docs)
+    if not (all_scoped and all(req in exact_candidates for req in item_ids)):
+        exact_candidates.clear()
+        short_candidates.clear()
+        _scan_docs(load_raw_records(raw_dir))
 
     ambiguous: dict[str, list[str]] = {}
     for req_id in item_ids:
-        cands = legacy_candidates.get(req_id) or []
+        cands = exact_candidates.get(req_id) or short_candidates.get(req_id) or []
         if not cands:
             continue
         distinct_keys = {
@@ -3430,8 +4235,22 @@ def main() -> int:
     parser.add_argument(
         "--queries-file",
         default="",
-        help="Path to JSON array of batch queries [{id, query, mode?, limit?, sources?, sort?, recent_years?}].",
+        help="Path to JSON array (strings or {id, query, ...}) or {\"queries\": [...]} batch queries.",
     )
+    parser.add_argument(
+        "--q",
+        action="append",
+        default=[],
+        help="Repeatable batch query ('id:english keywords' or 'english keywords').",
+    )
+    parser.add_argument(
+        "--snowball",
+        nargs="+",
+        default=None,
+        metavar="ITEM_ID_OR_DOI",
+        help="1-hop citation graph expansion (backward refs + forward citations) from 1-5 seed item_ids or DOIs.",
+    )
+    parser.add_argument("--no-cache", action="store_true", help="Disable public HTTP GET disk cache for this run.")
     parser.add_argument(
         "--backend",
         default="auto",
@@ -3468,6 +4287,10 @@ def main() -> int:
     parser.add_argument("--version", action="store_true", help="Print bear-research-skills script version.")
 
     args = parser.parse_args()
+
+    global _HTTP_CACHE_ENABLED
+    if args.no_cache or args.check:
+        _HTTP_CACHE_ENABLED = False
 
     if args.version:
         print(json.dumps({"ok": True, "version": BEAR_VERSION}))
@@ -3510,6 +4333,54 @@ def main() -> int:
         show_dir = _resolve_default_out_dir(args.out) if args.out else _resolve_default_out_dir("./bear-research-output/.raw")
         print(json.dumps(_show_items(show_dir, args.show), ensure_ascii=False, indent=2))
         return 0
+
+    if args.snowball:
+        out_dir = _resolve_default_out_dir(args.out)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        qid = args.query_id.strip() or (re.sub(r"[^a-zA-Z0-9_-]+", "_", args.prefix).strip("_") or "snowball")
+        if not _QUERY_ID_RE.match(qid):
+            return _invalid_arg(f"Invalid --query-id '{qid}'")
+        sb_resv = _reserve_run_batch(
+            out_dir,
+            [{"id": qid, "query": f"snowball: {', '.join(args.snowball[:5])}", "phase": "snowball"}],
+            time_budget=float(args.time_budget),
+            max_queries=int(args.max_queries),
+            max_total_queries=int(args.max_total_queries),
+            max_total_time=float(args.max_total_time),
+        )
+        if not sb_resv["assigned"]:
+            _finalize_run_batch(out_dir, sb_resv["batch_id"], elapsed_s=time.monotonic() - t_start, executed_count=0, status="budget_exceeded")
+            print(json.dumps({"ok": False, "status": "budget_exceeded", "version": BEAR_VERSION, "query_id": qid, "count": None, "out_dir": str(out_dir)}, ensure_ascii=False, indent=2))
+            return 0
+        load_credentials(args.env_file)
+        sb_deadline = t_start + float(sb_resv["effective_budget"])
+        sb_doc, sb_rc = _run_snowball(
+            args.snowball,
+            out_dir,
+            limit=args.limit,
+            recent_years=args.recent_years,
+            abstract_chars=args.abstract_chars,
+            deadline=sb_deadline,
+            prefix=args.prefix if args.prefix != "search" else qid,
+            query_id=qid,
+        )
+        _finalize_run_batch(
+            out_dir,
+            sb_resv["batch_id"],
+            elapsed_s=time.monotonic() - t_start,
+            executed_count=1,
+            status=str(sb_doc.get("status") or "ok"),
+            query_records=[{
+                "query_id": qid,
+                "attempt_id": sb_doc.get("attempt_id", qid),
+                "query": f"snowball: {', '.join(args.snowball[:5])}",
+                "phase": "snowball",
+                "status": sb_doc.get("status", "ok"),
+                "count": sb_doc.get("count"),
+            }],
+        )
+        print(json.dumps(sb_doc, ensure_ascii=False, indent=2))
+        return sb_rc
 
     if args.check:
         config: dict[str, str] = {}
@@ -3568,7 +4439,7 @@ def main() -> int:
         need_bohr = args.backend in ("auto", "bohr")
         need_sci = args.backend in ("auto", "sci")
         bohr_probe = probe_bohr(mode=args.mode, use_cache=True, deadline=deadline) if need_bohr else {"installed": bool(shutil.which("bohr")), "ready": False, "status": "skipped"}
-        sci_probe = probe_sci_legacy() if need_sci else {"installed": bool(shutil.which("sci")), "ready": False, "status": "skipped"}
+        sci_probe = probe_sci_legacy() if (need_sci and not bohr_probe.get("ready")) else {"installed": bool(shutil.which("sci")), "ready": False, "status": "skipped"}
         cred_probe = probe_credentials(loaded_files, bohr_probe, sci_probe)
         cred_probe["config_file"] = config
         onboarding_info = evaluate_first_run_onboarding(
@@ -3611,6 +4482,9 @@ def main() -> int:
                         allow_cjk=bool(args.allow_cjk),
                         write_outputs=False,
                         return_payload=True,
+                        query_original=_clean_text(ent.get("query_original")),
+                        phase=_clean_text(ent.get("phase")),
+                        label=_clean_text(ent.get("label")),
                     ),
                 )
 
@@ -3701,6 +4575,32 @@ def main() -> int:
                 "query_count": len(ordered),
                 "queries": ordered,
             }
+            # Hoist credential_tiers once and deduplicate repeated digest papers across queries in batch mode
+            hoisted_tiers: dict[str, Any] = {}
+            seen_dig_keys: dict[str, str] = {}
+            for q_row in ordered:
+                qt = q_row.pop("credential_tiers", None)
+                if qt and not hoisted_tiers:
+                    hoisted_tiers = qt
+                if isinstance(q_row.get("digest"), list):
+                    dedup_dig = []
+                    for d_it in q_row["digest"]:
+                        dk = _normalize_doi(d_it.get("doi")) or _clean_text(d_it.get("arxiv_id")).lower() or _clean_text(d_it.get("pmid"))
+                        if dk and dk in seen_dig_keys:
+                            dedup_dig.append({
+                                "item_id": d_it["item_id"],
+                                "duplicate_of": seen_dig_keys[dk],
+                                "title": d_it["title"],
+                                "year": d_it["year"],
+                                "doi": d_it.get("doi", ""),
+                            })
+                        else:
+                            if dk:
+                                seen_dig_keys[dk] = d_it["item_id"]
+                            dedup_dig.append(d_it)
+                    q_row["digest"] = dedup_dig
+            if hoisted_tiers:
+                out_doc["credential_tiers"] = hoisted_tiers
             if onboarding_info.get("notice"):
                 out_doc["first_run"] = onboarding_info["first_run"]
                 out_doc["onboarding_notice"] = onboarding_info["notice"]
@@ -3739,39 +4639,66 @@ def main() -> int:
 
     # Parent supervisor mode: validate queries & CJK BEFORE probing or network
     entries_norm: list[dict[str, Any]] = []
-    is_batch = bool(args.queries_file)
+    is_batch = bool(args.queries_file or args.q)
+    if args.queries_file and args.q:
+        return _invalid_arg("Pass either --queries-file or --q, not both.")
     if is_batch:
-        qfile = Path(args.queries_file)
-        try:
-            batch_raw = json.loads(qfile.read_text(encoding="utf-8-sig"))
-        except Exception as exc:  # noqa: BLE001
-            return _invalid_arg(f"Invalid --queries-file JSON: {exc}")
-        if not isinstance(batch_raw, list) or not batch_raw:
-            return _invalid_arg("--queries-file must contain a non-empty JSON array")
-        for idx, raw_ent in enumerate(batch_raw, start=1):
+        raw_items_list: list[Any] = []
+        if args.queries_file:
+            qfile = Path(args.queries_file)
+            try:
+                batch_raw = json.loads(qfile.read_text(encoding="utf-8-sig"))
+            except Exception as exc:  # noqa: BLE001
+                return _invalid_arg(f"Invalid --queries-file JSON: {exc}")
+            if isinstance(batch_raw, dict) and isinstance(batch_raw.get("queries"), list):
+                raw_items_list = batch_raw["queries"]
+            elif isinstance(batch_raw, list):
+                raw_items_list = batch_raw
+            else:
+                return _invalid_arg("--queries-file must contain a non-empty JSON array or {\"queries\": [...]}")
+            if not raw_items_list:
+                return _invalid_arg("--queries-file must contain a non-empty query list")
+        else:
+            for idx, qspec in enumerate(args.q, start=1):
+                s = str(qspec).strip()
+                m_q = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]{0,63}):\s*(.+)$", s)
+                if m_q and not s.lower().startswith(("http:", "https:", "doi:", "ti:", "au:", "abs:", "cat:", "all:")):
+                    raw_items_list.append({"id": m_q.group(1), "query": m_q.group(2).strip()})
+                else:
+                    raw_items_list.append({"id": f"q{idx}", "query": s})
+
+        for idx, raw_ent in enumerate(raw_items_list, start=1):
+            if isinstance(raw_ent, str):
+                raw_ent = {"id": f"q{idx}", "query": raw_ent}
             if not isinstance(raw_ent, dict):
-                return _invalid_arg(f"Batch entry #{idx} must be a JSON object")
-            qid = _clean_text(raw_ent.get("id")) or f"q{idx}"
-            qtext = _clean_text(raw_ent.get("query"))
+                return _invalid_arg(f"Batch entry #{idx} must be a string or JSON object")
+            safe_ent = {k: v for k, v in raw_ent.items() if k in _ALLOWED_BATCH_KEYS}
+            qid = _clean_text(safe_ent.get("id") or safe_ent.get("query_id")) or f"q{idx}"
+            if not _QUERY_ID_RE.match(qid):
+                return _invalid_arg(f"Invalid query id '{qid}': use 1-64 chars of [A-Za-z0-9._-], starting with alphanumeric.")
+            qtext = _clean_text(safe_ent.get("query"))
             if not qtext:
                 return _invalid_arg(f"Batch entry '{qid}' has empty query")
+            norm_ent = {k: v for k, v in safe_ent.items() if k not in ("id", "query_id", "query")}
+            norm_ent["id"] = qid
+            norm_ent["query"] = qtext
             if not args.allow_cjk and _has_cjk(qtext):
-                entries_norm.append({"id": qid, "query": qtext, "_cjk_invalid": True, **raw_ent})
-            else:
-                entries_norm.append({**raw_ent, "id": qid, "query": qtext})
+                norm_ent["_cjk_invalid"] = True
+            entries_norm.append(norm_ent)
         if all(e.get("_cjk_invalid") for e in entries_norm):
             return _invalid_arg("All batch queries contain CJK characters; rewrite into 3-6 English academic keywords or pass --allow-cjk.")
-        # Reject any CJK query immediately in batch pre-validation if invalid
         cjk_bad = [e["id"] for e in entries_norm if e.get("_cjk_invalid")]
         if cjk_bad:
             return _invalid_arg(f"Batch query(s) {', '.join(cjk_bad)} contain CJK characters; rewrite into English academic keywords or pass --allow-cjk.")
     else:
         if not args.query.strip():
-            parser.error("query is required unless --check, --init-env, --show, --version, or --queries-file is passed")
+            parser.error("query is required unless --check, --init-env, --show, --version, --snowball, --q, or --queries-file is passed")
         qtext = args.query.strip()
         if not args.allow_cjk and _has_cjk(qtext):
             return _invalid_arg("Query contains CJK characters. Rewrite into 3-6 English academic keywords/MeSH terms (or pass --allow-cjk).")
         qid = args.query_id.strip() or (re.sub(r"[^a-zA-Z0-9_-]+", "_", args.prefix).strip("_") or "q1")
+        if not _QUERY_ID_RE.match(qid):
+            return _invalid_arg(f"Invalid --query-id '{qid}': use 1-64 chars of [A-Za-z0-9._-], starting with alphanumeric.")
         entries_norm.append({"id": qid, "query": qtext})
 
     out_dir = _resolve_default_out_dir(args.out)
@@ -3879,6 +4806,8 @@ def main() -> int:
         worker_cmd.append("--reset-onboarding")
     if args.allow_cjk:
         worker_cmd.append("--allow-cjk")
+    if args.no_cache:
+        worker_cmd.append("--no-cache")
 
     popen_kwargs: dict[str, Any] = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if os.name == "nt":  # pragma: no cover
@@ -3904,7 +4833,21 @@ def main() -> int:
                 executed_n = sum(1 for q in (final_doc.get("queries") or []) if q.get("status") not in ("budget_exceeded", "skipped_max_queries"))
             elif final_doc.get("status") == "budget_exceeded":
                 executed_n = 0
-            _finalize_run_batch(out_dir, batch_id, elapsed_s=time.monotonic() - t_start, executed_count=executed_n, status=str(final_doc.get("status") or "ok"))
+            q_records = [
+                {
+                    "query_id": q.get("query_id", ""),
+                    "attempt_id": q.get("attempt_id") or q.get("query_id", ""),
+                    "query": q.get("query", ""),
+                    "query_original": q.get("query_original", ""),
+                    "phase": q.get("phase", ""),
+                    "label": q.get("label", ""),
+                    "status": q.get("status", "ok"),
+                    "count": q.get("count"),
+                }
+                for q in (final_doc.get("queries") or [final_doc])
+                if isinstance(q, dict)
+            ]
+            _finalize_run_batch(out_dir, batch_id, elapsed_s=time.monotonic() - t_start, executed_count=executed_n, status=str(final_doc.get("status") or "ok"), query_records=q_records)
             for tmp_p in (job_path, summary_path):
                 try:
                     if tmp_p.is_file():
@@ -3957,7 +4900,17 @@ def main() -> int:
             "query_count": len(ordered),
             "queries": ordered,
         }
-        _finalize_run_batch(out_dir, batch_id, elapsed_s=time.monotonic() - t_start, executed_count=len(committed), status="budget_exceeded")
+        timeout_q_records = [
+            {
+                "query_id": q.get("query_id", ""),
+                "attempt_id": q.get("attempt_id") or q.get("query_id", ""),
+                "query": q.get("query", ""),
+                "status": q.get("status", "budget_exceeded"),
+                "count": q.get("count"),
+            }
+            for q in ordered
+        ]
+        _finalize_run_batch(out_dir, batch_id, elapsed_s=time.monotonic() - t_start, executed_count=len(committed), status="budget_exceeded", query_records=timeout_q_records)
     else:
         ent = assigned[0]
         aid = ent["attempt_id"]

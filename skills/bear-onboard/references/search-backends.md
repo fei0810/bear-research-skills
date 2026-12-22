@@ -37,13 +37,15 @@
 
 ## 三级渐进式检索架构与 Step 0 探测及首次运行引导
 
-### Step 0：前置探测（严格只读，零副作用）
+### Step 0：前置探测（仅在用户问配置或排查环境时单独调用）
+
+常规文献调研直接开始检索即可，无需先单独跑一次 `--check --digest`：`bear_search.py` 会在批次启动时自动探测可用通道并在响应顶层返回一次 `credential_tiers`。仅当用户明确询问配置或排查连接失败时，单独执行只读体检：
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest
 ```
 
-体检会查询玻尔检索额度，不执行论文检索，不写模板、缓存或登录状态。普通任务首次最多用一句 `onboarding_notice` 说明当前通道，随即执行。不要重复转述、列出缺少的 Key、等用户配置或申请提权。预印本核查使用独立公开源，不要将玻尔就绪说成已经完成核查。优先使用可用的玻尔 CLI，其次兼容旧版 `sci`，也可用公开文献库。是否实际连通，以本次检索结果为准。
+体检会查询玻尔检索额度，不执行论文检索，不写模板、缓存或登录状态。普通任务首次最多用一句说明当前通道，随即执行。不要重复转述、列出缺少的 Key、等用户配置或申请提权。预印本核查使用独立公开源，不要将玻尔就绪说成已经完成核查。优先使用可用的玻尔 CLI，其次兼容旧版 `sci`，也可用公开文献库。是否实际连通，以本次检索结果为准。
 
 **用户主动问设置时**才运行 `--check --onboarding --digest`，根据 `credentials.config_file.status` 区分可读（`readable`）、不存在（`missing`）和不可读（`unavailable`）。无法读取不能推断为没有配置。已就绪时无需额外 Key，网络故障与额度不足不能靠反复登录解决。玻尔可在个人终端运行 `bohr auth login` 用浏览器登录。若需个人 Key，[玻尔账户与安全](https://www.bohrium.com/settings/account)里的 AccessKey 对应 `BOHR_ACCESS_KEY`，[OpenAlex 设置](https://openalex.org/settings/api)对应 `OPENALEX_API_KEY`，都不填在模型的「自有 API」里。
 
@@ -89,12 +91,13 @@ python3 "$SKILL_DIR/scripts/bear_search.py" --check --digest
    - `bear_render.py` 会自动扫描 `.raw/*.json` 进行跨轮关联、全球 DOI/PMID/标题去重并在检索透明度账本保留每轮真实查询与 `mode` 记录。
 2. **三轮递进标准动作**
    - **Round 1（正交广度探路）**：拆解 4–6 个正交英文角度宽扫（`bohr-cli` 下优先用免费快速的 `--mode ultra_low` 或常规 `low`，`--limit 15–20`；开源引擎下多源并发）。
-   - **Round 2（术语雪球校准 ＋ 升档深挖）**：细读 Round 1 返回的 `--digest`，从中提炼真实高相关文献使用的**精准学术术语、核心分子/通路/算法专名、代表性队列名或综述线索**，针对“最核心高价值方向”与“首轮薄弱/零命中缺口”构造 3–5 条精炼查询：
-     - `bohr-cli` 下升档至 **`--mode low`**（带语义重排，`--limit 20`）；若涉及近两年抢发排查，携带 `--recent-years 2`（自动融合 `biorxiv + medrxiv + arxiv` 预印本扫库）。
-     - 开源引擎下换用校准后的 MeSH / 专有术语或定向细分引擎（如 `--sources biorxiv,medrxiv,arxiv` / `pubmed,s2`）二次深挖。
-   - **Round 3（疑难攻坚与靶向补漏，按需触发）**：当核心主张仍缺强证据、正反存在关键未决争议焦点或时间轴仍有大片断层时：先看 `--check` 返回的 `mode_calls` 余量，有余量时对最关键 1–2 个问题升级 **`--mode mid`**（深度评估重排；用户要求极致深度且额度充足时可用 `high`），或改用上位词做最终缺口确认。多轮补搜仍无命中，方才诚实标为“检索缺口 / 未见文献”。
+- **Round 2（术语雪球校准 ＋ 引文滚雪球 `--snowball`）**：细读 Round 1 返回的富化 `--digest`（含 `venue`、`first_author`、`publication_date`、`is_preprint`、`arxiv_id`、`pmid`、`abstract_truncated` 以及保留开头与 `Results/Findings/Conclusions` 尾段的关键摘要片段），通常可直接完成初筛并减少重复 `--show`。结合 Round 1 的高相关结果与精准学术术语构造 3–5 条精炼查询：
+  - `bohr-cli` 语义召回默认每条约返回 5 篇（服务端行为，`--limit` 仅作本地截断），需要更广覆盖与多源共识时可搭配 `--backend open`（按索引家族做 RRF 共识排序，无 `S2_API_KEY` 时默认跳过易限流的 Semantic Scholar）。
+  - 若需沿 Round 1 种子论文做共引与前向施引扩展，可传入 `--snowball`（优先 OpenAlex `referenced_works` 与 `cites:`，不足时回退 PubMed `elink`）。
+  - 近两年抢发排查携带 `--recent-years 2`（自动融合 `biorxiv + medrxiv + arxiv`，bioRxiv/medRxiv 同源单次请求本地分区）。
+- **Round 3（疑难攻坚与靶向补漏，按需触发）**：当核心主张仍缺强证据、正反存在关键未决争议焦点或时间轴仍有大片断层时：先看批次返回的 `credential_tiers` / `mode_calls` 余量，有余量时对最关键 1–2 个问题升级 **`--mode mid`**（深度评估重排；用户要求极致深度且额度充足时可用 `high`），或改用上位词做最终缺口确认。多轮补搜仍无命中，方才诚实标为“检索缺口 / 未见文献”。
 3. **重点文献全文摘要核验**
-   - 对拟标为 `primary: true` 或 `level: 3` 的支柱文献、最危险反证与直接撞车候选，优先运行 `bear_search.py --show <item_id>` 读完整英文摘要后再做分级与中文提炼，避免仅凭短 `snippet` 误判。
+   - 当 `--digest` 显示 `abstract_truncated: true` 且该条目拟标为 `primary: true` 或 `level: 3` 的支柱文献、最危险反证或直接撞车候选时，再用 `bear_search.py --show <item_id>` 读完整英文摘要后再做分级与中文提炼。
 
 ---
 
@@ -112,18 +115,24 @@ python3 "$SKILL_DIR/scripts/bear_search.py" "<english_query>" \
   --prefix r1_q1
 ```
 
-### 同轮多角度批量并发（推荐每轮拆为 `queries_r1.json`、`queries_r2.json`…）
+### 同轮多角度批量并发（支持 `--q` 内联或 `--queries-file` 文件）
 
-同一轮的独立问题放在一个查询文件里，保持每条查询的 ID 和阶段标记稳定。默认并发 3 条，上限 4 条。若某条要用 `recent_years` 补查预印本，且它与主问题同等重要，把它和两条核心查询排在前三位。脚本按文件顺序提交，较慢的请求可以和其他请求同时进行。不要启动多个进程抢跑下一轮，否则不能共享进程内的限速，也可能错过首轮识别出的新术语。
-
-同一目录下的 360 秒累计上限仅覆盖 Bear 检索批次。宿主的其他搜索、模型阅读与写作、文档保存和最终回复均需另计。若有交付时限，按剩余时间决定是否追加可选检索，给写作、校验和回复留出时间。用一次 `--show` 读取多篇关键摘要，能复用的题录不反复搜索。
+同一轮的独立问题既可用可重复 `--q` 内联提交，也可写入 `queries_r1.json`、`queries_r2.json`（兼容 `[...]`、`{"queries": [...]}`、纯字符串数组及 `id` / `query_id`，`query_id` 须符合安全字符规范）。默认并发 3 条，上限 4 条；批处理响应顶层仅返回一次 `credential_tiers`，跨查询重复摘要条目自动以 `duplicate_of` 折叠。若某条要用 `recent_years` 补查预印本，且它与主问题同等重要，把它和两条核心查询排在前三位。脚本按文件顺序提交，较慢的请求可以和其他请求同时进行。不要启动多个进程抢跑下一轮，否则不能共享进程内的限速，也可能错过首轮识别出的新术语。
 
 ```bash
+# 方式一：可重复 --q 内联并发（免写临时 JSON 文件）
+python3 "$SKILL_DIR/scripts/bear_search.py" \
+  --q "cfDNA methylation early colorectal cancer" \
+  --q "circulating tumor DNA stage II colon cancer RCT" \
+  --workers 3 --digest --out "./<slug>/.raw"
+
+# 方式二：查询文件并发（可按需加 --snowball 与 --no-cache）
 python3 "$SKILL_DIR/scripts/bear_search.py" \
   --queries-file "./<slug>/.raw/queries_r1.json" \
-  --workers 3 --digest \
-  --out "./<slug>/.raw"
+  --workers 3 --digest --out "./<slug>/.raw"
 ```
+
+同一目录下的 360 秒累计上限仅覆盖 Bear 检索批次。宿主的其他搜索、模型阅读与写作、文档保存和最终回复均需另计。若有交付时限，按剩余时间决定是否追加可选检索，给写作、校验和回复留出时间。仅对 `abstract_truncated: true` 的核心候选批量调用一次 `--show`，能复用的题录不反复搜索。
 
 查看候选条目全文摘要与元数据：
 

@@ -19,7 +19,7 @@ metadata:
 ## 运行约定
 
 先读取并遵守本技能目录的两份共享规范：
-- 执行 Step 0 环境检测与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：Step 0 `--check --digest` 探测与首次运行引导、渐进式多轮深挖协议 `ultra_low → low → mid` 与**英文检索式**硬约束）。
+- 执行环境说明与构造多轮英文检索前，读取 [references/search-backends.md](references/search-backends.md)（[scripts/bear_search.py](scripts/bear_search.py)：`--q` / `--queries-file` 并发检索、`--snowball` 引文雪球、富化 `--digest`、`bohr-cli` 阶梯升档 `ultra_low → low → mid` 与**英文检索式**硬约束）。
 - 编写 `report_spec.json` 与执行渲染前，读取 [references/output-system.md](references/output-system.md)（[scripts/bear_render.py](scripts/bear_render.py)：`report_spec.json` 深度契约与确定性生成贯通时间脊线报告）。
 - **默认中文与说人话文风**：即使输入只是英文论文标题、DOI、arXiv ID 或英文关键词，报告正文与回复也必须默认用简体中文（论文原标题、专名缩写与 Original Abstract 保留英文）；禁用汇报黑话/工程俚语（赋能、抓手、落盘、兜底、词元等）、空洞过渡语（值得注意的是、综上所述）与超长难句，按 STE 原则一句一事、直写具体对象与数据边界。
 
@@ -27,15 +27,15 @@ metadata:
 
 ## 工作流（首尾锚定 × 中段断层追索）
 
-### 1. Round 1：首尾双端与综述锚定（`queries_r1.json`）
-先运行 `--check --digest`，在 `queries_r1.json` 并发执行：
+### 1. Round 1：首尾双端与综述锚定（`--q` 或 `queries_r1.json`）
+常规任务直接检索，无需先单独跑 `--check --digest`（批次输出自动返回 `credential_tiers`）。并发执行：
 - 早期高被引奠基与演进综述检索（`--sort citations`）
 - 近 2–3 年前沿进展与预印本检索（`--recent-years 3 --sort date`）
 
 ### 2. Round 2–3：关键转折与中间断层补查（`queries_r2.json`）
 审阅首尾结果后，从综述与奠基论文中提取**历史专名、代际方法跃迁词与分支流派名**，发起第 2–3 轮定向深挖（`--mode low` / `mid`）：
 - 专项补查早期到前沿之间的过渡代表作与核心范式拐点；
-- 若某时间段初次出现大片空白，必须换 1 轮过渡术语补查后再决定是否标为 `is_gap: true` 检索断层。重点转折点调用 `--show` 精读摘要。
+- 若某时间段初次出现大片空白，必须换 1 轮过渡术语或 `--snowball` 补查后再决定是否标为 `is_gap: true` 检索断层。仅对 `abstract_truncated: true` 的重点转折点调用 `--show` 精读摘要。
 
 ### 3. 编排时间轴、演进分析与渲染
 在 `report_spec.json` 按年份升序填好 `trace.core_question`、`open_edge`、`gap_summary` 与 `nodes[]`（重要未定论进展标 `"candidate": true`，真缺口标 `"is_gap": true`），并必须补全：
@@ -45,7 +45,7 @@ metadata:
 
 ```bash
 python3 "$SKILL_DIR/scripts/bear_render.py" --init-spec --skill bear-trace --topic "<核心问题>" --out-spec "./<slug>/.raw/report_spec.json"
-python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --lint
+python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json" --fix --lint
 python3 "$SKILL_DIR/scripts/bear_render.py" "./<slug>/.raw/report_spec.json"
 ```
 

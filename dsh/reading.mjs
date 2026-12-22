@@ -107,3 +107,69 @@ export function citations(markdown, excerpt, htmlSelection = false) {
   return [...matches].filter(([,item]) => typeof item?.title === 'string').slice(0, 3)
     .map(([label,item]) => [label, item.title.slice(0, 200), typeof item.doi === 'string' ? item.doi.slice(0, 140) : ''].filter(Boolean).join('  '))
 }
+
+// Self-contained for client-build.mjs: extracts verified Section 6 cards + Original Abstract
+// for up to 3 uniquely matched refs, capped at 2200 chars/paper and 5500 chars total.
+export function evidenceContext(markdown, excerpt, htmlSelection = false) {
+  if (typeof markdown !== 'string' || typeof excerpt !== 'string') return []
+  const ids = new Set(htmlSelection
+    ? Array.from(excerpt.matchAll(/\[(E[1-9]\d{0,3})\]/g), m => m[1])
+    : excerpt.match(/\bE[1-9]\d{0,3}\b/g))
+  const numbers = new Set()
+  for (const match of excerpt.matchAll(/\[([1-9]\d{0,3}(?:,\s*[1-9]\d{0,3})*)\](?!\()/g)) {
+    for (const n of match[1].split(',')) numbers.add(Number(n))
+  }
+  if (!ids.size && !numbers.size) return []
+  const marker = '\n```json\n'
+  const start = markdown.lastIndexOf(marker)
+  if (start < 0) return []
+  const end = markdown.indexOf('\n```', start + marker.length)
+  if (end < 0 || end - start > 1024 * 1024) return []
+  let data
+  try { data = JSON.parse(markdown.slice(start + marker.length, end)).evidence } catch { return [] }
+  if (!Array.isArray(data)) return []
+  const matches = new Map()
+  for (const value of data) {
+    if (typeof value?.id !== 'string') continue
+    const label = numbers.has(value.citation_number) ? '[' + value.citation_number + ']' : ids.has(value.id) ? value.id : ''
+    if (!label) continue
+    matches.set(label, matches.has(label) ? null : value)
+  }
+  const s6Start = markdown.indexOf('\n## 6. ')
+  if (s6Start < 0) return []
+  const s7Start = markdown.indexOf('\n## 7. ', s6Start + 7)
+  const s6 = markdown.slice(s6Start, s7Start > s6Start ? s7Start : markdown.length)
+  const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const out = []
+  let total = 0
+  for (const [label, item] of matches) {
+    if (out.length >= 3 || !item || typeof item.id !== 'string') continue
+    const cands = [item.id]
+    if (Number.isInteger(item.citation_number) && item.citation_number > 0) cands.unshift('[' + item.citation_number + ']')
+    let hit = null
+    for (const tok of cands) {
+      const re = new RegExp('(?:^|\\n)### ' + escRe(tok) + '\\.\\s')
+      const m = re.exec(s6)
+      if (m) {
+        const cardStart = m.index + (m[0].startsWith('\n') ? 1 : 0)
+        const nextIdx = s6.indexOf('\n### ', cardStart + 4)
+        hit = s6.slice(cardStart, nextIdx > cardStart ? nextIdx : s6.length).trim()
+        break
+      }
+    }
+    if (!hit) continue
+    const cleanCard = hit
+      .replace(/<details>\s*<summary>[\s\S]*?<\/summary>/gi, '\n')
+      .replace(/<\/?[^>]+>/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+    const rem = 5500 - total
+    if (rem <= 80) break
+    const cap = Math.min(2200, rem)
+    const clipped = cleanCard.length > cap ? cleanCard.slice(0, cap - 3).trimEnd() + '...' : cleanCard
+    const entry = `[已核验报告卡片与摘要节选 ${label}]\n${clipped}`
+    out.push(entry)
+    total += entry.length
+  }
+  return out
+}

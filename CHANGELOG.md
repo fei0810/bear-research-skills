@@ -2,6 +2,24 @@
 
 Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.6.0 bundles Skills 1.5.0.
 
+## Unreleased
+
+- **`bear_search.py` retrieval, batching and digest**:
+  - Added repeatable `--q` inline batching, flexible `--queries-file` parsing with strict `query_id` validation, `--snowball` 1-hop citation expansion (OpenAlex `referenced_works` and `cites:`, PubMed `elink` fallback), and independent index-family RRF consensus ranking.
+  - Added safe public HTTPS GET disk caching (`--no-cache` and `--check` bypass), gzip compression, 64 KiB streaming byte/decompression caps, Bohr probe caching with `--interval 1s` fallback, concurrent `--recent-years` preprint sweeps, combined CSHL Europe PMC PPR queries, and default skipping of `s2` when no `S2_API_KEY` is configured.
+  - Enriched `--digest` with venue, first author, publication date, preprint flags, IDs, `abstract_truncated`, and opening plus `Results/Conclusions` smart snippets; hoisted `credential_tiers` once per batch and folded duplicate digest items with `duplicate_of`.
+  - Fixed `_execute_single_query` early-return 4-tuple packing, added `10.64898/` preprint detection, and enforced exact-ID precedence plus cross-file ambiguity checks in `_show_items`.
+- **`bear_evolve.py` accuracy and safety**:
+  - Fixed Crossref `include_mailto_ua` forwarding, added DOI mismatch rejection (`id_mismatch`), and gated `is_formal` so `posted-content` preprints are never promoted to `published_confirmed`.
+  - Added direct `fetch_openreview_forum_by_id` with deterministic miss caching, `include_v1=bool(deep_diff)`, bounded TeX bundle extraction (200 members / 3 MiB per file / 12 MiB total), normalized structural diffs (subfigure filtering, `Figure/Fig` and ref-key normalization, non-comparable refs zeroed, false `has_fulltext_both` delta removed), `naacl`/`aistats`/`uai`/`corl` and acronym protection in `_build_evolve_bib`, already-formal entry skipping in `--bib`, `10.64898/` preprint detection, and supervisor `stderr` reporting (`worker_error`).
+- **`bear_render.py` validation, prose fixes and atomic publishing**:
+  - Added `--fix` to normalize narrative em-dashes, stray prose `U+00B7` separators, and common typos without mutating raw paper metadata; calibrated STE prose lint (keeping `品牌势能` and final `——` blocking, softening colliding science terms/typos/cliches/long sentences to warnings, and checking `lang` by document-wide CJK ratio) and scaled richness thresholds for `<=2` distinct papers.
+  - Completed `[E*]` citation closure across `study_design`, `key_findings`, `evolve`, `map`, `trace`, `hubs`, and `scoop`; enforced full 4-axis `axes` validation; prevented `#N` short aliases from colliding with exact `item_id`s; unioned `run_ledger.json` `query_records`; used exact `attempt_id` attribution; rendered Markdown in a single pass; minified Section 8 JSON; and omitted redundant `queries` from `_init_spec_skeleton`.
+  - Hardened two-phase release publishing to flip `.current_release.json` last and automatically prune superseded `.releases/` snapshots matching `_RELEASE_ID_RE`, and added symlink/traversal checks plus `.publish.lock` to `--verify-output` and `--recover-output`.
+- **DSH plugin follow-up context and report center**:
+  - Raised `bear_lookup` `abstractText` cap from 1,050 to 3,500 chars with `abstract_truncated`, added self-contained `evidenceContext()` attaching verified Section 6 cards and abstract excerpts (2,200 chars/paper, 5,500 total) to follow-up drafts, raised `cordis.patch.yml` `--abstract-chars` to 2,500 and `tool-result-pruner` to `65536/45056/16384`.
+  - Added a single 25ms retry on transient `'damaged'` reads during concurrent pointer flips in `dsh/report-data.mjs`, and changed `returnToReport` in `dsh/report-center.mjs` to resolve by directory (`expected.dir`) so updated reports open the latest valid version directly.
+
 ## [DSH 0.6.0](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.0) and [Skills 1.5.0](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.0) (2026-12-18)
 
 正文引用改用普通数字编号，如 `[1, 2]`。每个数字都能跳到对应文献，段落下方不再重复显示引用色块。Markdown 使用相同编号。
