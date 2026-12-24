@@ -41,6 +41,8 @@
 
 ## 安装与停用
 
+本地候选版 `0.6.2-rc.1` 内置 Skills 1.5.1，支持从 `0.3.0-rc.4` 起的 0.3 系列和从 `0.4.0-alpha.1` 起的 0.4 系列。使用 DSH 0.4 时，请在「插件 → 添加插件」中输入本地候选包 `insightpaper-dsh-bear-research-0.6.2-rc.1.tgz` 的完整路径，安装后按提示重启。下方的 0.6.1 安装说明适用于旧宿主。
+
 [Bear Research 0.6.1](https://www.npmjs.com/package/@insightpaper/dsh-bear-research) 内置 Skills 1.5.1，适配 DSH 0.3 系列。首次安装先启动一次 DeepSeek Harness。安装或升级前，保存工作并完全退出 DSH。在 macOS 终端运行以下命令。使用 Web 版时，把命令中的 `desktop` 换成 `web`。
 
 ```sh

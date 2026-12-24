@@ -158,6 +158,13 @@ export function evidenceContext(markdown, excerpt, htmlSelection = false) {
       }
     }
     if (!hit) continue
+    // The short citation already carries the DOI. Keep the title in the
+    // draft and leave links in the source report and abstract untouched.
+    if (typeof item.title === 'string' && typeof item.doi === 'string' && item.doi && item.doi.length <= 140) {
+      // The index normalizes DOI case, while the source URL retains it.
+      hit = hit.replace(/^\*\*标题\*\*：\[(.*)\]\(https:\/\/doi\.org\/(.+)\)$/mi, (line, title, doi) =>
+        title === item.title && doi.toLowerCase() === item.doi.toLowerCase() ? '**标题**：' + title : line)
+    }
     const cleanCard = hit
       .replace(/<details>\s*<summary>[\s\S]*?<\/summary>/gi, '\n')
       .replace(/<\/?[^>]+>/g, '')
