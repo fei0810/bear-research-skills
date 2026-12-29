@@ -420,7 +420,42 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 </style>
 <link rel="stylesheet" href="brand/tokens.css"><link rel="stylesheet" href="brand/brand.css"><link rel="stylesheet" href="brand/study.css">
  <noscript><style>body.kb button:not(#toggle-word-inline),.kb [role=tablist],.kb .kb-js{display:none!important}.kb #toggle-word-inline{pointer-events:none;display:inline;padding:0;border:0}.kb .prompt-pre.is-collapsed{max-height:none}.kb .kb-fallback{display:block}</style></noscript>
- <script defer src="brand/reader.js"></script></head>
+ <script defer src="brand/reader.js"></script><style id="opening-layout">
+.opening{color:var(--kb-ink,var(--ink));min-width:0}
+.opening>*{min-width:0}
+.opening .emblem{display:block;height:auto;max-width:100%;width:108px;object-fit:contain;margin:0}
+body .opening h1{font:600 clamp(31px,3vw,44px)/1.35 "Lantinghei SC","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:-.025em;color:inherit;text-wrap:balance;margin:0;padding:0}
+.opening h1 em{font-style:normal;color:var(--kb-link,var(--blue))}
+body .opening :is(.kb-lead,.lead){color:var(--kb-muted,var(--muted));font:400 17px/1.8 "PingFang SC",system-ui,sans-serif;max-width:40em;letter-spacing:0;margin:12px 0 0;text-wrap:pretty}
+body .opening :is(.links,.kb-actions){display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin:10px 0 0}
+body .opening :is(.links,.kb-actions)>*{font-size:15px;min-height:44px}
+body .opening :is(.links .primary,.kb-actions .kb-go){background:none;color:var(--kb-link,var(--blue));border-radius:0;font-weight:550;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#7398c7;padding:0}
+.opening :is(.primary,.kb-go):hover{text-decoration-thickness:2px}
+@media(max-width:720px){body .opening h1{font-size:clamp(25px,7.1vw,32px);line-height:1.42}body .opening :is(.kb-lead,.lead){font-size:16px;line-height:1.75;margin-top:9px}body .opening :is(.links,.kb-actions){margin-top:5px;gap:0 16px}body .opening :is(.links,.kb-actions)>*{font-size:14px}}
+
+body.kb .opening{width:var(--kb-width);margin-inline:auto}
+body.kb .opening .kb-id{font-size:14px;line-height:1.6;margin:0 0 9px;gap:6px 12px}
+body.kb .opening .kb-id small{font-size:14px}
+body.kb .opening :is(.kb-id,.kb-actions,.kb-lead,.emblem){grid-area:auto}
+body.kb .kb-nav .kb-git{min-height:44px}
+body.kb .kb-nav .kb-git::after{display:none}
+body.kb .kb-nav nav a{min-height:44px}
+@media(max-width:720px){body.kb .kb-nav{padding-block:0;row-gap:0}body.kb .kb-nav nav{padding:0;min-height:44px}body.kb .kb-nav .kb-sign{min-height:49px}body.kb .kb-kicker{gap:3px 10px;font-size:14px;line-height:1.65}}
+
+body.kb.study .opening{display:grid;grid-template-columns:90px 32% 1fr;gap:25px;align-items:center;padding:38px 0 25px}
+body.kb.study .opening .kb-lead,body.kb.study .opening .kb-actions{margin:0}
+.kb.study #router .scen-tab{min-height:46px}.kb.study #router .kb-kicker{margin:0}.kb.study .router-card{min-width:0}.kb.study #router .router-note{margin-bottom:0}
+@media(min-width:910px){
+body.kb.study #router{display:grid;grid-template-columns:28% minmax(0,1fr);gap:19px 28px;padding:23px 0 17px}
+.kb.study #router>.kb-kicker,.kb.study #router>.kb-caption{grid-column:1/-1}
+.kb.study #router .scen-tabs{display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0}
+.kb.study #router .scen-tab{text-align:left;padding:15px 10px 15px 18px;flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px}
+.kb.study #router .scen-tab[aria-pressed=true]{box-shadow:inset 3px 0 var(--kb-orange)}
+.kb.study #router .router-card{margin:0;border-radius:0;align-self:start}.kb.study #router .router-res{display:block}.kb.study #router .router-cmd-wrap{margin-top:16px}
+}
+@media(max-width:909px){body.kb.study .opening{grid-template-columns:74px 1fr;gap:10px 16px;padding:22px 0 8px}body.kb.study .opening>div:last-child{grid-column:1/-1}.kb.study .opening .kb-id{margin-bottom:4px}.kb.study #router{padding-top:13px}.kb.study #router .scen-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}.kb.study #router .scen-tab{padding:10px 6px}.kb.study #router .scen-tab strong{font-size:15px}.kb.study #router .scen-tab span{font-size:13px;line-height:1.6}.kb.study #router .router-card{padding:14px}}
+</style>
+</head>
 <body class="kb study">
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
   <defs>
@@ -440,10 +475,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 
 <main class="wrap">
   <!-- 01　Hero & Video Theater -->
-  <section class="kb-mast"><p class="kb-id">文献调研<small>Skills 与 DSH 插件</small></p>
- <h1 id="hero-h1">刚进一个新领域，<br><em>先读哪几篇</em>？</h1><p class="kb-lead">从一个问题出发，选一种查文献的方法。打开对应的公开报告，看看哪些论文值得先读，哪条线索还需要追问。</p>
- <div class="kb-actions"><a href="#router" class="kb-go">按问题选方法<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v15M4 11l6 6 6-6"/></svg></a><a class="kb-second" href="#films">看操作演示</a></div>
- <img src="brand/book.webp" width="355" height="316" class="kb-mascot" alt=""></section><section class="panel" id="router" aria-labelledby="router-h">
+  <section class="opening"><img src="brand/book.webp" width="355" height="316" class="kb-mascot emblem" alt=""><div><p class="kb-id">文献调研<small>Skills 与 DSH 插件</small></p><h1 id="hero-h1">你在查什么？</h1></div><div><p class="kb-lead">从一个问题出发，选一种查文献的方法。可以直接打开带引用的报告，也可以带着指令开始自己的调研。</p><div class="kb-actions"><a href="#router" class="kb-go">选择研究对象</a><a class="kb-second" href="#films">看操作演示</a></div></div></section><section class="panel" id="router" aria-labelledby="router-h">
     <p class="kb-kicker"><b id="router-h">选择调研方法</b>从四类问题里选一个，再看对应的报告。</p><div class="scen-tabs" role="group" aria-label="选择研究对象">
       <button type="button" class="scen-tab" data-scen="field" aria-pressed="true">
         <strong>一个新领域 / 概念</strong>
