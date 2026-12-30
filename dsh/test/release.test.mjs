@@ -77,10 +77,14 @@ test('offline DSH install, isolated session, nine strict reports and removal', {
   writeFileSync(join(local, 'SKILL.md'), '---\nname: bear-research\ndescription: local version\n---\nLocal test only.')
   const patch = join(cwd, 'inspect.yml')
   writeFileSync(patch, JSON.stringify([{ insert: [{ id: 'bear-test', name: join(root, 'dsh/test/inspect.mjs') }] }]))
-  const inspect = installed => run('dsh', ['web', '--patch', patch, '--no-open', '--port', '0'],
-    { BEAR_TEST_INSTALLED: installed ? '1' : '0' })
+  const inspect = (installed, expected = '') => run('dsh', ['web', '--patch', patch, '--no-open', '--port', '0'],
+    { BEAR_TEST_INSTALLED: installed ? '1' : '0', BEAR_TEST_DEFAULT: expected })
+  const clean = inspect(false)
+  assert.match(clean, /BEAR_DSH_OK removed/)
+  const baseline = clean.match(/BEAR_HOST_DEFAULT ([\w.-]+)/)?.[1]
+  assert(baseline, 'Missing clean host preset')
   run('dsh', ['plugin', '--profile', 'web', 'add', '--offline', tgz])
-  assert.match(inspect(true), /BEAR_DSH_OK installed/)
+  assert.match(inspect(true, baseline), /BEAR_DSH_OK installed/)
   const fixtures = join(root, 'tests/fixtures')
   const specs = JSON.parse(readFileSync(join(fixtures, 'all_skill_specs.json')))
   assert.deepEqual(Object.keys(specs).sort(), executors)
@@ -107,5 +111,5 @@ test('offline DSH install, isolated session, nine strict reports and removal', {
     }
   }
   run('dsh', ['plugin', '--profile', 'web', 'remove', manifest.name])
-  assert.match(inspect(false), /BEAR_DSH_OK removed/)
+  assert.match(inspect(false, baseline), /BEAR_DSH_OK removed/)
 })

@@ -1,6 +1,12 @@
 # Changelog
 
-Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.6.1 bundles Skills 1.5.1.
+Bear Research for DSH and Bear Research Skills are versioned separately. DSH 0.6.2 bundles Skills 1.5.2.
+
+## [DSH 0.6.2](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.2) and [Skills 1.5.2](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.2) (2026-12-30)
+
+* Support both session-relative and location-based workspace file APIs, including Blob reads on DSH 0.4. Verify that plugin installation and removal preserve the host's own default mode.
+* Preserve comparisons in search abstracts and follow-up excerpts. Reserve room for each original abstract within the existing limits and identify missing abstracts and AI summaries.
+* Check explicit sample counts against each paper's abstract and flag mismatched follow-up times and endpoints in noninferiority claims. These checks do not establish that a paper supports every interpretation.
 
 ## [DSH 0.6.1](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.1) and [Skills 1.5.1](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.1) (2026-12-22)
 

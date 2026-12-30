@@ -1,5 +1,5 @@
 import { apply, search } from '../index.mjs'
-import { readEvent, shortContext, citations } from '../reading.mjs'
+import { readEvent, shortContext, citations, evidenceContext } from '../reading.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -72,4 +72,35 @@ test('numeric references require a complete label and an explicit, unique index 
   const md = '\n```json\n'+JSON.stringify({evidence})+'\n```'
   assert.deepEqual(citations(md,'2年RFS[1, 2] [1] [3] [6]',true),['[1]  First','[2]  Second'])
   assert.deepEqual(citations(md,'HR1.0 1E3 [2, [1](url)',true),[])
+})
+
+test('preserve comparisons and reserve original abstracts across three long cards', () => {
+  const evidence = [1,2,3,4].map(n => ({ id: 'E'+n, citation_number:n, title:'Paper '+n }))
+  const card = n => '\n### ['+n+']. Paper\nP<0.001, BMI<=40, 0.2 < x > 0.1\n' +
+    'analysis '.repeat(440) + '\n<details>\n<summary>Original Abstract</summary>\n\n' +
+    '**中文要点补充**：这是解读。\n\n**Original Abstract**：Result '+n+' P<0.02 and n>10. ' +
+    'a'.repeat(3500) + '\n</details>\n'
+  const md = '\n## 6. Papers\n' + [1,2,3,4].map(card).join('') + '\n## 7. Queries\n\n```json\n' +
+    JSON.stringify({evidence}) + '\n```'
+  const cards = evidenceContext(md, '[1, 2, 3, 4]', true)
+  assert.equal(cards.length, 3)
+  assert(cards.join('\n\n').length <= 5500)
+  cards.forEach((s,i) => {
+    assert(s.length <= 2200)
+    assert(s.includes('P<0.001, BMI<=40, 0.2 < x > 0.1'))
+    assert(s.includes('**Original Abstract**：Result '+(i+1)+' P<0.02 and n>10.'))
+    assert(!s.includes('<details>'))
+  })
+  const ai = evidenceContext(md.replace('**Original Abstract**', '**[AI TLDR]**'), '[1]', true)[0]
+  assert(ai.includes('未提供原文摘要') && ai.includes('AI TLDR'))
+  assert(!ai.includes('**Original Abstract**'))
+  assert(evidenceContext(md.replace(/<details>[\s\S]*?<\/details>/,''), '[1]', true)[0].includes('未提供原文摘要'))
+  assert.deepEqual(evidenceContext(md, '[12]', true), [])
+})
+
+test('lookup keeps numeric comparisons before markup', async () => {
+  const data = await search('Trial', AbortSignal.timeout(1000), async () => Response.json({
+    resultList:{result:[{abstractText:'<p>P<0.001 and BMI<=40</p><p>n>10</p>'}]}
+  }))
+  assert.match(data.results[0].abstract, /P<0\.001 and BMI<=40\s+n>10/)
 })

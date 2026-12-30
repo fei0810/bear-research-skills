@@ -10,7 +10,7 @@
 
 ## 对报告中的一句话提问
 
-选中报告正文，确认顶部引文，点「追问选段」。没选文字时点「追问报告」，只带入报告开头。插件把标题及最多 1200 个字符的选段或 700 个字符的开头节选填入 DSH 的「Bear Research 报告追问」会话。选段中完整选中的文献编号会显示为 `[E1]` 这样的标记，即使前面紧挨着英文或数字。若编号能在报告索引中唯一匹配，草稿还会带上最多三条论文题名及可用 DOI，并附带第 6 节中对应已核验报告卡片与英文原文摘要节选（单篇最多 2200 字，总计最多 5500 字，明确标注非全文）。题录用于定位论文，核对具体数值时请以附带节选或原文为准。原始检索记录和 BibTeX 选段不作此匹配。发送前可查看、删改和补充问题，已有草稿不会被覆盖。发送后这些文字会按 DSH 的设置交给所选模型并进入会话历史。模型无法从追问模式直接读工作区，涉及其他段落请一并提供。
+选中报告正文，确认顶部引文，点「追问选段」。没选文字时点「追问报告」，只带入报告开头。插件把标题及最多 1200 个字符的选段或 700 个字符的开头节选填入 DSH 的「Bear Research 报告追问」会话。选段中完整选中的文献编号会显示为 `[E1]` 这样的标记，即使前面紧挨着英文或数字。若编号能在报告索引中唯一匹配，草稿还会带上最多三条论文题名及可用 DOI，并附带第 6 节中对应报告卡片及可用的英文原文摘要节选（单篇最多 2200 字，总计最多 5500 字，明确标注非全文）。没有原文摘要时会明确说明，AI TLDR 单独标注。题录用于定位论文，核对具体数值时请以附带节选或原文为准。原始检索记录和 BibTeX 选段不作此匹配。发送前可查看、删改和补充问题，已有草稿不会被覆盖。发送后这些文字会按 DSH 的设置交给所选模型并进入会话历史。模型无法从追问模式直接读工作区，涉及其他段落请一并提供。
 
 本插件在追问模式只允许一个公开检索工具。需要补充来源时，模型每轮最多向 Europe PMC 发送一次检索式，取回至多五条题录和摘要节选。该库以生命科学和医学为主，其他领域可能找不到合适的论文。请勿将敏感内容用于联网检索。模型可能看见 DSH 额外提供的工具名称，但插件在执行前拦截其他工具。通过追问入口不会运行调研技能、写文件或启动报告。普通「文献调研」会话仍具有执行技能、联网检索、写文件等能力，受 DSH 权限设置约束。
 
@@ -41,26 +41,20 @@
 
 ## 安装与停用
 
-本地候选版 `0.6.2-rc.1` 内置 Skills 1.5.1，支持从 `0.3.0-rc.4` 起的 0.3 系列和从 `0.4.0-alpha.1` 起的 0.4 系列。使用 DSH 0.4 时，请在「插件 → 添加插件」中输入本地候选包 `insightpaper-dsh-bear-research-0.6.2-rc.1.tgz` 的完整路径，安装后按提示重启。下方的 0.6.1 安装说明适用于旧宿主。
+Bear Research 0.6.2 内置 Skills 1.5.2，兼容 DSH `^0.3.0-rc.4 || ^0.4.0-alpha.1`。在 macOS 上先启动一次 DeepSeek Harness，保存工作并完全退出。确认终端可以运行 `dsh`。Web 版把命令里的 `desktop` 换成 `web`。
 
-[Bear Research 0.6.1](https://www.npmjs.com/package/@insightpaper/dsh-bear-research) 内置 Skills 1.5.1，适配 DSH 0.3 系列。首次安装先启动一次 DeepSeek Harness。安装或升级前，保存工作并完全退出 DSH。在 macOS 终端运行以下命令。使用 Web 版时，把命令中的 `desktop` 换成 `web`。
+如果安装过 0.6.0 或更早的无作用域离线包，先运行 `dsh plugin --profile desktop remove dsh-bear-research`。原有报告和检索密钥会保留。已经使用 `@insightpaper/dsh-bear-research` 的用户可直接升级。
 
-```sh
-dsh plugin --profile desktop add @insightpaper/dsh-bear-research
-```
-
-**从旧版离线包切换到 npm** 时，先运行 `dsh plugin --profile desktop remove dsh-bear-research`，再执行上面的安装命令。两个包名不同，请勿在同一配置中同时安装。已有报告和检索密钥会保留。
-
-重开 DSH，在「插件」中确认启用，再新建会话。需要固定版本时，在包名后加 `@0.6.1`。可在插件页停用，或完全退出后运行 `dsh plugin --profile desktop remove @insightpaper/dsh-bear-research` 卸载 npm 版。已生成的报告仍保存在工作区，普通模式中自行安装的同名技能不受影响。
-
-### 从 GitHub 离线安装
-
-无法访问 npm 时，可选用 [GitHub 0.6.1 离线版](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.1)。该离线包与 npm 同为 `@insightpaper/dsh-bear-research`。若此前装过 `0.6.0` 及更早的 GitHub 旧离线包 `dsh-bear-research`，请先运行 `dsh plugin --profile desktop remove dsh-bear-research`。将 `insightpaper-dsh-bear-research-0.6.1.tgz` 和 `SHA256SUMS` 放在同一个新目录，保留原名，在该目录执行以下命令。
+从 [GitHub 发布页](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.2) 下载 [0.6.2 安装包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.2/insightpaper-dsh-bear-research-0.6.2.tgz) 和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.2/SHA256SUMS)。保留原名，放在同一个新目录中，在该目录执行以下命令。
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&
-dsh plugin --profile desktop add --offline "$PWD/insightpaper-dsh-bear-research-0.6.1.tgz"
+dsh plugin --profile desktop add --offline "$PWD/insightpaper-dsh-bear-research-0.6.2.tgz"
 ```
+
+如果 [npm 版本列表](https://www.npmjs.com/package/@insightpaper/dsh-bear-research?activeTab=versions)中已有 0.6.2，也可以运行 `dsh plugin --profile desktop add @insightpaper/dsh-bear-research@0.6.2`。DSH 0.4 不兼容插件 0.6.1。
+
+重启 DSH，在「插件」中确认启用。停用可在插件页操作。卸载前请完全退出，再运行 `dsh plugin --profile desktop remove @insightpaper/dsh-bear-research`。报告仍保存在工作区，独立安装的技能不受影响。
 
 ## 检索资源与密钥
 
@@ -68,7 +62,7 @@ dsh plugin --profile desktop add --offline "$PWD/insightpaper-dsh-bear-research-
 
 保存不联网验证。请在「文献调研」工具栏选择「环境体检」核对当前进程识别到的来源。个人文件受限时可继续使用公开检索。配置密钥后，论文版本追踪首次需要用 Exa 或 Parallel 补查时，由本机系统窗口请求一次长期授权。保存密钥不会自动授权。macOS 请填数字 `1`，再点「同意并记住」。授权覆盖两家服务的网页检索和正文提取，包括以后新增或更换的密钥，费用按服务商套餐计算。同一账户、同一配置目录下的 DSH 和独立 Skills 共用授权，以后不再询问。取消、超时或无法弹窗时，本轮停止付费。在「检索资源与密钥」可撤销授权，密钥会保留。指定 `--no-paid` 可仅对当前任务停用付费。支持 macOS、Windows 和带 `/usr/bin/zenity` 的 Linux 图形桌面。报告追问仍只可补查 Europe PMC。
 
-独立 Skills 1.5.1 和插件内置技能在同一系统账户、同一配置目录下自动读取本机明文文件 `~/.bear-research/retrieval-keys.json`。支持通过绝对路径 `BEAR_STATE_DIR` 切换目录。macOS 和 Linux 保存时使用 0600 权限，同一用户运行的程序可能读取文件。不回显已保存的值。按服务优先使用环境变量、显式 `--env-file`，然后读此页配置，再尝试原有个人 `.env`。移除时只清空本页对应字段。卸载前可按需移除，卸载本身保留共享设置。独立 Skills 请同时升级到 1.5.1。
+独立 Skills 1.5.2 和插件内置技能在同一系统账户、同一配置目录下自动读取本机明文文件 `~/.bear-research/retrieval-keys.json`。支持通过绝对路径 `BEAR_STATE_DIR` 切换目录。macOS 和 Linux 保存时使用 0600 权限，同一用户运行的程序可能读取文件。不回显已保存的值。按服务优先使用环境变量、显式 `--env-file`，然后读此页配置，再尝试原有个人 `.env`。移除时只清空本页对应字段。卸载前可按需移除，卸载本身保留共享设置。独立 Skills 请同时升级到 1.5.1。
 
 ## 环境、费用与数据
 

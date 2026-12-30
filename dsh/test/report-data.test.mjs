@@ -111,3 +111,38 @@ test('preview pins both the previous and the bundled renderer, with no wildcard 
   ])
   assert(!/unsafe-inline|unsafe-eval|https?:|\*/.test(policy))
 })
+
+test('workspace locations stay inside the selected session and never retry permission failures', async () => {
+  const data = release('报告/')
+  const requests = []
+  const files = {
+    async search(sid, location, req, abort) {
+      requests.push(location)
+      if (!abort) return { ok:false, error:{ code:'gateway/input-invalid', message:'wire field "location" failed' } }
+      assert.equal(sid, 'sample')
+      assert.equal(abort, signal)
+      assert.deepEqual(location, { path:'/work', hostId:'selected' })
+      return {ok:true,value:{matches:Object.keys(data).filter(p=>p.includes(req.query)).map(path=>({type:'file',path}))}}
+    },
+    async readBytes(sid, location) {
+      assert.equal(sid, 'sample')
+      assert.equal(location.hostId, 'selected')
+      assert(location.path.startsWith('/work/报告/'))
+      const path = location.path.slice(6)
+      assert(Object.hasOwn(data, path))
+      return {ok:true, value:{eof:true,data:new Blob([data[path]])}}
+    }
+  }
+  const reader = createReportReader(files, 'sample', executors, undefined, {path:'/work', hostId:'selected'})
+  const { rows } = await reader.scan(signal)
+  assert.equal(rows.length, 1)
+  assert.equal(await reader.open(rows[0],'report.md', signal), data['报告/report.md'])
+  assert.equal(requests.filter(r=>!r.path).length, 1)
+  let denied = 0
+  const blocked = createReportReader({search: async () => {
+    denied++
+    return {ok:false,error:{code:'gateway/permission-denied',message:'location denied'}}
+  }}, 'sample', executors, undefined, {path:'/work'})
+  await assert.rejects(blocked.scan(signal), /unavailable/)
+  assert.equal(denied, 1)
+})

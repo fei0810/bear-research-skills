@@ -108,7 +108,7 @@ def check(page, scheme, shots):
     for text in ("继续",):
         if page.get_by_text(text, exact=True).count():
             page.get_by_text(text, exact=True).last.click()
-    page.get_by_text("标准模式", exact=True).last.click()
+    page.get_by_title("选择新任务的会话模式", exact=True).click()
     page.get_by_text("Bear Research 文献调研", exact=True).last.click()
     if not page.get_by_text("报告中心", exact=True).count():
         page.get_by_text("更多", exact=True).first.click()

@@ -10,7 +10,7 @@ license: MIT AND CC-BY-NC-SA-4.0
 compatibility: "Requires Python 3.9+ (standard library only) and internet access. Optional: bohr-cli (@dptech-corp/bohr-cli) for deeper semantic retrieval."
 metadata:
   author: 熊言熊语
-  version: "1.5.1"
+  version: "1.5.2"
 ---
 
 # bear-support — 正面文献支撑检索与强度分级
@@ -43,6 +43,7 @@ metadata:
 ### 4. 深度综合、强度分级与报告生成
 按 `strong`（`level: 3`，研究对象/变量/结论直接一致）、`medium`（`level: 2`，方向一致但场景迁移）、`weak`（`level: 1`，原理或背景提示）三档分级，并在 `kind` 标 `direct` / `partial` / `indirect`。写入 `./<slug>/.raw/report_spec.json` 时必须补全：
 - **单篇精读**：每篇填写 `study_design`、`key_findings`（2–4 条）与 `implication`（2–4 句说明为何支撑主张及边界）。
+- 写首屏结论前，逐句核查样本量、研究对象、终点、时间及检验类型，附对应文献编号。将随访观察与预设检验分开陈述，不能把相近结果写成已证明等效或非劣效。
 - **深度综述（`synthesis`）**：按各原子主张（`C1..C4`）分析证据链厚度、临床/机理证据落差与局限。
 - **行动方案（`actions`）与研究方向（`research_directions`）**：给出论文 Introduction / Methods / Discussion 的具体引证编排步骤，以及针对“仅获部分支撑”主张的补强实验方向。
 

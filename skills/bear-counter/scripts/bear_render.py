@@ -728,6 +728,84 @@ def _check_citation_refs(
             })
 
 
+# These checks catch specific transcription and inference errors, not entailment.
+# Always use the raw abstract for the cited paper, never authored notes or TLDRs.
+_SAMPLE_COUNT = re.compile(
+    r"(?<![\d.])(\d+)\s*(?:例|名|人(?!年|次|份|工)|(?:patients|participants|subjects)\b)"
+    r"|(?<![a-z0-9_])n\s*=\s*(\d+)(?!\d|\.\d)", re.I,
+)
+_FOLLOWUP = re.compile(r"(?<![\d.])(\d+|[一二两三四五六七八九十])\s*(?:年|[- ]?years?\b)", re.I)
+_NI = re.compile(r"非劣效|不劣效|non[- ]?inferior(?:ity)?\b", re.I)
+_OUTCOMES = (
+    re.compile(r"总生存|overall survival|\bOS\b", re.I),
+    re.compile(r"无复发生存|recurrence[- ]free survival|\bRFS\b", re.I),
+    re.compile(r"无病生存|disease[- ]free survival|\bDFS\b", re.I),
+)
+
+
+def _years(text: str) -> list[str]:
+    digits = dict(zip("一二两三四五六七八九十", "1 2 2 3 4 5 6 7 8 9 10".split()))
+    return [digits.get(x, x) for x in _FOLLOWUP.findall(text)]
+
+
+def _check_evidence_claims(spec: dict[str, Any], errors: list, warnings: list) -> None:
+    papers = {e["id"]: e["abstract_en"] for e in spec["evidence"]}
+    fields = _collect_prose_fields(spec, spec["evidence"], spec["synthesis"], [], [])
+    for i, theme in enumerate(spec["synthesis"]["themes"], 1):
+        for j, text in enumerate(theme["takeaways"], 1):
+            fields.append((f"synthesis.themes[{i}].takeaways[{j}]", text, 0))
+    for i, ev in enumerate(spec["evidence"], 1):
+        fields.append((f"evidence[{i}].abstract_zh", ev["abstract_zh"], 0))
+
+    def normalized(text: str) -> str:
+        return re.sub(r"(?<=\d)[,，](?=\d{3}(?!\d))", "", text)
+
+    numbers = {eid: set(re.findall(r"(?<![\d.])\d+(?!\d|\.\d)", normalized(abstract)))
+               for eid, abstract in papers.items()}
+    for field, text, _ in fields:
+        card = re.match(r"evidence\[(\d+)\]", field)
+        for sentence in re.split(r"(?<=[。！？；;])|(?<=\.)\s+(?=[A-Z])", text):
+            refs = ([spec["evidence"][int(card[1]) - 1]["id"]] if card
+                    else list(dict.fromkeys(_EID_CITE_RE.findall(sentence))))
+            # Do not assign the denominator of a pooled statement to one paper.
+            if len(refs) == 1 and refs[0] in numbers:
+                counts = {a or b for a, b in _SAMPLE_COUNT.findall(normalized(sentence))}
+                for number in sorted(counts - numbers[refs[0]]):
+                    errors.append({
+                        "field": field, "error": f"{refs[0]} 原始摘要中找不到人数 {number}",
+                        "fix": "核对人群、分母和样本量。若原始摘要未提供，请删去人数并注明未披露。",
+                    })
+            if not _NI.search(sentence):
+                continue
+            for clause in re.split(r"[，,]|(?:但是|然而|但|而在)", sentence):
+                match = _NI.search(clause)
+                years = _years(clause)
+                if not match or not years:
+                    continue
+                if re.search(r"未|不支持|不足|不能|不可|尚无|无法|是否|假设|拟检验|有待|未能|并非|"
+                             r"\b(?:not|failed|whether|unable|without)\b", clause, re.I):
+                    continue
+                year = years[-1]
+                endpoints = [p for p in _OUTCOMES if p.search(clause)]
+                candidates = [
+                    part for ref in refs for part in re.split(r"(?<=[.!?;])\s+", papers.get(ref, ""))
+                    if year in _years(part) and all(p.search(part) for p in endpoints)
+                    and not re.search(r"\b(?:not|failed|unable|didn't)\b.{0,65}non[- ]?inferior", part, re.I)
+                ]
+                if any(_NI.search(s) and not re.search(
+                    r"non[- ]?inferior(?:ity)?.{0,50}\b(?:not|failed|unconfirmed)\b", s, re.I
+                ) for s in candidates):
+                    continue
+                if any("without compromising" in s.lower() for s in candidates):
+                    warnings.append({"field": field, "warning": "摘要仅称未损害结局，须查原文确认非劣效界值。"})
+                    continue
+                errors.append({
+                    "field": field,
+                    "error": f"缺少对应 {year} 年随访时间及结局的非劣效依据 ({', '.join(refs) or '未标引文'})",
+                    "fix": "给出该句对应的文献编号，区分预设检验与随访观察。结果相近不能直接写成非劣效。",
+                })
+
+
 def validate_and_hydrate(
     spec: dict[str, Any], raw_dir: Path, allow_minimal: bool = False, mode: str = "final"
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
@@ -1640,6 +1718,7 @@ def validate_and_hydrate(
     hydrated["date"] = _clean(spec.get("date")) or dt.date.today().isoformat()
 
     if not (is_minimal or is_draft) and hydrated_evidence:
+        _check_evidence_claims(hydrated, errors, warnings)
         style_errs, style_warns = _lint_prose_style(hydrated, hydrated_evidence, hydrated_syn, hydrated_actions, hydrated_dirs, mode=mode)
         errors.extend(style_errs)
         warnings.extend(style_warns)
@@ -2994,7 +3073,8 @@ def _render_folio(
             parts.append(f'<p><strong>Original Abstract:</strong> {_esc(ev["abstract_en"])}</p>')
         elif ev.get("tldr_en"):
             parts.append(f'<p><strong>[AI TLDR]:</strong> {_esc(ev["tldr_en"])}</p>')
-        abs_html = f'<details class="abs-fold"><summary>英文原文摘要 / 中文要点</summary><div class="abs-body">{"".join(parts)}</div></details>'
+        label = "英文原文摘要 / 中文要点" if ev.get("abstract_en") else ("AI TLDR（无原文摘要）" if ev.get("tldr_en") else "中文要点（无原文摘要）")
+        abs_html = f'<details class="abs-fold"><summary>{label}</summary><div class="abs-body">{"".join(parts)}</div></details>'
 
     return (
         f'<details class="folio" id="{_esc(eid)}" data-kind="{_esc(ev["kind"])}" data-cat="{_esc(ev["category"])}" '
@@ -4225,7 +4305,7 @@ def render_html_report(
 </nav>
 <main class="sheet" data-skill="{_esc(skill)}">
   {_render_masthead(spec)}
-  {_render_scope_notices_html(spec)}
+{_render_scope_notices_html(spec)}
   {_render_verdict(spec, valid_eids)}
   {body_html}
   {actions_html}
@@ -4274,7 +4354,7 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
     ]
     for b in spec["search_backends"]:
         fm_lines.append(f'  - {json.dumps(b, ensure_ascii=False)}')
-    fm_lines.append('source_policy: "All papers, authors, and claims come strictly from verified raw search records."')
+    fm_lines.append('source_policy: "Bibliographic metadata comes from search records. Interpretations require source review."')
     fm_lines.append("queries:")
     for q in queries:
         rc_fm = "null" if q.get("result_count") is None else str(q["result_count"])
@@ -4296,7 +4376,7 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         "\n".join(fm_lines),
         f'# {spec["topic"]}\n',
         f'> 一句话结论：{verdict_title}',
-        f'> 可信边界：所有结果来自本次真实文献检索（{backends_str}）；未检索到的内容没有补写。\n',
+        f'> 可信边界：题录来自本次检索（{backends_str}）。报告解读仍须对照原文核实。\n',
     ]
     if spec.get("mode") == "partial":
         md.append('> **部分结果模式（`--partial`）**：受时间预算或上游检索阶段中断影响，本报告仅汇总已落盘的阶段结果，未完成检索的空阶段均如实标注。\n')
@@ -4495,7 +4575,8 @@ def render_markdown_report(spec: dict[str, Any]) -> str:
         if e.get("response"):
             md.append(f'**审稿回应与实验预案**：{e["response"]}')
         if e.get("abstract_en") or e.get("tldr_en") or e.get("abstract_zh"):
-            md.append("\n<details>\n<summary>英文原文摘要（Original Abstract）</summary>\n")
+            label = "英文原文摘要（Original Abstract）" if e.get("abstract_en") else ("AI TLDR（无原文摘要）" if e.get("tldr_en") else "中文要点（无原文摘要）")
+            md.append(f"\n<details>\n<summary>{label}</summary>\n")
             if e.get("abstract_zh"):
                 md.append(f'**中文要点补充**：{e["abstract_zh"]}\n')
             if e.get("abstract_en"):
