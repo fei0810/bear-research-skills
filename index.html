@@ -519,7 +519,7 @@ body.kb.study #router{display:grid;grid-template-columns:28% minmax(0,1fr);gap:1
       </div>
       <p class="router-note">拿不准时，直接对 AI 说 <code>/bear-research 我想调研……</code>，路由入口会在最多 1 轮澄清后自动交接给对应技能。</p>
     </div>
-  <p class="kb-caption">也可以直接读一份报告　<a href="cases/bear-onboard/report.html">铜基电催化入门</a>　<a href="cases/bear-support/report.html">寻找支持证据</a></p></section><section class="kb-unit kb-rule" id="films"><h2 class="kb-title">读到一半，怎么接着问？</h2><p class="kb-caption">前两段在模拟工作区操作 DSH 插件候选版 0.6.2-rc.1，未发送提问。后两段直接操作公开报告。当前安装版为 0.6.1。</p><div class="theater" aria-label="短片剧场">
+  <p class="kb-caption">也可以直接读一份报告　<a href="cases/bear-onboard/report.html">铜基电催化入门</a>　<a href="cases/bear-support/report.html">寻找支持证据</a></p></section><section class="kb-unit kb-rule" id="films"><h2 class="kb-title">读到一半，怎么接着问？</h2><p class="kb-caption">前两段在模拟工作区操作 DSH 插件候选版 0.6.2-rc.1，未发送提问。后两段直接操作公开报告。当前安装版为 0.6.2。</p><div class="theater" aria-label="短片剧场">
       <div class="stage" id="video-stage">
         <picture id="poster-picture">
           <source id="poster-srcset" type="image/webp" srcset="clips/dsh.webp" sizes="(max-width: 960px) 100vw, 620px">
@@ -560,41 +560,44 @@ body.kb.study #router{display:grid;grid-template-columns:28% minmax(0,1fr);gap:1
   <div class="kb-unit"><noscript><div class="kb-fallback"><a href="clips/dsh.mp4">选段追问</a>　<a href="clips/01-overview.mp4">查找报告</a>　<a href="clips/02-onboard.mp4">入门课表</a>　<a href="clips/03-paper-evolve.mp4">版本对照</a></div></noscript><details class="kb-archive"><summary>早期演示（需联网）</summary><a href="https://kaopubear.top/bear-research-skills/assets/films/dsh.mp4" target="_blank" rel="noopener">选段追问</a><a href="https://kaopubear.top/bear-research-skills/assets/films/01-overview.mp4" target="_blank" rel="noopener">查找报告</a><a href="https://kaopubear.top/bear-research-skills/assets/films/02-onboard.mp4" target="_blank" rel="noopener">入门课表</a><a href="https://kaopubear.top/bear-research-skills/assets/films/03-paper-evolve.mp4" target="_blank" rel="noopener">版本对照</a></details></div><section class="panel" id="dsh" aria-labelledby="dsh-h">
     <div class="sec-head">
       <div>
-        <span class="sec-kicker">DSH 插件 0.6.1</span>
+        <span class="sec-kicker">DSH 插件 0.6.2</span>
         <h2 id="dsh-h" class="sec-title">把文献调研和报告追问带进 DSH</h2>
       </div>
       <div class="hero-acts">
-        <a class="btn" href="https://www.npmjs.com/package/@insightpaper/dsh-bear-research">在 npm 查看插件 ↗</a>
+        <a class="btn" href="https://www.npmjs.com/package/@insightpaper/dsh-bear-research">查看 npm 版本 ↗</a>
       </div>
     </div>
     <div class="setup">
       <div>
         <h3>从一个想弄懂的问题开始</h3>
         <ol class="steps">
-          <li><strong>先查文献。</strong>新建「Bear Research 文献调研」会话，选择工作区，问「结肠癌术后 ctDNA 阴性意味着什么？」插件内含 Skills 1.5.1，可以生成带文献出处的报告。</li>
+          <li><strong>先查文献。</strong>新建「Bear Research 文献调研」会话，选择工作区，问「结肠癌术后 ctDNA 阴性意味着什么？」插件内含 Skills 1.5.2，可以生成带文献出处的报告。</li>
           <li><strong>读到疑点再问。</strong>打开「报告中心」，选中一段话，点「追问选段」。正文引用显示为 [1, 2]，点数字查看对应文献。能唯一匹配时会附上论文题名和可用的 DOI。检查后再发送。</li>
           <li><strong>决定要不要另查。</strong>追问会话按需补查文献，不写文件或生成新报告。点「回到报告」继续读，或用「另开调研」在空白会话里研究新问题。</li>
         </ol>
       </div>
       <div>
-        <h3>从 npm 安装到 DSH</h3>
+        <h3>安装到 DSH 0.3 或 0.4</h3>
         <p>首次安装先启动一次 DSH，保存工作并完全退出。在 macOS 终端中运行下方命令。下方默认使用桌面版。</p>
         <div role="group" class="kb-profile" aria-label="选择 DSH 环境"><button class="kb-tab" data-profile="desktop" aria-pressed="true">桌面版</button><button class="kb-tab" data-profile="web" aria-pressed="false">Web 版</button><noscript><div class="kb-fallback">使用 Web 版时把命令里的 desktop 换成 web。</div></noscript></div><details id="dsh-migrate">
           <summary>装过 0.6.0 或更早的 GitHub 离线包？</summary>
           <p>旧离线包和现版包名不同，同时安装可能导致插件重复加载。先运行下面的移除命令，再安装新版。工作区报告和检索密钥会保留。</p>
           <div class="cmd-box"><code>dsh plugin --profile desktop remove dsh-bear-research</code><button type="button" class="btn sm" data-copy="dsh plugin --profile desktop remove dsh-bear-research">复制移除命令</button></div>
         </details>
-        <div class="cmd-box" id="dsh-npm"><code>dsh plugin --profile desktop add @insightpaper/dsh-bear-research</code><button type="button" class="btn sm pri" data-copy="dsh plugin --profile desktop add @insightpaper/dsh-bear-research">复制安装命令</button></div>
+        <details id="dsh-offline" open>
+          <summary>从 GitHub 安装 0.6.2</summary>
+          <p>将 <a href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.2/insightpaper-dsh-bear-research-0.6.2.tgz">GitHub 离线包</a> 和 <a href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.2/SHA256SUMS">SHA256SUMS</a> 放进同一新目录，保留原名，在该目录执行下面两行命令。</p>
+          <div class="cmd-box"><code>shasum -a 256 -c SHA256SUMS &amp;&amp;
+dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-research-0.6.2.tgz&quot;</code><button type="button" class="btn sm" data-copy="shasum -a 256 -c SHA256SUMS &amp;&amp;&#10;dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-research-0.6.2.tgz&quot;">复制校验和安装命令</button></div>
+          <p>确认校验结果为 OK，若失败请重新下载同一版本的校验文件和安装包。</p>
+          <a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.2">GitHub 发布页 ↗</a>
+        </details>
+        <details><summary>通过 npm 指定版本安装</summary><p>请确认 npm 已列出 0.6.2。若尚未列出，请用上方 GitHub 安装包。</p>
+        <div class="cmd-box" id="dsh-npm"><code>dsh plugin --profile desktop add @insightpaper/dsh-bear-research@0.6.2</code><button type="button" class="btn sm pri" data-copy="dsh plugin --profile desktop add @insightpaper/dsh-bear-research@0.6.2">复制安装命令</button></div>
+        </details>
         <p>重开 DSH，在「插件」中确认已启用，在「设置 → 模型」配置模型服务。<a href="https://github.com/fei0810/bear-research-skills/blob/main/dsh/README.md">使用与卸载说明 ↗</a></p>
         <p>公开库可直接使用。检索 Key 在「设置 → 检索资源与密钥」填写。追踪论文版本时，首次付费补查会请求授权。macOS 请填数字 1，再点「同意并记住」。以后自动使用已配置的 Exa 和 Parallel，按服务商套餐计费。可随时在「检索资源与密钥」撤销。<a href="https://github.com/fei0810/bear-research-skills/blob/main/README.md#检索通道与-api-key-配置指南">密钥与环境体检 ↗</a></p>
-        <details id="dsh-offline">
-          <summary>无法访问 npm 时，离线安装 0.6.1</summary>
-          <p>0.6.1 的离线包与 npm 版同名。使用旧离线包时，先按上方说明移除旧包。将 <a href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.1/insightpaper-dsh-bear-research-0.6.1.tgz">GitHub 离线包</a> 和 <a href="https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.1/SHA256SUMS">SHA256SUMS</a> 放进同一新目录，保留原名，在该目录执行下面两行命令。</p>
-          <div class="cmd-box"><code>shasum -a 256 -c SHA256SUMS &amp;&amp;
-dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-research-0.6.1.tgz&quot;</code><button type="button" class="btn sm" data-copy="shasum -a 256 -c SHA256SUMS &amp;&amp;&#10;dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-research-0.6.1.tgz&quot;">复制校验和安装命令</button></div>
-          <p>确认校验结果为 OK，若失败请重新下载同一版本的校验文件和安装包。</p>
-          <a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.1">GitHub 发布页 ↗</a>
-        </details>
+
       </div>
     </div>
     <p class="dsh-notes">本地阅读无需调用模型。发送后，草稿内容会交给你在 DSH 中选择的模型，按该模型的方式计费。报告追问每轮最多向 Europe PMC 提交一次公开检索，最多取回五条结果，主要覆盖生物医学。请勿发送保密材料。普通文献调研会话仍可调用技能、联网和写入工作区。</p>
@@ -650,7 +653,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-rese
     <div class="sec-head">
       <div>
         <span class="sec-kicker">安装与机制</span>
-        <h2 class="sec-title" id="install-h">在其他 AI 助手里使用 Skills 1.5.1</h2>
+        <h2 class="sec-title" id="install-h">在其他 AI 助手里使用 Skills 1.5.2</h2>
       </div>
       <p class="sec-sub">只在 DSH 使用可跳过。也使用 Codex 或 Claude Code 时，请单独更新 Skills。</p>
     </div>
@@ -664,7 +667,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-rese
           <button type="button" class="btn sm" data-copy="npx skills add fei0810/bear-research-skills">复制</button>
         </div>
         <p class="inst-note">按需选择技能，安装后新建会话，问「检查 Bear 文献检索配置，先别查论文」。</p>
-        <p class="inst-note"><a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.5.1/bear-research-skills-1.5.1.zip">下载 Skills 1.5.1 压缩包 ↗</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.5.1/SHA256SUMS">校验文件 ↗</a></p>
+        <p class="inst-note"><a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.5.2/bear-research-skills-1.5.2.zip">下载 Skills 1.5.2 压缩包 ↗</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/download/v1.5.2/SHA256SUMS">校验文件 ↗</a></p>
       </article>
 
       <article class="inst-card">
@@ -725,7 +728,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-rese
         <button type="button" data-theme-btn="dark" aria-pressed="false">深色</button>
       </div><a href="https://kaopubear.top/">思考问题的熊</a></div><footer class="foot">
     <span>Bear Research　代码采用 MIT 许可，技能文档与模板采用 CC BY-NC-SA 4.0 许可</span>
-    <span><a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 主仓库</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.1">DSH 0.6.1</a>　<a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">展示页分支 (gh-pages)</a></span>
+    <span><a href="https://github.com/fei0810/bear-research-skills" target="_blank" rel="noopener">GitHub 主仓库</a>　<a href="https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.2">DSH 0.6.2</a>　<a href="https://github.com/fei0810/bear-research-skills/tree/gh-pages" target="_blank" rel="noopener">展示页分支 (gh-pages)</a></span>
   </footer>
 </main>
 
@@ -801,7 +804,7 @@ dsh plugin --profile desktop add --offline &quot;$PWD/insightpaper-dsh-bear-rese
       title: "ctDNA 微小残留病灶（MRD）指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级",
       meta: "3 轮 10 条检索　采纳 11 篇真实文献（4 直接 / 5 部分 / 2 间接）",
       sig: "三档证据强度阶梯图 ＋ 未获支持主张警示区（C3）",
-      judgment: "II 期结直肠癌术后 ctDNA 阴性免除化疗获 DYNAMIC 试验（NEJM 2022 / Nature Medicine 2025，n=455）5 年随机非劣效确认（88% vs. 87%），而 III 期升降级在 DYNAMIC-III（n=968）与 ALTAIR III 期试验均未达到预设优效终点，肺或腹膜转移亦存在脱落低假阴性风险。",
+      judgment: "DYNAMIC 试验纳入 455 名 II 期结肠癌患者。ctDNA 指导组辅助化疗使用率较低，2 年无复发生存达到非劣效标准。5 年随访时，两组无复发生存率和总生存率相近。III 期结肠癌的降级治疗未达到非劣效标准。",
       papers: "涵盖 DYNAMIC（Tie et al., NEJM 2022）、GALAXY（n=2,240, Nature Medicine 2024）及组织免活检表观 MRD 器官敏感性对照。",
       cmd: "/bear-support 循环肿瘤 DNA（ctDNA）MRD 检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据"
     },

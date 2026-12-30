@@ -1,11 +1,13 @@
 ---
 skill: bear-support
 topic: "循环肿瘤 DNA（ctDNA）微小残留病灶（MRD）检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级"
+mode: final
 date: 2026-12-12
 generated_at: 2026-12-11T23:17:51Z
 query_count: 10
 result_count: 11
 empty_result_count: 0
+unexecuted_query_count: 0
 output_files:
   markdown: "report.md"
   html: "report.html"
@@ -13,7 +15,7 @@ output_files:
 search_backends:
   - "bohr"
   - "open(europepmc,openalex,s2)"
-source_policy: "All papers, authors, and claims come strictly from verified raw search records."
+source_policy: "Bibliographic metadata comes from search records. Interpretations require source review."
 queries:
   - id: r1_q1
     label: "R1·II 期随机降级"
@@ -79,8 +81,8 @@ queries:
 
 # 循环肿瘤 DNA（ctDNA）微小残留病灶（MRD）检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级
 
-> 一句话结论：II 期降级获 5 年随机非劣效确认，III 期升降级尚未达标
-> 可信边界：所有结果来自本次真实文献检索（bohr, open(europepmc,openalex,s2)）；未检索到的内容没有补写。
+> 一句话结论：II 期结肠癌的两年主要终点与五年随访应分开解读
+> 可信边界：题录来自本次检索（bohr, open(europepmc,openalex,s2)）。报告解读仍须对照原文核实。
 
 ## 1. 核心结论与关键指标
 
@@ -91,21 +93,21 @@ queries:
 | 空结果查询 | 0 |
 | 检索通道 | bohr, open(europepmc,openalex,s2) |
 
-术后 ctDNA 阳性对 II/III 期结直肠癌复发具备强预后分层价值（HR 3.8 至 17.5）。在 II 期结肠癌中，ctDNA 指导豁免化疗已获 5 年随机生存非劣效证实。但在 III 期降级、MRD 阳性化疗强化及肺/腹膜微转移场景，现有随机证据尚未支持常规替代标准方案。
+DYNAMIC 试验中，ctDNA 指导组辅助化疗使用率较低，2 年无复发生存达到非劣效标准 [1]。两组 5 年无复发生存率和总生存率相近 [2]。III 期结肠癌降级治疗未达非劣效标准 [3]。本例用于研究解读，不能据此决定个体治疗。
 
 ## 2. 临床证据分化格局与转化边界综述
 
 术后循环肿瘤 DNA（ctDNA）作为结直肠癌微小残留病灶（MRD）的预后标志物已形成跨平台共识。多中心前瞻性队列一致证实，术后 4 周至 1 个月 ctDNA 阳性患者的复发风险显著高于阴性患者（HR 介于 3.8 至 17.5）[5, 6, 7, 8]。其中 GALAXY 研究 2,240 例患者随访 23 个月显示，MRD 窗口期阳性者的无病生存期风险比达 11.99，总生存期风险比达 9.68 [5]。辅助化疗结束后仍持续阳性者几乎全部复发，而实现持续清除者 24 个月无病生存率可达 89.0% [5, 7]。
 
-当临床问题从“预后分层”转向“依此改写辅助化疗方案”时，II 期与 III 期呈现鲜明分化。在 II 期结肠癌中，DYNAMIC 随机试验以 2 年无复发生存率非劣效为主要终点，将辅助化疗比例从 28% 降至 15% [1]。其 59.7 个月成熟随访进一步证实 5 年无复发生存率（88% 对 87%）与 5 年总生存率（93.8% 对 93.3%）均保持一致 [2]。
+DYNAMIC 随机试验纳入 455 名 II 期结肠癌患者，比较两种术后治疗决策策略。ctDNA 指导组和标准管理组使用辅助化疗的比例分别为 15% 和 28% [1]。两组 2 年无复发生存率分别为 93.5% 和 92.4%，达到预设非劣效标准 [1]。中位随访 59.7 个月时，两组 5 年无复发生存率分别为 88% 和 87%，总生存率分别为 93.8% 和 93.3% [2]。
 
-反观 III 期结肠癌与术后 MRD 阳性强化场景，近期两项随机对照试验均未达到预期终点。DYNAMIC-III 纳入 968 例可评估 III 期患者，其中 ctDNA 阴性者降级化疗虽大幅减少奥沙利铂使用（34.8% 对 88.6%），但 3 年 RFS（85.3% 对 88.1%）未满足非劣效界值 [3]。同时，针对 ctDNA 阳性者升级强化化疗 [3]，以及 ALTAIR 试验对标准治疗后分子复发者加用 FTD/TPI [4]，均未能显著改善无复发生存。此外，肺与腹膜转移灶以及分泌型肿瘤的较低 ctDNA 释放率，构成了单次阴性结果指导减疗时的核心生物学上限 [9, 10, 11]。
+DYNAMIC-III 纳入 968 名可评估的 III 期结肠癌患者。ctDNA 阴性者降级治疗减少了奥沙利铂使用，但 3 年无复发生存率为 85.3% 对 88.1%，未达到非劣效界值 [3]。该试验在 ctDNA 阳性人群中也没有观察到强化化疗改善无复发生存 [3]。另一个研究 ALTAIR 在标准治疗后发生分子复发的人群中比较 FTD/TPI 与安慰剂，未达到改善无病生存的主要终点 [4]。
 
-### 2.1 维度一：II 期降级确证与 III 期降级受挫的分期鸿沟 [随机试验证据分化]（支撑文献：[1, 2, 3]）
+### 2.1 分期、比较策略与随访时间 [随机试验证据分化]（支撑文献：[1, 2, 3]）
 
-DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安全性的决定性影响。II 期结肠癌复发基线风险较低，标准临床病理指标存在较高过度治疗，因此 ctDNA 阴性组免除化疗可实现 5 年生存不劣效 [1, 2]。而在 III 期结肠癌中，淋巴结受累提示更高微转移负荷。即便术后单次 ctDNA 阴性者 3 年 RFS 显著优于阳性者（87% 对 49%），直接减免奥沙利铂仍造成 2.8 个百分点的 3 年 RFS 绝对落差，未能通过非劣效统计学检验 [3]。
+DYNAMIC 两篇报告来自同一项随机试验。2 年无复发生存的组间差为 1.1 个百分点，95% 置信区间下限为负 4.1 个百分点，高于预设下限负 8.5 个百分点 [1]。5 年随访报告两组总生存率相近，不能据此宣称总生存已通过非劣效检验 [2]。随机分配的是治疗决策策略，试验没有把所有阴性患者随机分为化疗和免化疗两组 [1]。III 期人群需单独看 DYNAMIC-III 的结果 [3]。
 
-- II 期结肠癌已具备 5 年随机对照总生存与无复发生存非劣效证据 [1, 2]
+- II 期结肠癌的 2 年无复发生存达到非劣效标准 [1]。5 年随访时，两组无复发生存率和总生存率相近 [2]。
 - III 期 ctDNA 阴性人群降级减用奥沙利铂后，3 年 RFS 为 85.3% 对 88.1%，未达非劣效 [3]
 
 ### 2.2 维度二：ctDNA 阳性群体强化治疗的临床转化瓶颈 [阳性强化未达终点]（支撑文献：[2, 3, 4, 5]）
@@ -113,7 +115,7 @@ DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安�
 观察性队列反复表明 ctDNA 阳性者从标准辅助化疗中获益幅度最大（GALAXY 中 HR 6.59 提示未治疗极易复发）[5]，但将传统细胞毒药物简单加码未能扭转高危分子残留结局。DYNAMIC-III 中对 ctDNA 阳性患者采取化疗升级后，2 年 RFS 反呈 51% 对 61%（无统计学获益）[3]。ALTAIR 3 期双盲试验纳入 243 例标准治疗后分子复发患者，给予 6 个月 FTD/TPI 对比安慰剂，中位 DFS 为 9.30 个月对 5.55 个月（HR 0.79, P=0.107），未达主要终点且 3 级以上血液学毒性升至 73.0% [4]。
 
 - 传统细胞毒方案升级或序贯维持均未在随机试验中显著改善 ctDNA 阳性患者 DFS [3, 4]
-- 治疗结束时（EOT）ctDNA 是否持续清除才是区分 97% 与 0% 远期无复发的关键动态节点 [2, 5]
+- 治疗结束时 ctDNA 清除与较高的 5 年无复发概率相关，这项事后分析仍需验证 [2]。
 
 ### 2.3 维度三：预后信号强一致性与检测平台、动态清除演进 [跨队列预后共识]（支撑文献：[2, 5, 6, 7, 8, 9]）
 
@@ -133,8 +135,8 @@ DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安�
 
 | 文献 ID | 分类 | 强度/等级 | 核心定位说明 |
 |---|---|---|---|
-| [1] | direct | 强 | DYNAMIC 随机对照试验首次确立 ctDNA 指导 II 期结肠癌辅助化疗降级的 2 年非劣效性 |
-| [2] | direct | 强 | DYNAMIC 5 年成熟随访证实 II 期降级总生存一致，并建立化疗后清除率分层阈值 |
+| [1] | direct | 强 | DYNAMIC 试验比较 II 期结肠癌术后两种辅助化疗决策策略，主要疗效终点为 2 年无复发生存 |
+| [2] | direct | 强 | DYNAMIC 随访报告两组 5 年无复发生存率及总生存率相近 |
 | [3] | direct | 强 | DYNAMIC-III 随机 2/3 期试验划定 III 期边界：预后分层有效但降级未达非劣效且强化无效 |
 | [4] | direct | 强 | ALTAIR 3 期双盲试验表明标准辅助化疗后分子复发加用 FTD/TPI 未显著改善无病生存 |
 | [5] | partial | 强 | GALAXY 2,240 例前瞻大队列确立 MRD 窗口期 DFS/OS 风险比及持续清除的生存意义 |
@@ -147,23 +149,23 @@ DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安�
 
 ## 4. 可执行研究行动方案
 
-### A1. [P0 必做] II 期结肠癌术后临床决策与指南引用：在 II 期结肠癌中严格按 DYNAMIC 路径执行降级决策
+### A1. [P0 必做] II 期结肠癌研究引用：将主要疗效终点与长期随访分开报告
 
-仅在 II 期结肠癌根治术后 4 至 7 周开展验证过非劣效性的 ctDNA 检测，对阴性者豁免辅助化疗并保留规范影像随访，避免将该降级准则直接套用于 III 期或直肠癌患者。
+引用 DYNAMIC 时写清随机分配的是治疗决策策略，说明研究覆盖的分期和采血时间。将两年主要疗效分析与五年随访分开，避免对个体提出停药建议。
 
-1. 采血窗口锁定术后第 4 至第 7 周（避开术后早期游离 DNA 干扰高峰）
-2. 依据 DYNAMIC 5 年随访结果明确告知患者 5 年 RFS（88% 对 87%）与 OS（93.8% 对 93.3%）一致
-3. 对伴 T4 或脉管侵犯等传统高危因素者，同步保留胸部 CT 与腹盆影像监测以防低释放病灶漏检
+1. 核对指导组与标准管理组的随机分配和治疗比例 [1]
+2. 列出 2 年无复发生存的组间差、置信区间和预设界值 [1]
+3. 分别列出 5 年无复发生存和总生存的观察值，说明随访的解释边界 [2]
 
 - **文献依据**：直接依据 [1, 2] 的 2 年及 5 年随机对照数据，同时兼顾 [9, 10] 所示低释放部位的影像补位需求。
 
-### A2. [P0 必做] III 期结肠癌辅助治疗与论文边界阐述：禁止依据单次 ctDNA 阴性常规减免 III 期标准辅助化疗
+### A2. [P0 必做] III 期结肠癌证据解读：分开说明降级与强化治疗的结果
 
-在撰写综述、研究立项或临床 MDT 讨论时，明确将 III 期 ctDNA 指导降级与阳性细胞毒升级标为“未达主要终点”，仅允许在随机临床试验方案内实施升降级干预。
+梳理 III 期研究时，分别记录 ctDNA 阴性与阳性人群的随机比较，再单列 ALTAIR 的入组条件与终点。
 
-1. 在临床报告与论文 Discussion 中并列引述 DYNAMIC-III（3 年 RFS 85.3% 对 88.1%）与 ALTAIR（HR 0.79, P=0.107）负向结果
-2. 向 III 期患者解释术后 ctDNA 阴性虽预后良好（3 年 RFS 87%），但尚不足以安全替代奥沙利铂联合方案
-3. 对 ctDNA 阳性患者优先推荐机制有别的创新干预临床试验，而非单纯加量传统化疗
+1. 核对 DYNAMIC-III 的阴性人群与降级对照 [3]
+2. 核对阳性组强化化疗的无复发生存结果 [3]
+3. 另列 ALTAIR 中位无病生存和主要终点的统计检验结果 [4]
 
 - **文献依据**：严格遵循 [3, 4] 两项大样本随机试验的一手终点结果，防止将预后关联误作治疗预测结论。
 
@@ -173,7 +175,7 @@ DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安�
 
 1. 在术后窗口与辅助化疗结束（EOT）两个关键节点配对采血，重点追踪是否实现持续清除
 2. 记录术后血浆突变分子绝对浓度以辅助评估复发动力学强度
-3. 对低增殖、CMS3/分泌型及疑似肺或腹膜转移风险人群，调高常规胸部 CT 与腹水/局部评估权重
+3. 分析转移部位及病理亚型对 ctDNA 检出率的影响，明确可能漏检的人群 [9, 10, 11]
 
 - **文献依据**：结合 [2, 5, 7] 对持续清除与定量负荷的生存分化数据，以及 [9, 10, 11] 对器官及亚型释放差异的机制约束。
 
@@ -220,13 +222,13 @@ DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安�
 
 **标题**：[Circulating Tumor DNA Analysis Guiding Adjuvant Therapy in Stage II Colon Cancer](https://doi.org/10.1056/NEJMoa2200075)
 **出处与分级**：New England Journal of Medicine，被引 10，强，BibTeX Key `tie2022circulating`，Query `r2_q1`
-**核心定位**：DYNAMIC 随机对照试验首次确立 ctDNA 指导 II 期结肠癌辅助化疗降级的 2 年非劣效性
+**核心定位**：DYNAMIC 试验比较 II 期结肠癌术后两种辅助化疗决策策略，主要疗效终点为 2 年无复发生存
 **研究设计与对象**：多中心 2 期随机对照试验（n=455，2:1 随机分配至 ctDNA 指导组 302 例与标准管理组 153 例），中位随访 37 个月。
 **核心发现与证据**：
-- ctDNA 指导组辅助化疗使用率显著低于标准管理组（15% 对 28%，RR 1.82，95% CI 1.25–2.65）。
+- ctDNA 指导组辅助化疗使用率为 15%，标准管理组为 28%。
 - 两组 2 年 RFS 分别为 93.5% 与 92.4%（绝对差 1.1 个百分点，95% CI -4.1 至 6.2），满足预设 -8.5 个百分点非劣效界值。
 - 接受化疗的 ctDNA 阳性患者 3 年 RFS 为 86.4%，未接受化疗的 ctDNA 阴性患者 3 年 RFS 达 92.5%。
-**对本主题的启示与边界**：该文是 II 期结肠癌术后依据 ctDNA 豁免辅助化疗的最高级别干预起点。撰写指南推荐或论文立论时，可直接将其作为降低过度治疗（化疗减半）而不损失近期生存的直接 RCT 证据，但须注意其针对 II 期人群而非 III 期。
+**对本主题的启示与边界**：随机比较支持在该研究人群中减少辅助化疗使用。评价的是两种决策策略，不能据此推断每位 ctDNA 阴性者均可免除治疗，也不能直接外推至 III 期人群。
 
 <details>
 <summary>英文原文摘要（Original Abstract）</summary>
@@ -241,18 +243,18 @@ DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安�
 
 **标题**：[Circulating tumor DNA analysis guiding adjuvant therapy in stage II colon cancer: 5-year outcomes of the randomized DYNAMIC trial](https://doi.org/10.1038/s41591-025-03579-w)
 **出处与分级**：Nature Medicine，被引 0，强，BibTeX Key `tie2025circulating`，Query `r1_q1`
-**核心定位**：DYNAMIC 5 年成熟随访证实 II 期降级总生存一致，并建立化疗后清除率分层阈值
-**研究设计与对象**：DYNAMIC 随机对照试验预设 5 年长期结局与 ctDNA 负荷/清除事后分析（中位随访 59.7 个月）。
+**核心定位**：DYNAMIC 随访报告两组 5 年无复发生存率及总生存率相近
+**研究设计与对象**：同一随机试验的长期随访，中位随访 59.7 个月。研究者另用新检测方法事后分析治疗结束时的 ctDNA 清除情况。
 **核心发现与证据**：
 - ctDNA 指导组与标准组 5 年 RFS 分别为 88% 与 87%（差值 1.1%，95% CI -5.8% 至 8.0%），5 年 OS 分别为 93.8% 与 93.3%（HR 1.05, P=0.887）。
 - 接受辅助化疗的 ctDNA 阳性患者中，87.5%（35/40）在治疗结束（EOT）实现 ctDNA 清除。
 - 术后突变分子浓度高于中位数提示更差 5 年 RFS（HR 10.62, P=0.005）；多突变检测下 EOT 清除与持续阳性者 5 年无复发概率为 97% 对 0%（P<0.001）。
-**对本主题的启示与边界**：补齐了前期仅报告 2 年 RFS 的远期生存疑虑，使 II 期 ctDNA 降级策略具备 5 年总生存非劣效支撑。同时证明定量负荷与化疗结束清除状态可用于二次危险度再分层，为后续探索阳性残留者的挽救治疗提供客观依据。
+**对本主题的启示与边界**：随访结果为两种决策策略的长期表现提供了信息。总生存率相近不足以确认非劣效。治疗结束时的清除情况与复发风险相关，不能据此断定改变治疗能改善结局。
 
 <details>
 <summary>英文原文摘要（Original Abstract）</summary>
 
-**中文要点补充**：报告 DYNAMIC 试验中位随访 59.7 个月的成熟结果：ctDNA 指导组与标准组的 5 年 RFS（88% 对 87%）和 5 年 OS（93.8% 对 93.3%，HR 1.05）高度一致。在化疗后 ctDNA 清除人群中，5 年无复发概率高达 97%，而持续阳性者为 0%。
+**中文要点补充**：两组 5 年无复发生存率分别为 88% 和 87%，5 年总生存率分别为 93.8% 和 93.3%。清除状态的事后分析可用于提出后续研究问题。
 
 **Original Abstract**：Early data from the DYNAMIC study of circulating tumor DNA (ctDNA)-guided adjuvant chemotherapy (ACT) versus standard approach met its primary outcome demonstrating reduced ACT use without compromising 2-year recurrence-free survival (RFS) for stage II colon cancer. We report here other prespecified analyses of overall survival, ctDNA clearance and ctDNA level. At a median follow-up of 59.7 months, 5-year RFS was 88% and 87% with ctDNA-guided and standard management, respectively (difference 1.1%, 95% confidence interval −5.8% to 8.0%), and 5-year overall survival is similar (93.8% versus 93.3%, hazard ratio (HR) 1.05; P = 0.887). For treated ctDNA-positive patients, ctDNA clearance was observed at the end of ACT (EOT) in 35 out of 40 patients (87.5%). A higher than median postoperative tumor-derived mutant molecules per milliliter plasma was associated with worse 5-year RFS (HR 10.62; P = 0.005). For treated ctDNA-positive patients, post hoc analysis of ctDNA clearance at EOT assessed by a new assay that evaluated an average of 29 tumor-derived mutations per patient predicted for a favorable 5-year recurrence-free probability of 97% versus 0% for ctDNA persistence (P < 0.001). Mature DYNAMIC outcome data support a ctDNA-guided approach to ACT for stage II colon cancer, with potential to further risk stratify ctDNA-positive patients based on ctDNA burden and EOT results. Australian New Zealand Clinical Trials Registry Identifier: ACTRN12615000381583.
 
@@ -460,131 +462,5 @@ DYNAMIC 与 DYNAMIC-III 的对照揭示了肿瘤分期基线负荷对降级安�
 ## 8. 可复用结构化索引
 
 ```json
-{
-  "skill": "bear-support",
-  "topic": "循环肿瘤 DNA（ctDNA）微小残留病灶（MRD）检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级",
-  "evidence": [
-    {
-      "id": "E1",
-      "bib_key": "tie2022circulating",
-      "authors_year": "Tie et al. 2022",
-      "title": "Circulating Tumor DNA Analysis Guiding Adjuvant Therapy in Stage II Colon Cancer",
-      "doi": "10.1056/nejmoa2200075",
-      "query_id": "r2_q1",
-      "level": 3,
-      "relation": "DYNAMIC 随机对照试验首次确立 ctDNA 指导 II 期结肠癌辅助化疗降级的 2 年非劣效性",
-      "citation_number": 1
-    },
-    {
-      "id": "E2",
-      "bib_key": "tie2025circulating",
-      "authors_year": "Tie et al. 2025",
-      "title": "Circulating tumor DNA analysis guiding adjuvant therapy in stage II colon cancer: 5-year outcomes of the randomized DYNAMIC trial",
-      "doi": "10.1038/s41591-025-03579-w",
-      "query_id": "r1_q1",
-      "level": 3,
-      "relation": "DYNAMIC 5 年成熟随访证实 II 期降级总生存一致，并建立化疗后清除率分层阈值",
-      "citation_number": 2
-    },
-    {
-      "id": "E3",
-      "bib_key": "tie2025circulatingb",
-      "authors_year": "Tie et al. 2025",
-      "title": "Circulating tumor DNA-guided adjuvant therapy in locally advanced colon cancer: the randomized phase 2/3 DYNAMIC-III trial",
-      "doi": "10.1038/s41591-025-04030-w",
-      "query_id": "r1_q2",
-      "level": 3,
-      "relation": "DYNAMIC-III 随机 2/3 期试验划定 III 期边界：预后分层有效但降级未达非劣效且强化无效",
-      "citation_number": 3
-    },
-    {
-      "id": "E4",
-      "bib_key": "bando2026postadjuvant",
-      "authors_year": "Bando et al. 2026",
-      "title": "Post-adjuvant chemotherapy in ctDNA-positive patients with resected colorectal cancer: a randomized phase 3 trial",
-      "doi": "10.1038/s41591-026-04428-0",
-      "query_id": "r1_q2",
-      "level": 3,
-      "relation": "ALTAIR 3 期双盲试验表明标准辅助化疗后分子复发加用 FTD/TPI 未显著改善无病生存",
-      "citation_number": 4
-    },
-    {
-      "id": "E5",
-      "bib_key": "nakamura2024ctdnabased",
-      "authors_year": "Nakamura et al. 2024",
-      "title": "ctDNA-based molecular residual disease and survival in resectable colorectal cancer",
-      "doi": "10.1038/s41591-024-03254-6",
-      "query_id": "r2_q2",
-      "level": 3,
-      "relation": "GALAXY 2,240 例前瞻大队列确立 MRD 窗口期 DFS/OS 风险比及持续清除的生存意义",
-      "citation_number": 5
-    },
-    {
-      "id": "E6",
-      "bib_key": "tie2019circulating",
-      "authors_year": "Tie et al. 2019",
-      "title": "Circulating Tumor DNA Analyses as Markers of Recurrence Risk and Benefit of Adjuvant Therapy for Stage III Colon Cancer",
-      "doi": "10.1001/jamaoncol.2019.3616",
-      "query_id": "r2_q2",
-      "level": 2,
-      "relation": "澳大利亚盲法前瞻队列独立验证 III 期结肠癌术后与化疗后 ctDNA 的预后警示作用",
-      "citation_number": 6
-    },
-    {
-      "id": "E7",
-      "bib_key": "reinert2019analysis",
-      "authors_year": "Reinert et al. 2019",
-      "title": "Analysis of Plasma Cell-Free DNA by Ultradeep Sequencing in Patients With Stages I to III Colorectal Cancer",
-      "doi": "10.1001/jamaoncol.2019.0528",
-      "query_id": "r2_q3",
-      "level": 2,
-      "relation": "丹麦超深测序纵向队列量化术后第 30 天及化疗后 ctDNA 阳性的极高复发倍数",
-      "citation_number": 7
-    },
-    {
-      "id": "E8",
-      "bib_key": "mo2023early",
-      "authors_year": "Mo et al. 2023",
-      "title": "Early Detection of Molecular Residual Disease and Risk Stratification for Stage I to III Colorectal Cancer via Circulating Tumor DNA Methylation",
-      "doi": "10.1001/jamaoncol.2023.0425",
-      "query_id": "r2_q2",
-      "level": 2,
-      "relation": "6 基因 ctDNA 甲基化 qPCR 证实无需个性化定制测序的快捷路径同样实现强风险分层",
-      "citation_number": 8
-    },
-    {
-      "id": "E9",
-      "bib_key": "nakamura2024colorectal",
-      "authors_year": "Nakamura et al. 2024",
-      "title": "Colorectal Cancer Recurrence Prediction Using a Tissue-Free Epigenomic Minimal Residual Disease Assay",
-      "doi": "10.1158/1078-0432.ccr-24-1651",
-      "query_id": "r3_q1",
-      "level": 2,
-      "relation": "无组织全表观基因组 MRD 队列揭示肺转移与腹膜转移灵敏度明显低于肝转移",
-      "citation_number": 9
-    },
-    {
-      "id": "E10",
-      "bib_key": "kagawa2021combined",
-      "authors_year": "Kagawa et al. 2021",
-      "title": "Combined Analysis of Concordance between Liquid and Tumor Tissue Biopsies for RAS Mutations in Colorectal Cancer with a Single Metastasis Site: The METABEAM Study",
-      "doi": "10.1158/1078-0432.ccr-20-3677",
-      "query_id": "r3_q1",
-      "level": 2,
-      "relation": "METABEAM 单器官转移研究量化肺、腹膜与肝转移的血浆-组织突变一致率门槛",
-      "citation_number": 10
-    },
-    {
-      "id": "E11",
-      "bib_key": "andersen2024exploring",
-      "authors_year": "Andersen et al. 2024",
-      "title": "Exploring the biology of ctDNA release in colorectal cancer.",
-      "doi": "10.1016/j.ejca.2024.114186",
-      "query_id": "r3_q1",
-      "level": 1,
-      "relation": "747 例转录组与外显子队列阐明肿瘤增殖力与分子亚型决定 ctDNA 释放差异",
-      "citation_number": 11
-    }
-  ]
-}
+{"skill":"bear-support","topic":"循环肿瘤 DNA（ctDNA）微小残留病灶（MRD）检测指导 II/III 期结直肠癌术后辅助化疗升降级的临床证据分级","evidence":[{"id":"E1","citation_number":1,"bib_key":"tie2022circulating","authors_year":"Tie et al. 2022","title":"Circulating Tumor DNA Analysis Guiding Adjuvant Therapy in Stage II Colon Cancer","doi":"10.1056/nejmoa2200075","query_id":"r2_q1","level":3,"relation":"DYNAMIC 试验比较 II 期结肠癌术后两种辅助化疗决策策略，主要疗效终点为 2 年无复发生存"},{"id":"E2","citation_number":2,"bib_key":"tie2025circulating","authors_year":"Tie et al. 2025","title":"Circulating tumor DNA analysis guiding adjuvant therapy in stage II colon cancer: 5-year outcomes of the randomized DYNAMIC trial","doi":"10.1038/s41591-025-03579-w","query_id":"r1_q1","level":3,"relation":"DYNAMIC 随访报告两组 5 年无复发生存率及总生存率相近"},{"id":"E3","citation_number":3,"bib_key":"tie2025circulatingb","authors_year":"Tie et al. 2025","title":"Circulating tumor DNA-guided adjuvant therapy in locally advanced colon cancer: the randomized phase 2/3 DYNAMIC-III trial","doi":"10.1038/s41591-025-04030-w","query_id":"r1_q2","level":3,"relation":"DYNAMIC-III 随机 2/3 期试验划定 III 期边界：预后分层有效但降级未达非劣效且强化无效"},{"id":"E4","citation_number":4,"bib_key":"bando2026postadjuvant","authors_year":"Bando et al. 2026","title":"Post-adjuvant chemotherapy in ctDNA-positive patients with resected colorectal cancer: a randomized phase 3 trial","doi":"10.1038/s41591-026-04428-0","query_id":"r1_q2","level":3,"relation":"ALTAIR 3 期双盲试验表明标准辅助化疗后分子复发加用 FTD/TPI 未显著改善无病生存"},{"id":"E5","citation_number":5,"bib_key":"nakamura2024ctdnabased","authors_year":"Nakamura et al. 2024","title":"ctDNA-based molecular residual disease and survival in resectable colorectal cancer","doi":"10.1038/s41591-024-03254-6","query_id":"r2_q2","level":3,"relation":"GALAXY 2,240 例前瞻大队列确立 MRD 窗口期 DFS/OS 风险比及持续清除的生存意义"},{"id":"E6","citation_number":6,"bib_key":"tie2019circulating","authors_year":"Tie et al. 2019","title":"Circulating Tumor DNA Analyses as Markers of Recurrence Risk and Benefit of Adjuvant Therapy for Stage III Colon Cancer","doi":"10.1001/jamaoncol.2019.3616","query_id":"r2_q2","level":2,"relation":"澳大利亚盲法前瞻队列独立验证 III 期结肠癌术后与化疗后 ctDNA 的预后警示作用"},{"id":"E7","citation_number":7,"bib_key":"reinert2019analysis","authors_year":"Reinert et al. 2019","title":"Analysis of Plasma Cell-Free DNA by Ultradeep Sequencing in Patients With Stages I to III Colorectal Cancer","doi":"10.1001/jamaoncol.2019.0528","query_id":"r2_q3","level":2,"relation":"丹麦超深测序纵向队列量化术后第 30 天及化疗后 ctDNA 阳性的极高复发倍数"},{"id":"E8","citation_number":8,"bib_key":"mo2023early","authors_year":"Mo et al. 2023","title":"Early Detection of Molecular Residual Disease and Risk Stratification for Stage I to III Colorectal Cancer via Circulating Tumor DNA Methylation","doi":"10.1001/jamaoncol.2023.0425","query_id":"r2_q2","level":2,"relation":"6 基因 ctDNA 甲基化 qPCR 证实无需个性化定制测序的快捷路径同样实现强风险分层"},{"id":"E9","citation_number":9,"bib_key":"nakamura2024colorectal","authors_year":"Nakamura et al. 2024","title":"Colorectal Cancer Recurrence Prediction Using a Tissue-Free Epigenomic Minimal Residual Disease Assay","doi":"10.1158/1078-0432.ccr-24-1651","query_id":"r3_q1","level":2,"relation":"无组织全表观基因组 MRD 队列揭示肺转移与腹膜转移灵敏度明显低于肝转移"},{"id":"E10","citation_number":10,"bib_key":"kagawa2021combined","authors_year":"Kagawa et al. 2021","title":"Combined Analysis of Concordance between Liquid and Tumor Tissue Biopsies for RAS Mutations in Colorectal Cancer with a Single Metastasis Site: The METABEAM Study","doi":"10.1158/1078-0432.ccr-20-3677","query_id":"r3_q1","level":2,"relation":"METABEAM 单器官转移研究量化肺、腹膜与肝转移的血浆-组织突变一致率门槛"},{"id":"E11","citation_number":11,"bib_key":"andersen2024exploring","authors_year":"Andersen et al. 2024","title":"Exploring the biology of ctDNA release in colorectal cancer.","doi":"10.1016/j.ejca.2024.114186","query_id":"r3_q1","level":1,"relation":"747 例转录组与外显子队列阐明肿瘤增殖力与分子亚型决定 ctDNA 释放差异"}]}
 ```
