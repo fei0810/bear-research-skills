@@ -108,7 +108,7 @@ export function citations(markdown, excerpt, htmlSelection = false) {
     .map(([label,item]) => [label, item.title.slice(0, 200), typeof item.doi === 'string' ? item.doi.slice(0, 140) : ''].filter(Boolean).join('  '))
 }
 
-// Self-contained for client-build.mjs: extracts verified Section 6 cards + Original Abstract
+// Self-contained for client-build.mjs. Keep report commentary separate from source text.
 // for up to 3 uniquely matched refs, capped at 2200 chars/paper and 5500 chars total.
 export function evidenceContext(markdown, excerpt, htmlSelection = false) {
   if (typeof markdown !== 'string' || typeof excerpt !== 'string') return []
@@ -141,6 +141,7 @@ export function evidenceContext(markdown, excerpt, htmlSelection = false) {
   const s6 = markdown.slice(s6Start, s7Start > s6Start ? s7Start : markdown.length)
   const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const out = []
+  const clip = (s, limit) => s.length <= limit ? s : s.slice(0, limit - 3).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + '...'
   let total = 0
   for (const [label, item] of matches) {
     if (out.length >= 3 || !item || typeof item.id !== 'string') continue
@@ -165,18 +166,24 @@ export function evidenceContext(markdown, excerpt, htmlSelection = false) {
       hit = hit.replace(/^\*\*标题\*\*：\[(.*)\]\(https:\/\/doi\.org\/(.+)\)$/mi, (line, title, doi) =>
         title === item.title && doi.toLowerCase() === item.doi.toLowerCase() ? '**标题**：' + title : line)
     }
-    const cleanCard = hit
-      .replace(/<details>\s*<summary>[\s\S]*?<\/summary>/gi, '\n')
-      .replace(/<\/?[^>]+>/g, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim()
-    const rem = 5500 - total
-    if (rem <= 80) break
-    const cap = Math.min(2200, rem)
-    const clipped = cleanCard.length > cap ? cleanCard.slice(0, cap - 3).trimEnd() + '...' : cleanCard
-    const entry = `[已核验报告卡片与摘要节选 ${label}]\n${clipped}`
+    // Strip only the renderer's structural lines. '<' can start a comparison
+    // whose next '>' is many paragraphs later, in the closing details tag.
+    const parts = hit.split(/\n<details>\s*<summary>[^\n]*<\/summary>\s*/i)
+    const body = parts[0].trim()
+    const details = (parts[1] || '').split(/\n<\/details>/i)[0]
+    const original = details.match(/^\*\*Original Abstract\*\*[：:]\s*([\s\S]+)/m)?.[1].trim()
+    const tldr = details.match(/^\*\*\[AI TLDR\]\*\*[：:]\s*([\s\S]+)/m)?.[1].trim()
+    const source = original ? '**Original Abstract**：' + original
+      : tldr ? '未提供原文摘要。以下为 AI TLDR：' + tldr : '未提供原文摘要。'
+    const header = '[报告卡片 ' + label + ']\n'
+    // Budget includes headings and the separators used by the draft builder.
+    const cap = Math.min(2200, 5500 - total - (out.length ? 2 : 0))
+    const available = cap - header.length - 2
+    const bodyLimit = Math.min(body.length, available - Math.min(source.length, Math.floor(available * 0.6)))
+    const summary = clip(body, bodyLimit)
+    const entry = header + summary + '\n\n' + clip(source, available - summary.length)
+    total += entry.length + (out.length ? 2 : 0)
     out.push(entry)
-    total += entry.length
   }
   return out
 }

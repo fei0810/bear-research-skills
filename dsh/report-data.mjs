@@ -1,6 +1,6 @@
 // This factory is shared by the DSH client bundle and the Node tests. No Node APIs
 // or filesystem paths from a report are needed in the client.
-export function createReportReader(files, sessionId, supported, cryptoApi = globalThis.crypto) {
+export function createReportReader(files, sessionId, supported, cryptoApi = globalThis.crypto, workspace) {
   const outputs = ['report.html', 'report.md', 'references.bib']
   const pointer = '.current_release.json'
   const join = (dir, file) => dir ? dir + '/' + file : file
@@ -12,12 +12,31 @@ export function createReportReader(files, sessionId, supported, cryptoApi = glob
     check(result?.ok, 'unavailable')
     return result.value
   }
+  // Older hosts use session-relative paths. Newer hosts require an explicit
+  // location. Negotiate once, only for a rejected location argument.
+  let located = false
+  const location = path => {
+    const base = workspace.path
+    const sep = base.includes('\\') ? '\\' : '/'
+    const absolute = path ? base.replace(/[\\/]$/, '') + sep + path.split('/').join(sep) : base
+    return workspace.hostId ? { path: absolute, hostId: workspace.hostId } : { path: absolute }
+  }
   async function find(query, signal) {
-    const answer = unwrap(await files.search(sessionId, {
+    const request = {
       query, includeHidden: true, respectGitignore: false,
       excludedPaths: ['node_modules', '.venv', '__pycache__', '.git', '.svn', '.hg', '.Trash']
-    }, signal))
+    }
+    const search = () => located ? files.search(sessionId, location(''), request, signal)
+      : files.search(sessionId, request, signal)
+    let response = await search()
     signal.throwIfAborted()
+    if (!located && workspace?.path && response?.error?.code === 'gateway/input-invalid' &&
+        /\blocation\b/i.test(response.error.message || '')) {
+      located = true
+      response = await search()
+      signal.throwIfAborted()
+    }
+    const answer = unwrap(response)
     // DSH's search omits links, including linked directories. Only use returned
     // paths, never a raw path supplied by a manifest.
     return {
@@ -29,9 +48,13 @@ export function createReportReader(files, sessionId, supported, cryptoApi = glob
     signal.throwIfAborted()
     check(relative(path))
     const params = max <= 2 * 1024 * 1024 ? { range: { length: max } } : {}
-    const result = unwrap(await files.readBytes(sessionId, path, params, signal))
-    check(result.eof && result.data.length <= max, 'tooLarge')
-    return result.data
+    const result = unwrap(await files.readBytes(sessionId, located ? location(path) : path, params, signal))
+    const data = result.data
+    const blob = typeof Blob !== 'undefined' && data instanceof Blob
+    check(result.eof && (blob ? data.size : data.length) <= max, 'tooLarge')
+    const bytes = blob ? new Uint8Array(await data.arrayBuffer()) : data
+    signal.throwIfAborted()
+    return bytes
   }
   const json = async (path, signal) => JSON.parse(decoder.decode(await read(path, signal, 65536)))
   async function digest(bytes) {

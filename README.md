@@ -10,27 +10,18 @@
 
 ## 安装 DSH 插件
 
-推荐通过 [npm 安装 @insightpaper/dsh-bear-research](https://www.npmjs.com/package/@insightpaper/dsh-bear-research)。在 macOS 上先启动一次 DeepSeek Harness，保存工作并完全退出。确认终端可以运行 `dsh`。Web 版把下列命令中的 `desktop` 换成 `web`。
+Bear Research 0.6.2 内置 Skills 1.5.2，兼容 DSH `^0.3.0-rc.4 || ^0.4.0-alpha.1`。在 macOS 上先启动一次 DeepSeek Harness，保存工作并完全退出。确认终端可以运行 `dsh`。Web 版把命令里的 `desktop` 换成 `web`。
 
-如果已用 GitHub 的旧版离线包安装过，请先运行 `dsh plugin --profile desktop remove dsh-bear-research` 移除旧包，再执行下面的命令。两个包名不同，请勿同时安装。原有报告和检索密钥会保留。
+如果安装过 0.6.0 或更早的无作用域离线包，先运行 `dsh plugin --profile desktop remove dsh-bear-research`。原有报告和检索密钥会保留。已经使用 `@insightpaper/dsh-bear-research` 的用户可直接升级。
 
-```sh
-dsh plugin --profile desktop add @insightpaper/dsh-bear-research
-```
-
-需要指定本次发布的版本时，将包名写成 `@insightpaper/dsh-bear-research@0.6.1`。
-
-<details>
-<summary>无法访问 npm 时，从 GitHub 离线安装 0.6.1</summary>
-
-`0.6.1` 离线包与 npm 同名（`@insightpaper/dsh-bear-research`）。若此前装过 `0.6.0` 及更早的 GitHub 旧离线包 `dsh-bear-research`，请先运行 `dsh plugin --profile desktop remove dsh-bear-research`。将 [0.6.1 离线包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.1/insightpaper-dsh-bear-research-0.6.1.tgz)和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.1/SHA256SUMS) 放入同一个新目录，保留原名，在该目录执行以下命令。
+从 [GitHub 发布页](https://github.com/fei0810/bear-research-skills/releases/tag/dsh-v0.6.2) 下载 [0.6.2 安装包](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.2/insightpaper-dsh-bear-research-0.6.2.tgz) 和 [SHA256SUMS](https://github.com/fei0810/bear-research-skills/releases/download/dsh-v0.6.2/SHA256SUMS)。保留原名，放在同一个新目录中，在该目录执行以下命令。
 
 ```sh
 shasum -a 256 -c SHA256SUMS &&
-dsh plugin --profile desktop add --offline "$PWD/insightpaper-dsh-bear-research-0.6.1.tgz"
+dsh plugin --profile desktop add --offline "$PWD/insightpaper-dsh-bear-research-0.6.2.tgz"
 ```
 
-</details>
+如果 [npm 版本列表](https://www.npmjs.com/package/@insightpaper/dsh-bear-research?activeTab=versions)中已有 0.6.2，也可以运行 `dsh plugin --profile desktop add @insightpaper/dsh-bear-research@0.6.2`。DSH 0.4 不兼容插件 0.6.1。
 
 重新打开 DSH，在「插件」中确认 Bear Research 已启用。在「设置 → 模型」选好模型，选择工作区，在「Bear Research 文献调研」里提问。报告生成后，打开「报告中心」，选中一句话点「追问选段」，检查草稿并补充问题后再发送。追问会话每轮最多补查一次 Europe PMC，不能写文件或生成新报告。需要独立报告时，点「另开调研」，在新会话中写明问题并发送。模型费用按 DSH 中所选服务计算。
 
@@ -46,7 +37,7 @@ dsh plugin --profile desktop add --offline "$PWD/insightpaper-dsh-bear-research-
 
 ## 快速安装
 
-独立使用请安装 [Skills 1.5.1](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.1)。升级时请更新实际启用的技能副本并新建会话。仅更新 DSH 插件不会升级 Codex 或 Claude Code 中的旧版。也可下载 [Skills 压缩包](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.1/bear-research-skills-1.5.1.zip)与[校验文件](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.1/SHA256SUMS)，在专用目录执行 `shasum -a 256 -c SHA256SUMS` 后解压，将所需的 `skills/bear-*` 文件夹放入项目的 `.agents/skills/` 或 `.claude/skills/`。可只装需要的技能。建议同时更新路由入口与已使用的执行技能。
+独立使用请安装 [Skills 1.5.2](https://github.com/fei0810/bear-research-skills/releases/tag/v1.5.2)。升级时请更新实际启用的技能副本并新建会话。仅更新 DSH 插件不会升级 Codex 或 Claude Code 中的旧版。也可下载 [Skills 压缩包](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.2/bear-research-skills-1.5.2.zip)与[校验文件](https://github.com/fei0810/bear-research-skills/releases/download/v1.5.2/SHA256SUMS)，在专用目录执行 `shasum -a 256 -c SHA256SUMS` 后解压，将所需的 `skills/bear-*` 文件夹放入项目的 `.agents/skills/` 或 `.claude/skills/`。可只装需要的技能。建议同时更新路由入口与已使用的执行技能。
 
 ### 方式 A：通用 Agent Skills CLI（Claude Code / Codex / Antigravity / Cursor 等）
 
@@ -199,7 +190,7 @@ python3 skills/bear-support/scripts/bear_search.py --init-env
 
 ## 边界与真实性原则
 
-- **零编造铁律**：渲染脚本 `bear_render.py` 强制校验每条证据的 `ref`（`item_id` 或 DOI）均真实存在于 `.raw/*.json`，从源头阻断幻觉引用与年份/作者转录漂移。
+- **证据核对**。渲染脚本从原始检索记录回填题录，检查引用对应关系，筛查单篇卡片的明确人数和带年份的非劣效判断。程序只能发现部分矛盾，结论是否成立仍需逐句核对原始研究。
 - **缺口与断网诚实降级**：某方向搜不到、部分引擎 429 或全部网络不可达（`status == "all_failed"`，退出码 `3`）时，绝不将“失败或未命中”伪装为“领域空白”，而是如实报错或标明检索缺口。
 
 ---
@@ -207,6 +198,10 @@ python3 skills/bear-support/scripts/bear_search.py --init-env
 ## 版本更新说明
 
 DSH 插件和 Skills 单独编号。完整记录见 [CHANGELOG](CHANGELOG.md)。
+
+### DSH 插件 0.6.2 和 Skills 1.5.2（2026 年 12 月 30 日）
+
+DSH 0.4 用户可从 GitHub 安装 0.6.2。报告中心兼容两种工作区文件接口。追问保留统计比较符，并优先为原文摘要留出篇幅。报告检查新增人数与随访终点核对，明确区分原文摘要、AI 简述和报告解读。
 
 ### DSH 插件 0.6.1 和 Skills 1.5.1（2026 年 12 月 22 日）
 

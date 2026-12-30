@@ -43,7 +43,7 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
     resumeBody: ['资料（只供讨论）', 'Source material only:'],
     resumeTail: ['。请在对话中简短回答，不重新生成报告。', '. Answer briefly in this chat without regenerating the report.'],
     resumeAsk: ['我的问题：', 'My question: '],
-    evidenceExcerptLabel: ['已核验报告卡片与原文摘要节选（非全文）：', 'Verified report card and abstract excerpt (not full text):'],
+    evidenceExcerptLabel: ['报告卡片及可用摘要节选（非全文，卡片解读需与原文核对）：', 'Report cards and available excerpts (not full text). Check interpretations against the source:'],
     resumeError: ['暂时无法准备续做草稿，请检查会话或刷新后重试。', 'Could not prepare a draft. Check the session or refresh.'],
     occupied: ['已有未发送的 Bear Research 草稿，请先处理该草稿。', 'There is an unsent Bear Research draft. Finish or clear it first.'],
     root: ['工作区根目录', 'Workspace root'], back: ['返回会话', 'Back to chat']
@@ -394,7 +394,10 @@ export function registerReportCenter(ctx, React, makeReader, locales, tasks, dis
       if (!browsing.has(key)) browsing.set(key, { views: new Map() })
       return browsing.get(key)
     }, [ws?.workspaceId, ws?.path])
-    const reader = useMemo(() => sid && makeReader(files, sid, skills), [sid, files])
+    const hostId = sessions.projectionsBySession?.[sid]?.values?.workingDirectoryHost ??
+      sessions.byId[sid]?.projectionValues?.workingDirectoryHost ?? undefined
+    const reader = useMemo(() => sid && makeReader(files, sid, skills, undefined, { path: ws.path, hostId }),
+      [sid, files, ws?.path, hostId])
     const retry = () => refresh(n => n + 1)
     const newTask = () => start(ws.workspaceId)
     return h('main', { className: 'br-center' }, h('style', null, css),

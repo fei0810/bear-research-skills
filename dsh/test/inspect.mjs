@@ -12,7 +12,12 @@ export function apply(ctx) {
       const cwd = process.cwd()
       const installed = process.env.BEAR_TEST_INSTALLED === '1'
       const presets = await ctx.agentPresets.list()
-      assert.equal((await ctx.agentPresets.resolve()).id, 'standard')
+      const defaultId = (await ctx.agentPresets.resolve()).id
+      assert(defaultId && presets.some(p => p.id === defaultId))
+      assert(![router, 'bear-discuss'].includes(defaultId))
+      if (process.env.BEAR_TEST_DEFAULT) assert.equal(defaultId, process.env.BEAR_TEST_DEFAULT)
+      else assert(!installed, 'Capture the clean host default before installing')
+      console.log('BEAR_HOST_DEFAULT', defaultId)
       assert.equal(presets.some(p => p.id === router), installed)
       assert.equal(presets.some(p => p.id === 'bear-discuss'), installed)
       for (const id of installed ? ['standard', router, 'bear-discuss'] : ['standard']) {

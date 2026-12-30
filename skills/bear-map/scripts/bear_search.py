@@ -67,7 +67,7 @@ except ImportError:  # pragma: no cover - Windows fallback
     fcntl = None  # type: ignore[assignment]
 
 
-BEAR_VERSION = "1.5.1"
+BEAR_VERSION = "1.5.2"
 ALL_OPEN_SOURCES = ["pubmed", "europepmc", "openalex", "crossref", "arxiv", "biorxiv", "medrxiv", "s2"]
 DEFAULT_OPEN_SOURCES = list(ALL_OPEN_SOURCES)
 VALID_MODES = ("ultra_low", "low", "mid", "high")
@@ -362,11 +362,13 @@ def _strip_markup(raw_text: str) -> str:
         text,
         flags=re.IGNORECASE | re.DOTALL,
     )
-    text = re.sub(r"<[^>]+>", " ", text)
+    # Do not consume comparisons such as P<0.001 through the next closing tag.
+    tag = r"</?[a-zA-Z][\w:.-]*(?:\s[^<>]*)?/?>"
+    text = re.sub(tag, " ", text)
     text = html.unescape(text)
     # Second pass in case entities encoded HTML tags (e.g. &lt;i&gt;...&lt;/i&gt;)
     if "<" in text and ">" in text:
-        text = re.sub(r"</?[a-zA-Z][a-zA-Z0-9:-]*[^>]*>", " ", text)
+        text = re.sub(tag, " ", text)
     return _clean_text(text)
 
 
